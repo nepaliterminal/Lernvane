@@ -8,7 +8,7 @@ if (!Number.isInteger(count) || count < 1 || count > 1_000) {
 
 const codes = Array.from({ length: count }, () => {
   const payload = randomBytes(12).toString('hex').toUpperCase();
-  const code = 'SPARK-' + payload.match(/.{6}/g).join('-');
+  const code = 'CRAMLY-' + payload.match(/.{6}/g).join('-');
   return { code, hash: createHash('sha256').update(code).digest('hex') };
 });
 

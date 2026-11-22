@@ -74,13 +74,13 @@ test('resets generation usage on the next local calendar day', () => {
 });
 
 test('redeems a valid code once on this browser for 31 days', async () => {
-  const hash = createHash('sha256').update('SPARK-TEST').digest('hex');
-  const result = await redeemCode(' spark-test ', [hash], [], 1_000);
+  const hash = createHash('sha256').update('CRAMLY-TEST').digest('hex');
+  const result = await redeemCode(' cramly-test ', [hash], [], 1_000);
   assert.deepEqual(result, { hash, expiresAt: 1_000 + 31 * 86_400_000 });
   assert.ok(isPro(result, result.expiresAt - 1));
   assert.equal(isPro(result, result.expiresAt), false);
-  assert.equal(await redeemCode('SPARK-TEST', [hash], [hash]), null);
-  assert.equal(await redeemCode('SPARK-OTHER', [hash]), null);
+  assert.equal(await redeemCode('CRAMLY-TEST', [hash], [hash]), null);
+  assert.equal(await redeemCode('CRAMLY-OTHER', [hash]), null);
 });
 
 test('escapes multiline CSV and neutralizes spreadsheet formulas', () => {

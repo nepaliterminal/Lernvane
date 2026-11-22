@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Turn class notes into flashcards and quizzes. Study for free with Study Spark.">
+  <meta name="description" content="Turn class notes into flashcards and quizzes. Study for free with Cramly.">
   <meta name="theme-color" content="#f7f5fb">
-  <title>Study Spark — Turn notes into study power</title>
+  <title>Cramly — Turn notes into study power</title>
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
   <header class="site-header">
     <div class="nav">
-      <a class="brand" href="./"><span class="logo" aria-hidden="true">ϟ</span> Study Spark</a>
+      <a class="brand" href="./"><span class="logo" aria-hidden="true">ϟ</span> Cramly</a>
       <div class="nav-actions">
         <button id="library-button" class="button quiet" type="button">Library</button>
         <button id="settings-button" class="button quiet" type="button">Settings</button>
@@ -73,7 +73,7 @@
         </div>
       </section>
     </div>
-    <footer>Study Spark <span>·</span> Built for curious minds.</footer>
+    <footer>Cramly <span>·</span> Built for curious minds.</footer>
   </main>
 
   <dialog id="settings-dialog" aria-labelledby="settings-heading">
@@ -90,13 +90,13 @@
         <input id="gemini-key" type="password" autocomplete="off" spellcheck="false">
         <p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a Gemini API key</a>. Your key is saved on this browser. Clear the field and save to remove it.</p>
       </div>
-      <p>Local generation keeps notes on this device. If you select a cloud generator, your notes are sent to that provider; don’t include private information. If the provider fails, Study Spark uses local generation.</p>
+      <p>Local generation keeps notes on this device. If you select a cloud generator, your notes are sent to that provider; don’t include private information. If the provider fails, Cramly uses local generation.</p>
       <button class="button primary" type="submit">Save settings</button>
     </form>
   </dialog>
 
   <dialog id="upgrade-dialog" aria-labelledby="upgrade-heading">
-    <div class="dialog-heading"><h2 id="upgrade-heading">Study Spark Pro</h2><button type="button" class="button quiet close" data-close aria-label="Close">×</button></div>
+    <div class="dialog-heading"><h2 id="upgrade-heading">Cramly Pro</h2><button type="button" class="button quiet close" data-close aria-label="Close">×</button></div>
     <p class="price">$3 <span>/ month</span></p>
     <p>Unlimited generations, up to 20,000 characters and 30 cards and questions per set, plus saved decks, CSV export and printing.</p>
     <p id="upgrade-status"></p>
@@ -104,7 +104,7 @@
       <strong>Payment options</strong>
       <p id="checkout-notice">Checkout isn’t open yet. Please don’t send payment until paid access is available.</p>
       <div id="payment-methods" hidden>
-        <p>Cash App: Send $3 to <strong>$absubedi</strong> and include “Study Spark Pro + your email” in the note for code delivery.</p>
+        <p>Cash App: Send $3 to <strong>$absubedi</strong> and include “Cramly Pro + your email” in the note for code delivery.</p>
         <p id="paypal-details"></p>
         <div class="payment-actions">
           <a id="cash-app-link" class="button quiet" target="_blank" rel="noreferrer">Pay with Cash App ↗</a>
@@ -118,7 +118,7 @@
     <form id="unlock-form">
       <label for="unlock-code">Already have an unlock code?</label>
       <div class="unlock-row">
-        <input id="unlock-code" type="text" placeholder="SPARK-…" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+        <input id="unlock-code" type="text" placeholder="CRAMLY-…" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
         <button class="button primary" type="submit">Unlock Pro</button>
       </div>
       <p id="unlock-status" class="status" role="status"></p>

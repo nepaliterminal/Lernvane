@@ -3,7 +3,7 @@ import { generateStudySet } from './generator.js';
 import { dailyCount, exportCSV, isPro, recordGeneration, redeemCode, scoreQuiz } from './study-data.js';
 
 const $ = (id) => document.getElementById(id);
-const storageKey = 'study-spark:v1';
+const storageKey = 'cramly:v1';
 const example = `Photosynthesis is the process plants use to turn light energy into chemical energy.
 Chlorophyll is the green pigment that absorbs light.
 Chloroplasts are the structures in plant cells where photosynthesis happens.
@@ -301,7 +301,7 @@ function updateUpgrade() {
   $('payment-methods').hidden = !ready;
   $('cash-app-link').href = CASH_APP_PAYMENT_LINK;
   $('paypal-details').textContent = ready
-    ? 'Send $3 to ' + PAYPAL_EMAIL + '. Add “Study Spark Pro + your email” in the note so the owner can send an unlock code.'
+    ? 'Send $3 to ' + PAYPAL_EMAIL + '. Add “Cramly Pro + your email” in the note so the owner can send an unlock code.'
     : '';
   $('stripe-link').hidden = !ready || !STRIPE_PAYMENT_LINK;
   if (STRIPE_PAYMENT_LINK) $('stripe-link').href = STRIPE_PAYMENT_LINK;
@@ -415,7 +415,7 @@ $('export').addEventListener('click', () => {
   const url = URL.createObjectURL(new Blob([exportCSV(deck.flashcards)], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'study-spark-flashcards.csv';
+  link.download = 'cramly-flashcards.csv';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1_000);
 });
@@ -427,7 +427,7 @@ $('print').addEventListener('click', () => {
     card.append(element('strong', front), element('div', back));
     list.append(card);
   }
-  $('print-content').replaceChildren(element('h1', 'Study Spark flashcards'), list);
+  $('print-content').replaceChildren(element('h1', 'Cramly flashcards'), list);
   window.print();
 });
 
