@@ -2147,7 +2147,7 @@ function Preferences() {
       }));
     set((old) => ({
       ...old,
-cards: [...old.cards, ...cards].slice(0, pro ? Infinity : 100),
+      cards: [...old.cards, ...(pro ? cards : cards.slice(0, Math.max(0, 100 - old.cards.length)))],
       quizzes: [...old.quizzes, ...quizzes],
     }));
     notify(
