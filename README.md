@@ -15,12 +15,11 @@ Node.js 22+ and Python 3 are enough; there are no dependencies to install.
 1. In the [Firebase console](https://console.firebase.google.com/), create a project on the free Spark plan. Google Analytics is optional; Cramly doesn’t use it.
 2. In **Project settings → General → Your apps**, register a Web app (`</>`). Don’t enable Firebase Hosting; the site is on Vercel. Copy the public `firebaseConfig` object from the SDK setup instructions (not a service account key).
 3. Open **Authentication → Get started → Sign-in method → Google**, turn it on, select a project support email, and save.
-4. In **Authentication → Settings → Authorized domains**, add `cramly.krynolux.work`. Add `localhost` if you want to test the popup with `npm start`; the redirect fallback should be tested on the production domain because the local server does not proxy Firebase.
-5. In the same project’s [Google Auth Platform → Clients](https://console.cloud.google.com/auth/clients), open the Web application OAuth client created for Google sign-in. Add `https://cramly.krynolux.work/__/auth/handler` to **Authorized redirect URIs** and save. If the OAuth app is in Testing, use an allowed test account during setup and publish the OAuth app before opening sign-in to everyone.
-6. Put the public Firebase config in `docs/firebase-config.js`, leaving `authDomain` set to `cramly.krynolux.work`. Replace `your-project-id` in `vercel.json` with the Firebase project ID, then deploy. The Vercel rewrite lets the redirect fallback work without relying on third-party browser storage.
-7. On the production site, sign in with Google, refresh to check the session persists, and sign out. Also block pop-ups and confirm the Google redirect returns to Cramly.
+4. In **Authentication → Settings → Authorized domains**, add `cramly.krynolux.work`. Add `localhost` if you want to test the popup with `npm start`.
+5. Put the public Firebase config in `docs/firebase-config.js`, keeping the Firebase-provided `authDomain` (`<project-id>.firebaseapp.com`), then deploy.
+6. On the production site, sign in with Google, refresh to check the session persists, and sign out.
 
-Until the placeholders are filled in and deployed, Cramly stays on the sign-in screen.
+Cramly opens a popup first. If the browser blocks the popup, it tries a redirect. The redirect may not finish in browsers that block cross-site storage for the Firebase auth domain; allow the sign-in popup in that case.
 
 ## Generation and privacy
 
