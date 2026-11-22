@@ -529,7 +529,7 @@ function App() {
     }
   }
   const selected = s.subjects.find((x) => x.id === subject);
-const displayName = account?.name.split(" ")[0] || s.name;
+  const displayName = account?.name.split(" ")[0] || s.name.trim() || "friend";
   const ctx = {
     s,
     set,
