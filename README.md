@@ -8,7 +8,19 @@ Node.js 22+ and Python 3 are enough; there are no dependencies to install.
 
 - `npm start` serves the app at <http://localhost:8000>.
 - `npm test` runs the unit tests.
-- To publish on GitHub Pages, go to **Settings → Pages → Deploy from a branch** and select **main /docs**. The target is <https://nepaliterminal.github.io/cramly/>.
+- Production is served from the Vercel project **cramly** at <https://cramly.krynolux.work>.
+
+## Set up Google sign-in
+
+1. In the [Firebase console](https://console.firebase.google.com/), create a project on the free Spark plan. Google Analytics is optional; Cramly doesn’t use it.
+2. In **Project settings → General → Your apps**, register a Web app (`</>`). Don’t enable Firebase Hosting; the site is on Vercel. Copy the public `firebaseConfig` object from the SDK setup instructions (not a service account key).
+3. Open **Authentication → Get started → Sign-in method → Google**, turn it on, select a project support email, and save.
+4. In **Authentication → Settings → Authorized domains**, add `cramly.krynolux.work`. Add `localhost` if you want to test the popup with `npm start`; the redirect fallback should be tested on the production domain because the local server does not proxy Firebase.
+5. In the same project’s [Google Auth Platform → Clients](https://console.cloud.google.com/auth/clients), open the Web application OAuth client created for Google sign-in. Add `https://cramly.krynolux.work/__/auth/handler` to **Authorized redirect URIs** and save. If the OAuth app is in Testing, use an allowed test account during setup and publish the OAuth app before opening sign-in to everyone.
+6. Put the public Firebase config in `docs/firebase-config.js`, leaving `authDomain` set to `cramly.krynolux.work`. Replace `your-project-id` in `vercel.json` with the Firebase project ID, then deploy. The Vercel rewrite lets the redirect fallback work without relying on third-party browser storage.
+7. On the production site, sign in with Google, refresh to check the session persists, and sign out. Also block pop-ups and confirm the Google redirect returns to Cramly.
+
+Until the placeholders are filled in and deployed, Cramly stays on the sign-in screen.
 
 ## Generation and privacy
 
@@ -28,4 +40,4 @@ Pro costs **$3/month** and includes unlimited sets, 20,000 characters per set, u
 2. Keep the matching codes in a private password manager, not in Git, files, or logs. Record which codes you sent so you don’t issue the same code twice.
 3. After the hashes are deployed, verify payment in the provider account and share one code privately. Publish new batches as needed; removing a hash prevents future redemption but doesn’t revoke an existing unlock.
 
-This is a static MVP. Limits, expiry, deck storage, and redeemed-code tracking are browser-local; they can be reset by clearing browser data and bypassed or reused on another device. The app has no accounts, webhooks, cross-device licenses, or server-side enforcement.
+This is a static MVP. Google sign-in controls access to the study interface, but does not sync data or separate it by account. Limits, expiry, deck storage, and redeemed-code tracking are browser-local; they can be reset by clearing browser data and bypassed or reused on another device. The app has no webhooks, cross-device licenses, or server-side enforcement.

@@ -1,3 +1,9 @@
 {
-  "outputDirectory": "docs"
+  "outputDirectory": "docs",
+  "rewrites": [
+    {
+      "source": "/__/auth/:path*",
+      "destination": "https://your-project-id.firebaseapp.com/__/auth/:path*"
+    }
+  ]
 }
