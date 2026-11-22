@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   configuration,
   handleSecurity,
@@ -15,6 +17,39 @@ const env = {
   CRAMLY_ADMIN_PASSWORD: "test-only-owner-password",
   CRAMLY_SESSION_SECRET: "test-only-signing-key-not-for-deployment-12345",
 };
+
+test("Node adapter cannot bypass sign-in cooldown with spoofed platform headers", async () => {
+  const child = spawn(process.execPath, ["server/serve.mjs"], {
+    cwd: new URL("../", import.meta.url),
+    env: { ...process.env, ...env, PORT: "0" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  try {
+    const [output] = await once(child.stdout, "data", {
+      signal: AbortSignal.timeout(10000),
+    });
+    const port = String(output).match(/port (\d+)/)?.[1];
+    assert.ok(port, "protected server starts");
+    const origin = "http://127.0.0.1:" + port;
+    for (let attempt = 0; attempt < 11; attempt++) {
+      const response = await fetch(origin + "/api/security", {
+        method: "POST",
+        headers: {
+          Origin: origin,
+          "Content-Type": "application/json",
+          "x-vercel-forwarded-for": randomUUID(),
+          "x-real-ip": randomUUID(),
+        },
+        body: JSON.stringify({ action: "admin-login", password: "wrong" }),
+      });
+      assert.equal(response.status, attempt < 10 ? 401 : 429);
+      await response.text();
+    }
+  } finally {
+    child.kill();
+    await once(child, "exit");
+  }
+});
 function request(body, cookie = "", extra = {}) {
   return new Request("https://study.example/api/security", {
     method: "POST",

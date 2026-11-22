@@ -18,7 +18,7 @@ const types = {
   ".webmanifest": "application/manifest+json",
 };
 
-createServer(async (incoming, outgoing) => {
+const server = createServer(async (incoming, outgoing) => {
   try {
     const origin =
       (incoming.headers["x-forwarded-proto"] || "http") +
@@ -29,6 +29,9 @@ createServer(async (incoming, outgoing) => {
     for (const [key, value] of Object.entries(incoming.headers))
       if (value)
         headers.set(key, Array.isArray(value) ? value.join(", ") : value);
+    // Vercel adds this header only on its own platform. On the Node adapter it
+    // is attacker-controlled, so never let it override the socket address.
+    headers.delete("x-vercel-forwarded-for");
     headers.set("x-real-ip", incoming.socket.remoteAddress || "local");
     let body = "",
       bytes = 0;
@@ -84,6 +87,7 @@ createServer(async (incoming, outgoing) => {
     outgoing.writeHead(500, privateHeaders());
     outgoing.end("Something went wrong. Please try again.");
   }
-}).listen(port, "0.0.0.0", () =>
-  console.log("Protected Cramly server ready on port " + port),
+});
+server.listen(port, "0.0.0.0", () =>
+  console.log("Protected Cramly server ready on port " + server.address().port),
 );
