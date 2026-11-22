@@ -8,7 +8,18 @@ Node.js 22+ and Python 3 are enough; there are no dependencies to install.
 
 - `npm start` serves the app at <http://localhost:8000>.
 - `npm test` runs the unit tests.
-- To publish on GitHub Pages, go to **Settings → Pages → Deploy from a branch** and select **main /docs**. The target is <https://nepaliterminal.github.io/cramly/>.
+- Production is served from the Vercel project **cramly** at <https://cramly.krynolux.work>.
+
+## Set up Google sign-in
+
+1. In the [Firebase console](https://console.firebase.google.com/), create a project on the free Spark plan. Google Analytics is optional; Cramly doesn’t use it.
+2. In **Project settings → General → Your apps**, register a Web app (`</>`). Don’t enable Firebase Hosting; the site is on Vercel. Copy the public `firebaseConfig` object from the SDK setup instructions (not a service account key).
+3. Open **Authentication → Get started → Sign-in method → Google**, turn it on, select a project support email, and save.
+4. In **Authentication → Settings → Authorized domains**, add `cramly.krynolux.work`. Add `localhost` if you want to test the popup with `npm start`.
+5. Put the public Firebase config in `docs/firebase-config.js`, keeping the Firebase-provided `authDomain` (`<project-id>.firebaseapp.com`), then deploy.
+6. On the production site, sign in with Google, refresh to check the session persists, and sign out.
+
+Cramly opens a popup first. If the browser blocks the popup, it tries a redirect. The redirect may not finish in browsers that block cross-site storage for the Firebase auth domain; allow the sign-in popup in that case.
 
 ## Generation and privacy
 
@@ -28,4 +39,4 @@ Pro costs **$3/month** and includes unlimited sets, 20,000 characters per set, u
 2. Keep the matching codes in a private password manager, not in Git, files, or logs. Record which codes you sent so you don’t issue the same code twice.
 3. After the hashes are deployed, verify payment in the provider account and share one code privately. Publish new batches as needed; removing a hash prevents future redemption but doesn’t revoke an existing unlock.
 
-This is a static MVP. Limits, expiry, deck storage, and redeemed-code tracking are browser-local; they can be reset by clearing browser data and bypassed or reused on another device. The app has no accounts, webhooks, cross-device licenses, or server-side enforcement.
+This is a static MVP. Google sign-in controls access to the study interface, but does not sync data or separate it by account. Limits, expiry, deck storage, and redeemed-code tracking are browser-local; they can be reset by clearing browser data and bypassed or reused on another device. The app has no webhooks, cross-device licenses, or server-side enforcement.
