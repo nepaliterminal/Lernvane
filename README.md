@@ -16,8 +16,9 @@ Pollinations is the default AI generator and doesn’t require a user-supplied k
 
 ## Pro and payments
 
-Pro costs **$3/month** and includes unlimited sets, 20,000 characters per set, up to 30 cards and 30 questions, saved decks, CSV export for Anki, and printing. The owner verifies each payment and sends the buyer a code; entering it unlocks Pro for 31 days. Payment is not verified by the app. Both payment options stay unavailable until code hashes have been configured.
+Pro costs **$3/month** and includes unlimited sets, 20,000 characters per set, up to 30 cards and 30 questions, saved decks, CSV export for Anki, and printing. The owner verifies each payment and sends the buyer a code; entering it unlocks Pro for 31 days. Payment is not verified by the app. Payment links stay unavailable until code hashes have been configured.
 
+- **Cash App:** Buyers can send [$3 to $absubedi](https://cash.app/$absubedi/3) and include “Study Spark Pro + your email” in the payment note. This is a manual payment, not automatic billing.
 - **PayPal:** The upgrade dialog gives buyers the owner’s PayPal email and asks them to include “Study Spark Pro + your email” in their payment note, so the owner can send a code. This is a manual payment, not automatic billing.
 - **Stripe:** Create a $3/month payment link in the Stripe Dashboard, collect the buyer’s email for code delivery, and set `STRIPE_PAYMENT_LINK` in `docs/config.js` to that public URL. Leave it empty to hide checkout. For Stripe payouts, use the Cash App routing and account numbers from **Cash App → Banking**, not the Cash App card (it’s prepaid). Verify that Stripe accepts the payout account before opening checkout. Confirm live subscriptions in Stripe and send a new code after each successful monthly payment. Never put Stripe API keys in this repo. Stripe and PayPal may charge transaction fees even though hosting is free.
 

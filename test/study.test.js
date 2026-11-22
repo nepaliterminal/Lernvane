@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { CASH_APP_PAYMENT_LINK } from '../docs/config.js';
 import { generateOffline, generateStudySet, parseStudySet } from '../docs/generator.js';
 import { dailyCount, exportCSV, isPro, recordGeneration, redeemCode, scoreQuiz } from '../docs/study-data.js';
 
@@ -9,6 +11,14 @@ const fixture = {
   flashcards: [{ front: 'What is a cell?', back: 'Basic unit of life' }],
   quiz: [{ question: 'What is a cell?', choices: ['Unit of life', 'Tissue', 'Organ', 'Organism'], answerIndex: 0, explanation: 'Cells make up living things.' }],
 };
+
+test('offers Cash App at the configured $3 destination alongside PayPal and Stripe', async () => {
+  assert.equal(CASH_APP_PAYMENT_LINK, 'https://cash.app/$absubedi/3');
+  const page = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
+  assert.match(page, /id="cash-app-link"[^>]*>Pay with Cash App/);
+  assert.match(page, /id="paypal-link"[^>]*>Open PayPal/);
+  assert.match(page, /id="stripe-link"[^>]*>Pay with Stripe/);
+});
 
 test('normalizes fenced AI output, rejects invalid items, and respects the limit', () => {
   const response = { flashcards: [null, ...fixture.flashcards, ...fixture.flashcards],

@@ -101,14 +101,19 @@
     <p>Unlimited generations, up to 20,000 characters and 30 cards and questions per set, plus saved decks, CSV export and printing.</p>
     <p id="upgrade-status"></p>
     <div class="payment">
-      <strong>PayPal</strong>
-      <p id="paypal-details"></p>
-      <div class="payment-actions">
-        <a id="paypal-link" class="button quiet" href="https://www.paypal.com/" target="_blank" rel="noreferrer">Open PayPal ↗</a>
-        <button id="copy-paypal" class="button quiet" type="button">Copy email</button>
-        <a id="stripe-link" class="button quiet" target="_blank" rel="noreferrer" hidden>Pay with Stripe ↗</a>
+      <strong>Payment options</strong>
+      <p id="checkout-notice">Checkout isn’t open yet. Please don’t send payment until paid access is available.</p>
+      <div id="payment-methods" hidden>
+        <p>Cash App: Send $3 to <strong>$absubedi</strong> and include “Study Spark Pro + your email” in the note for code delivery.</p>
+        <p id="paypal-details"></p>
+        <div class="payment-actions">
+          <a id="cash-app-link" class="button quiet" target="_blank" rel="noreferrer">Pay with Cash App ↗</a>
+          <a id="paypal-link" class="button quiet" href="https://www.paypal.com/" target="_blank" rel="noreferrer">Open PayPal ↗</a>
+          <button id="copy-paypal" class="button quiet" type="button">Copy PayPal email</button>
+          <a id="stripe-link" class="button quiet" target="_blank" rel="noreferrer" hidden>Pay with Stripe ↗</a>
+        </div>
+        <p id="payment-status" class="status" role="status"></p>
       </div>
-      <p id="payment-status" class="status" role="status"></p>
     </div>
     <form id="unlock-form">
       <label for="unlock-code">Already have an unlock code?</label>

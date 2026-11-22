@@ -1,4 +1,4 @@
-import { PAYPAL_EMAIL, PLANS, PRO_CODE_HASHES, STRIPE_PAYMENT_LINK } from './config.js';
+import { CASH_APP_PAYMENT_LINK, PAYPAL_EMAIL, PLANS, PRO_CODE_HASHES, STRIPE_PAYMENT_LINK } from './config.js';
 import { generateStudySet } from './generator.js';
 import { dailyCount, exportCSV, isPro, recordGeneration, redeemCode, scoreQuiz } from './study-data.js';
 
@@ -297,11 +297,12 @@ function updateUpgrade() {
     ? 'Pro is active through ' + new Date(saved.access.expiresAt).toLocaleString() + '.'
     : saved.access ? 'Your Pro access has expired. Enter a new code to renew.' : '';
   const ready = PRO_CODE_HASHES.length > 0;
+  $('checkout-notice').hidden = ready;
+  $('payment-methods').hidden = !ready;
+  $('cash-app-link').href = CASH_APP_PAYMENT_LINK;
   $('paypal-details').textContent = ready
     ? 'Send $3 to ' + PAYPAL_EMAIL + '. Add “Study Spark Pro + your email” in the note so the owner can send an unlock code.'
-    : 'PayPal checkout is not open yet. Please don’t send payment until the owner enables paid access.';
-  $('paypal-link').hidden = !ready;
-  $('copy-paypal').hidden = !ready;
+    : '';
   $('stripe-link').hidden = !ready || !STRIPE_PAYMENT_LINK;
   if (STRIPE_PAYMENT_LINK) $('stripe-link').href = STRIPE_PAYMENT_LINK;
 }

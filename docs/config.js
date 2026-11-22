@@ -1,3 +1,4 @@
+export const CASH_APP_PAYMENT_LINK = 'https://cash.app/$absubedi/3';
 export const PAYPAL_EMAIL = 'prankes1332@gmail.com';
 export const STRIPE_PAYMENT_LINK = '';
 export const PRO_CODE_HASHES = [];
