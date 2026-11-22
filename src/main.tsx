@@ -2030,9 +2030,15 @@ function Plans({
         throw Error("Pro is already active. Keep your code for renewal.");
       if (code.trim().startsWith("CRAMLY-PRO-")) {
         const result = await securityRequest("redeem", { code: code.trim() });
-        localStorage.setItem("cramly:access", JSON.stringify(result.access));
+        // The verified HttpOnly cookie is authoritative; a full local cache
+        // must not turn a successful server activation into an error.
         setAccess(result.access);
         setCode("");
+        try {
+          localStorage.setItem("cramly:access", JSON.stringify(result.access));
+        } catch {
+          /* The server cookie restores this grant on reload. */
+        }
         notify("Pro unlocked for " + result.days + " days on this browser.");
         return;
       }
