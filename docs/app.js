@@ -110,7 +110,7 @@ function renderCards(container) {
 function renderQuiz(container) {
   const quiz = deck.quiz;
   if (!quiz.length) {
-    container.append(element('p', 'Add more notes to make a quiz with four distinct options.', 'feedback'));
+    container.append(element('p', 'Add notes with at least two related terms and their definitions to make a quiz.', 'feedback'));
     return;
   }
   if (questionIndex >= quiz.length) {
