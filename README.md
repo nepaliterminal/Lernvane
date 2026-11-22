@@ -17,6 +17,26 @@ npm run preview -- --port 4173
 
 Development and production preview serve the app at `/workspace/`. Vite builds into `docs/workspace/` without overwriting the classic `docs/` files. Vercel serves `docs/` and rewrites `/` to the new workspace. The existing production domain is <https://cramly.krynolux.work>; opening a PR does not deploy the branch there.
 
+## Website password and owner dashboard
+
+The hosted site is now password protected **on the server**, including classic pages and static assets. `/admin` requires a separate owner password. Missing or invalid server configuration fails closed with HTTP 503; there are no default deployment passwords. Plain `npm start` / `npm run preview` are unprotected development tools, not the protected deployment server.
+
+Set these server-only variables in Vercel for each environment you deploy; never prefix them with `VITE_`, commit them, or paste them into chat:
+
+| Variable | Purpose |
+| --- | --- |
+| `CRAMLY_SITE_PASSWORD` | Visitor password, at least 12 characters |
+| `CRAMLY_ADMIN_PASSWORD` | Different owner password, at least 12 characters |
+| `CRAMLY_SESSION_SECRET` | Stable random signing secret, at least 32 characters |
+
+After setting or changing variables, redeploy. For a protected local build, bind the same variables securely into the shell, run `npm run build`, then `PORT=4186 npm run serve`. Open `/` for the visitor gate and `/admin` for owner sign-in. Vercel uses `proxy.js` on every path and the `/api/security` function; the local server uses the same gate and API handlers. Do not serve `docs/` directly as a substitute for the protected server.
+
+Sessions use signed, HttpOnly, SameSite=Strict cookies, Secure over HTTPS. Visitor sessions last 12 hours; owner sessions last 30 minutes. Password changes invalidate the corresponding role’s sessions; the signing secret invalidates all sessions, issued codes and Pro grants. Requests are same-origin checked, with a basic per-process sign-in cooldown. This cooldown is not a durable, distributed rate limiter; use hosting firewall/rate-limit rules before broad public exposure.
+
+The owner dashboard generates batches of 1–20 signed Pro codes, with 1–365 days of access and a 1–90 day activation window. Copy individual/all codes, reveal/hide them, or download a private CSV. Codes are **shareable, not single-use**, and cannot be individually revoked or counted in this stateless version. Generated batches stay in that tab’s memory only; copy/download before leaving. New codes redeem through the server and create a verified Pro cookie. Legacy codes and data remain supported. This is not subscription billing or a server-enforced paid feature backend.
+
+The dashboard also shows access settings, links to hosting password configuration, opens the study/classic apps, and signs out or locks this browser. It does not expose student notes, grades or activity, which remain browser-local. The password gate controls access to the website; it does not encrypt local study data or downloaded backups. Vercel’s existing preview sign-in, if enabled, remains an additional outer gate.
+
 There are no pre-commit hooks. CI runs TypeScript, existing auth/generator tests, learning-policy tests and a production build. Generated output is not committed.
 
 ## Free and Pro

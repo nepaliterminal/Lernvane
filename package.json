@@ -6,11 +6,14 @@
     "start": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
+    "serve": "node server/serve.mjs",
     "check": "tsc --noEmit",
-    "format": "prettier --write src index.html vite.config.js tsconfig.json public/manifest.webmanifest test/learning.test.js",
+    "format": "prettier --write src server api proxy.js vercel.json index.html vite.config.js tsconfig.json public/manifest.webmanifest test/learning.test.js test/security.test.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
+    "@vercel/functions": "^2.2.13",
+    "jose": "^6.0.11",
     "lucide-react": "^0.468.0",
     "pdfjs-dist": "^4.10.38",
     "react": "^18.3.1",

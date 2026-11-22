@@ -75,6 +75,8 @@ import { PRO_CODE_HASHES, STRIPE_PAYMENT_LINK } from "../docs/config.js";
 import { isPro, redeemCode, exportCSV } from "../docs/study-data.js";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "./styles.css";
+import Admin from "./Admin";
+import { securityRequest, lockWebsite } from "./security";
 
 type Field = {
   name: string;
@@ -292,13 +294,43 @@ function App() {
   const [access, setAccess] = useState<any>(() =>
     readJSON("cramly:access", legacy().access),
   );
+  const [verifiedRemote, setVerifiedRemote] = useState(false);
+  useEffect(() => {
+    let live = true;
+    async function refreshAccess() {
+      try {
+        const response = await fetch("/api/security", { cache: "no-store" });
+        if (!response.ok) return;
+        const result = await response.json();
+        if (!live || !result.configured) return;
+        if (!result.site) {
+          location.reload();
+          return;
+        }
+        if (result.access) {
+          setAccess(result.access);
+          setVerifiedRemote(true);
+          localStorage.setItem("cramly:access", JSON.stringify(result.access));
+        } else setAccess((old: any) => (old?.remote ? null : old));
+      } catch {
+        /* Plain Vite preview has no protected API. Remote grants stay locked. */
+      }
+    }
+    refreshAccess();
+    window.addEventListener("focus", refreshAccess);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", refreshAccess);
+    };
+  }, []);
   const [preview, setPreview] = useState(
     () =>
       sessionStorage.getItem("cramly:pro-preview") === "true" &&
       import.meta.env.VITE_ENABLE_PRO_PREVIEW === "true",
   );
   const [now, setNow] = useState(Date.now());
-  const pro = isPro(access, now) || preview;
+  const pro =
+    (isPro(access, now) && (!access?.remote || verifiedRemote)) || preview;
   const set = useCallback(
     (fn: (s: State) => State) =>
       rawSet((old) => {
@@ -580,7 +612,15 @@ function App() {
     "Mistake bank": <Mistakes />,
     Insights: <Insights />,
     "AI studio": <Studio />,
-    Plans: <Plans access={access} setAccess={setAccess} />,
+    Plans: (
+      <Plans
+        access={access}
+        setAccess={(value) => {
+          setAccess(value);
+          setVerifiedRemote(!!value?.remote);
+        }}
+      />
+    ),
     Settings: <Preferences />,
   };
   return (
@@ -1988,6 +2028,14 @@ function Plans({
     try {
       if (isPro(access))
         throw Error("Pro is already active. Keep your code for renewal.");
+      if (code.trim().startsWith("CRAMLY-PRO-")) {
+        const result = await securityRequest("redeem", { code: code.trim() });
+        localStorage.setItem("cramly:access", JSON.stringify(result.access));
+        setAccess(result.access);
+        setCode("");
+        notify("Pro unlocked for " + result.days + " days on this browser.");
+        return;
+      }
       const used = readJSON("cramly:redeemed", legacy().redeemed || []);
       const result = await redeemCode(code, PRO_CODE_HASHES, used);
       if (!result)
@@ -2100,6 +2148,11 @@ function Plans({
             not sync them. Browser-local plan limits are not secure subscription
             enforcement.
           </p>
+          <p className="muted small">
+            New admin-generated codes are verified by the server and saved in an
+            HttpOnly browser cookie. They are shareable until their activation
+            deadline, not single-use purchase licenses.
+          </p>
           {import.meta.env.VITE_ENABLE_PRO_PREVIEW === "true" && (
             <button
               onClick={() => {
@@ -2207,6 +2260,15 @@ function Preferences() {
   return (
     <div className="settings-layout">
       <Section title="Make yourself at home">
+        <div className="row admin-actions">
+          <a className="text-link" href="/admin">
+            Admin dashboard <ArrowUpRight size={15} />
+          </a>
+          <button onClick={() => lockWebsite().catch((e) => notify(e.message))}>
+            <Lock size={15} />
+            Lock website
+          </button>
+        </div>
         <label className="field">
           What should we call you?
           <input
@@ -2404,7 +2466,9 @@ function Preferences() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  location.pathname.replace(/\/$/, "") === "/admin" ? <Admin /> : <App />,
+);
 function Flashcards() {
   const { s, set, subject, pro, form, notify } = useApp();
   const [flipped, flip] = useState(false);

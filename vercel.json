@@ -1,5 +1,10 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "docs",
-  "rewrites": [{"source":"/","destination":"/workspace/index.html"}]
+  "proxy": { "entrypoint": "proxy.js" },
+  "rewrites": [
+    { "source": "/", "destination": "/workspace/index.html" },
+    { "source": "/admin", "destination": "/workspace/index.html" },
+    { "source": "/admin/", "destination": "/workspace/index.html" }
+  ]
 }
