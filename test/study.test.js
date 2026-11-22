@@ -33,8 +33,39 @@ test('builds definition and cloze cards and grades four distinct choices offline
   assert.ok(flashcards.some(({ front, back }) => front.includes('___') && back === 'Chloroplasts'));
   assert.ok(quiz.length >= 4);
   assert.ok(quiz.every(({ choices }) => choices.length === 4 && new Set(choices).size === 4));
+  const concepts = ['A cell', 'The nucleus', 'Mitochondria', 'Ribosomes'];
+  assert.ok(quiz.every(({ choices }) => choices.every((choice) => concepts.includes(choice))));
   assert.equal(scoreQuiz(quiz, quiz.map(({ answerIndex }) => answerIndex)), quiz.length);
   assert.equal(scoreQuiz(quiz, []), 0);
+});
+
+test('uses fewer choices instead of padding with words or a different answer type', () => {
+  const sparseNotes = 'Photosynthesis is how plants turn light into energy. ' +
+    'Chlorophyll is the green pigment. Stomata are pores that let gases out. 1776: independence.';
+  const { quiz } = generateOffline(sparseNotes, 10, () => 0.5);
+  const expected = ['Chlorophyll', 'Photosynthesis', 'Stomata'];
+  assert.equal(quiz.length, expected.length);
+  assert.deepEqual(quiz.map(({ choices, answerIndex }) => choices[answerIndex]).sort(), expected);
+  assert.ok(quiz.every(({ choices }) => choices.length === 3 && choices.every((choice) => expected.includes(choice))));
+});
+
+test('rejects filler choices and remaps the correct answer when validating a cloud question', () => {
+  const set = {
+    ...fixture,
+    quiz: [{
+      question: 'Which term describes the control center?',
+      choices: ['structures', 'Nucleus', 'proteins', 'Ribosomes'],
+      answerIndex: 1,
+    }],
+  };
+  assert.deepEqual(parseStudySet(JSON.stringify(set), 10, notes).quiz, [{
+    question: set.quiz[0].question,
+    choices: ['Nucleus', 'Ribosomes'],
+    answerIndex: 0,
+    explanation: '',
+  }]);
+  set.quiz[0].choices[3] = 'Organism';
+  assert.throws(() => parseStudySet(JSON.stringify(set), 10, notes), /usable study set/);
 });
 
 test('retains short valid decks even when notes provide no plausible wrong answers', () => {
@@ -44,13 +75,19 @@ test('retains short valid decks even when notes provide no plausible wrong answe
 });
 
 test('sends the Gemini key as a header and normalizes the result', async () => {
+  const grounded = { ...fixture, quiz: [{
+    question: 'Which term describes the control center?',
+    choices: ['The nucleus', 'Mitochondria'],
+    answerIndex: 0,
+    explanation: 'The nucleus is the control center.',
+  }] };
   const result = await generateStudySet(notes, { limit: 10, provider: 'gemini', geminiKey: 'fake-key', fetcher: async (url, options) => {
     assert.match(url, /gemini-2\.5-flash:generateContent$/);
     assert.equal(options.headers['x-goog-api-key'], 'fake-key');
     assert.match(options.body, /Mitochondria/);
-    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(fixture) }] } }] }) };
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(grounded) }] } }] }) };
   } });
-  assert.deepEqual(result, { ...fixture, source: 'gemini' });
+  assert.deepEqual(result, { ...grounded, source: 'gemini' });
 });
 
 test('uses local generation if Pollinations or Gemini fails', async () => {
@@ -64,6 +101,11 @@ test('uses local generation if Pollinations or Gemini fails', async () => {
     fetcher: async () => { throw new Error('Offline'); } });
   assert.equal(offline.source, 'fallback');
   assert.equal(offline.flashcards.length, 3);
+  const junk = await generateStudySet(notes, { limit: 3, provider: 'pollinations', fetcher: async () => ({
+    ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(fixture) } }] }),
+  }) });
+  assert.equal(junk.source, 'fallback');
+  assert.equal(junk.quiz.length, 3);
 });
 
 test('resets generation usage on the next local calendar day', () => {

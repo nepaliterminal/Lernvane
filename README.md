@@ -12,7 +12,7 @@ Node.js 22+ and Python 3 are enough; there are no dependencies to install.
 
 ## Generation and privacy
 
-Pollinations is the default AI generator and doesn’t require a user-supplied key. In **Settings**, choose **Local** to keep your notes on this device, or use Google Gemini 2.5 Flash with your own [Gemini API key](https://aistudio.google.com/apikey) (subject to Google’s free-tier limits). Cloud generation sends your notes to the selected provider. The app falls back to local generation if the provider is unavailable or returns unusable content. If there is too little material for four distinct options, local generation can still make flashcards. The key, usage, and saved decks stay in this browser’s local storage. Don’t use a shared browser to save an API key.
+Pollinations is the default AI generator and doesn’t require a user-supplied key. In **Settings**, choose **Local** to keep your notes on this device, or use Google Gemini 2.5 Flash with your own [Gemini API key](https://aistudio.google.com/apikey) (subject to Google’s free-tier limits). Cloud generation sends your notes to the selected provider. The app falls back to local generation if the provider is unavailable or returns unusable content. Local quiz questions use other defined terms from your notes as wrong answers. Questions can have two to four choices; if there’s no suitable wrong answer, Cramly can still make flashcards. The key, usage, and saved decks stay in this browser’s local storage. Don’t use a shared browser to save an API key.
 
 ## Pro and payments
 
