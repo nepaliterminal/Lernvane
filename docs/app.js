@@ -58,16 +58,16 @@ function updateUsage() {
   $('note-count').textContent = length.toLocaleString() + ' / ' + plan.notes.toLocaleString();
   $('notes').setAttribute('aria-invalid', String(length > plan.notes));
   const left = Math.max(0, PLANS.free.daily - dailyCount(saved.usage));
-  $('usage').textContent = plan === PLANS.pro ? 'Pro · unlimited' : left + ' of 3 free left today';
-  $('upgrade-button').textContent = plan === PLANS.pro ? '✦ Pro active' : '✦ Upgrade';
+  $('usage').textContent = plan === PLANS.pro ? 'Unlimited sets with Pro' : left + ' of 3 free sets left today';
+  $('upgrade-button').textContent = plan === PLANS.pro ? 'Pro active' : 'Upgrade';
 }
 
 function updateGeneratorNotice() {
   const provider = saved.settings?.provider ?? 'pollinations';
   const providerName = provider === 'gemini' ? 'Google Gemini' : 'Pollinations';
   $('generator-notice').textContent = provider === 'offline'
-    ? 'Local generation · your notes stay on this device.'
-    : 'Notes are sent to ' + providerName + ' for AI generation. Choose Local in Settings to keep them on this device.';
+    ? 'Cramly makes this set on your device.'
+    : 'Cramly sends your notes to ' + providerName + '. To keep them on this device, choose Local in Settings.';
 }
 
 function resetStudy(nextDeck) {
@@ -90,11 +90,11 @@ function renderCards(container) {
   }, 'flashcard');
   flip.id = 'flip-card';
   flip.setAttribute('aria-pressed', String(flipped));
-  flip.append(element('small', flipped ? 'ANSWER' : 'PROMPT'), element('span', flipped ? back : front, 'card-text'),
-    element('small', flipped ? 'Flip to prompt' : 'Flip to reveal'));
+  flip.append(element('small', flipped ? 'Answer' : 'Question'), element('span', flipped ? back : front, 'card-text'),
+    element('small', flipped ? 'Show question' : 'Reveal answer'));
   const pager = element('div', '', 'pager');
   for (const direction of [-1, 1]) {
-    const control = button(direction === -1 ? '← Previous' : 'Next →', () => {
+    const control = button(direction === -1 ? 'Previous card' : 'Next card', () => {
       cardIndex += direction;
       flipped = false;
       renderStudy();
@@ -118,8 +118,8 @@ function renderQuiz(container) {
     const title = element('h3', 'You scored ' + scoreQuiz(quiz, answers) + ' / ' + quiz.length);
     title.id = 'quiz-result';
     title.tabIndex = -1;
-    result.append(title, element('p', 'Quiz complete. Review your flashcards or give it another try.'),
-      button('Try again', () => {
+    result.append(title, element('p', 'Review your flashcards or retake the quiz.'),
+      button('Retake quiz', () => {
         answers = [];
         questionIndex = 0;
         renderStudy();
@@ -225,7 +225,7 @@ $('notes-form').addEventListener('submit', async (event) => {
   const status = $('note-status');
   const notes = $('notes').value.trim();
   if (!notes) {
-    status.textContent = 'Add your notes first, or try the example.';
+    status.textContent = 'Add your notes first, or use the sample notes.';
     $('notes').focus();
     return;
   }
@@ -239,7 +239,7 @@ $('notes-form').addEventListener('submit', async (event) => {
   }
   generating = true;
   $('generate').disabled = true;
-  status.textContent = 'Making your study set…';
+  status.textContent = 'Making flashcards and quiz questions…';
   try {
     const set = await generateStudySet(notes, {
       limit: plan.items, provider: saved.settings?.provider ?? 'pollinations', geminiKey: saved.settings?.geminiKey,
@@ -301,7 +301,7 @@ function updateUpgrade() {
   $('payment-methods').hidden = !ready;
   $('cash-app-link').href = CASH_APP_PAYMENT_LINK;
   $('paypal-details').textContent = ready
-    ? 'Send $3 to ' + PAYPAL_EMAIL + '. Add “Cramly Pro + your email” in the note so the owner can send an unlock code.'
+    ? 'PayPal: Send $3 to ' + PAYPAL_EMAIL + ' with the same note.'
     : '';
   $('stripe-link').hidden = !ready || !STRIPE_PAYMENT_LINK;
   if (STRIPE_PAYMENT_LINK) $('stripe-link').href = STRIPE_PAYMENT_LINK;
