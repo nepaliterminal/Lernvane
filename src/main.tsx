@@ -1645,6 +1645,22 @@ function settingsLabel(settings: AISettings) {
       ? "Google Gemini"
       : "Pollinations";
 }
+function TypingIndicator({ label = "Cramly is typing" }: { label?: string }) {
+  return (
+    <div
+      className="chat-message assistant typing-indicator"
+      role="status"
+      aria-label={label}
+    >
+      <strong aria-hidden="true">Cramly</strong>
+      <span className="typing-dots" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </span>
+    </div>
+  );
+}
 function Studio() {
   const { s, set, subject, pro, notify, runAI, makeSet, usage, settings } =
     useApp();
@@ -1654,6 +1670,11 @@ function Studio() {
   const [output, setOutput] = useState("");
   const [busy, setBusy] = useState(false);
   const [chat, setChat] = useState<{ role: string; text: string }[]>([]);
+  const chatLog = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (chatLog.current)
+      chatLog.current.scrollTop = chatLog.current.scrollHeight;
+  }, [busy, chat, tool]);
   const notes = s.notes.filter(
     (n) => subject === "all" || n.subject === subject,
   );
@@ -1794,8 +1815,8 @@ function Studio() {
                 sources.
               </p>
               {tool === "tutor" && (
-                <div className="chat-log" aria-live="polite">
-                  {!chat.length && (
+                <div className="chat-log" aria-live="polite" ref={chatLog}>
+                  {!chat.length && !busy && (
                     <div className="tutor-welcome">
                       <span className="tutor-icon">
                         <Sparkles size={25} />
@@ -1830,6 +1851,7 @@ function Studio() {
                       <p>{c.text}</p>
                     </div>
                   ))}
+                  {busy && <TypingIndicator />}
                 </div>
               )}
               {tool === "practice" && (
@@ -1871,17 +1893,15 @@ function Studio() {
                 </span>
                 <button className="primary" disabled={busy} onClick={run}>
                   <Sparkles size={16} />
-                  {busy
-                    ? "Working on it…"
-                    : tool === "tutor"
-                      ? "Send message"
-                      : tool === "practice"
-                        ? "Create practice"
-                        : tool === "essay"
-                          ? "Review essay"
-                          : tool === "summary"
-                            ? "Summarize note"
-                            : "Create study guide"}
+                  {tool === "tutor"
+                    ? "Send message"
+                    : tool === "practice"
+                      ? "Create practice"
+                      : tool === "essay"
+                        ? "Review essay"
+                        : tool === "summary"
+                          ? "Summarize note"
+                          : "Create study guide"}
                 </button>
               </div>
               {output && (
@@ -1889,10 +1909,8 @@ function Studio() {
                   {output}
                 </div>
               )}
-              {busy && (
-                <p className="muted" role="status">
-                  A little thinking time. This can take up to 45 seconds.
-                </p>
+              {busy && tool !== "tutor" && (
+                <TypingIndicator label="Cramly is preparing your response" />
               )}
             </>
           ) : (
