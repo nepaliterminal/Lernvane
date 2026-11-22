@@ -137,8 +137,9 @@
   --bg: #f3eee3;
   --surface: #fffdf6;
   --text: #23251f;
-  --text-muted: #716f64;
+  --text-muted: #69675c;
   --border: #ded8ca;
+  --control-border: #8c8a7e;
   --accent: #9b311e;
   --accent-fg: #fffdf6;
   --primary-action: var(--accent);
@@ -151,11 +152,11 @@
   --lavender: #eae6f0;
   --lavender-text: #6d6085;
   --peach: #f3e3d6;
-  --peach-text: #9b5c3e;
+  --peach-text: #8b4e32;
   --blue: #e3eaf0;
   --blue-text: #4e6a82;
   --yellow: #f1ecd9;
-  --yellow-text: #827440;
+  --yellow-text: #70602d;
   --danger: #ac3c30;
   --danger-bg: #f6e7df;
   --green: #4f7051;
@@ -178,6 +179,7 @@
   --text: #efeee4;
   --text-muted: #afb4a7;
   --border: #3a433b;
+  --control-border: #778071;
   --accent: #e4a08b;
   --accent-fg: #25251f;
   --sage: #343e30;
@@ -544,7 +546,8 @@ summary:focus-visible {
   border-color: transparent;
   color: var(--sage-text);
 }
-.menu-button {
+.menu-button,
+.menu-close {
   display: none;
 }
 main {
@@ -561,23 +564,15 @@ main {
   margin-bottom: 28px;
 }
 .eyebrow {
-  font-size: 8px;
-  letter-spacing: 1.7px;
+  font-size: 11px;
+  letter-spacing: 0.5px;
   font-weight: 650;
   color: var(--text-muted);
   margin-bottom: 10px;
 }
-.greeting-star {
-  display: inline-block;
-  color: var(--peach-text);
-  font-family: var(--font);
-  font-size: 30px;
-  margin-left: 12px;
-  vertical-align: 2px;
-}
 .subtitle {
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 13px;
   margin-top: 8px;
 }
 .subject-filter {
@@ -625,10 +620,9 @@ main {
   color: var(--hero-ink);
 }
 .welcome-card .tiny-caps {
-  font-size: 7px;
-  letter-spacing: 1.8px;
+  font-size: 11px;
+  letter-spacing: 0.5px;
   color: var(--hero-ink);
-  opacity: 0.65;
 }
 .welcome-card h2 {
   font-size: 32px;
@@ -639,16 +633,16 @@ main {
   z-index: 1;
 }
 .welcome-card p {
-  font-size: 10px;
+  font-size: 14px;
+  max-width: 42ch;
   margin-top: 14px;
   line-height: 1.8;
   position: relative;
   z-index: 1;
-  opacity: 0.8;
 }
 .welcome-card .primary {
-  font-size: 10px;
-  min-height: 38px;
+  font-size: 13px;
+  min-height: 44px;
   padding: 9px 12px;
   margin-top: 19px;
   background: var(--hero-button);
@@ -656,98 +650,6 @@ main {
   border-color: var(--hero-button);
   position: relative;
   z-index: 1;
-}
-.hero-caption {
-  position: absolute;
-  right: 18px;
-  bottom: 14px;
-  font-family: var(--reading);
-  font-style: italic;
-  font-size: 9px;
-  opacity: 0.55;
-}
-.plant-illustration {
-  position: absolute;
-  right: 18px;
-  bottom: 32px;
-  width: 180px;
-  height: 200px;
-}
-.sun-shape {
-  width: 115px;
-  height: 115px;
-  border: 1px solid var(--hero-ink);
-  opacity: 0.12;
-  border-radius: 50%;
-  position: absolute;
-  right: -28px;
-  top: 15px;
-}
-.plant-pot {
-  position: absolute;
-  bottom: 0;
-  left: 68px;
-  width: 66px;
-  height: 62px;
-  background: var(--peach-text);
-  clip-path: polygon(0 0, 100% 0, 85% 100%, 15% 100%);
-  border-radius: 4px;
-}
-.plant-stem {
-  position: absolute;
-  bottom: 58px;
-  left: 99px;
-  height: 125px;
-  width: 3px;
-  background: var(--hero-ink);
-  transform: rotate(-4deg);
-}
-.leaf {
-  width: 60px;
-  height: 34px;
-  border-radius: 0 100% 0 100%;
-  background: var(--sage-text);
-  position: absolute;
-}
-.leaf.l1 {
-  left: 41px;
-  top: 74px;
-  transform: rotate(7deg);
-}
-.leaf.l2 {
-  left: 100px;
-  top: 53px;
-  transform: rotate(-65deg);
-}
-.leaf.l3 {
-  width: 43px;
-  height: 26px;
-  left: 57px;
-  top: 27px;
-  transform: rotate(34deg);
-}
-.leaf.l4 {
-  width: 42px;
-  height: 25px;
-  left: 96px;
-  top: 3px;
-  transform: rotate(-75deg);
-}
-.spark {
-  position: absolute;
-  font-size: 30px;
-  font-weight: 400;
-  color: var(--hero-ink);
-  opacity: 0.5;
-}
-.spark.one {
-  left: 20px;
-  top: 3px;
-}
-.spark.two {
-  right: 2px;
-  top: 115px;
-  font-size: 19px;
 }
 .stat-grid {
   display: grid;
@@ -1137,7 +1039,7 @@ select,
 textarea {
   width: 100%;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 7px;
   padding: 11px 12px;
   min-height: 42px;
@@ -1168,6 +1070,10 @@ input[type="range"] {
   padding-left: 0;
   background: none;
   outline: none;
+}
+.search:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 .notes-layout {
   display: grid;
@@ -1900,7 +1806,8 @@ button.selected {
   height: 7px;
   border-radius: 50%;
   background: var(--sage-text);
-  animation: cramly-typing 1.2s ease-in-out infinite;
+  opacity: 0.7;
+  animation: cramly-typing 1.2s ease-in-out 3;
 }
 .typing-dots > span:nth-child(2) {
   animation-delay: 0.15s;
@@ -2103,6 +2010,10 @@ button.selected {
 .dialog .field {
   margin-top: 18px;
 }
+.dialog button {
+  min-width: 44px;
+  min-height: 44px;
+}
 .dialog-actions {
   display: flex;
   gap: 10px;
@@ -2149,11 +2060,6 @@ button.selected {
   .welcome-card h2 {
     font-size: 37px;
   }
-  .plant-illustration {
-    right: 45px;
-    transform: scale(1.13);
-    transform-origin: bottom right;
-  }
   .overview-layout {
     grid-template-columns: minmax(0, 1fr) 290px;
   }
@@ -2194,17 +2100,8 @@ button.selected {
   .welcome-card h2 {
     font-size: 28px;
   }
-  .plant-illustration {
-    right: -20px;
-    transform: scale(0.85);
-    transform-origin: bottom right;
-  }
   .welcome-card p {
     max-width: 240px;
-  }
-  .hero-caption {
-    right: 12px;
-    font-size: 8px;
   }
   .stat-grid {
     gap: 10px;
@@ -2271,10 +2168,6 @@ button.selected {
   }
   .welcome-card h2 {
     font-size: 34px;
-  }
-  .plant-illustration {
-    right: 30px;
-    transform: scale(1.1);
   }
   .welcome-card p {
     max-width: 350px;
@@ -2355,12 +2248,18 @@ button.selected {
 @media (max-width: 800px) {
   .sidebar {
     transform: translateX(-100%);
+    visibility: hidden;
     transition: transform 0.2s;
     width: 240px;
     padding: 25px 18px;
   }
   .sidebar.open {
     transform: translateX(0);
+    visibility: visible;
+  }
+  .menu-close {
+    display: inline-flex;
+    margin-top: 16px;
   }
   .sidebar .brand {
     font-size: 31px;
@@ -2408,13 +2307,10 @@ button.selected {
     margin-bottom: 25px;
   }
   .eyebrow {
-    font-size: 7px;
-  }
-  .subtitle {
     font-size: 11px;
   }
-  .greeting-star {
-    font-size: 25px;
+  .subtitle {
+    font-size: 13px;
   }
   .overview-layout {
     gap: 18px;
@@ -2428,10 +2324,6 @@ button.selected {
   }
   .welcome-card p {
     max-width: 250px;
-  }
-  .plant-illustration {
-    right: 28px;
-    transform: scale(1);
   }
   footer {
     padding-inline: 24px;
@@ -2513,17 +2405,13 @@ button.selected {
     font-size: 29px;
     letter-spacing: -1px;
   }
-  .greeting-star {
-    font-size: 24px;
-    margin-left: 7px;
-  }
   .eyebrow {
-    font-size: 6.5px;
-    letter-spacing: 1.4px;
+    font-size: 11px;
+    letter-spacing: 0.5px;
     margin-bottom: 9px;
   }
   .subtitle {
-    font-size: 10px;
+    font-size: 13px;
     max-width: 320px;
   }
   .overview-layout {
@@ -2538,34 +2426,25 @@ button.selected {
     padding: 25px 21px;
   }
   .welcome-card .tiny-caps {
-    font-size: 6.5px;
-    letter-spacing: 1.4px;
+    font-size: 11px;
+    letter-spacing: 0.5px;
   }
   .welcome-card h2 {
     font-size: 30px;
     margin-top: 17px;
   }
   .welcome-card p {
-    font-size: 9px;
-    max-width: 210px;
+    font-size: 13px;
+    max-width: 34ch;
   }
   .welcome-card .primary {
-    font-size: 9px;
+    font-size: 13px;
     padding: 10px;
     gap: 7px;
     margin-top: 21px;
   }
   .welcome-card .primary svg {
     width: 13px;
-  }
-  .plant-illustration {
-    right: -35px;
-    bottom: 38px;
-    transform: scale(0.75);
-    opacity: 0.8;
-  }
-  .hero-caption {
-    font-size: 7px;
   }
   .stat-grid {
     gap: 7px;
@@ -2582,7 +2461,7 @@ button.selected {
     width: 15px;
   }
   .stat p {
-    font-size: 8px;
+    font-size: 11px;
     margin-bottom: 5px;
   }
   .stat > strong {
@@ -3016,11 +2895,11 @@ button.selected {
   }
   .studio-tools {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
   .studio-tools > button {
-    font-size: 9px;
+    font-size: 12px;
     padding: 16px 7px;
     min-width: 0;
     gap: 8px;
@@ -3043,13 +2922,13 @@ button.selected {
     font-size: 22px;
   }
   .tutor-welcome p {
-    font-size: 11px;
+    font-size: 13px;
   }
   .tutor-welcome .row {
     gap: 6px;
   }
   .tutor-welcome button {
-    font-size: 8px;
+    font-size: 12px;
     padding: 8px;
   }
   .chat-message {
@@ -3057,16 +2936,16 @@ button.selected {
     padding: 14px;
   }
   .chat-message p {
-    font-size: 12px;
+    font-size: 13px;
   }
   .studio-layout .toolbar {
     align-items: center;
   }
   .studio-layout .toolbar .small {
-    font-size: 9px;
+    font-size: 12px;
   }
   .studio-layout .toolbar button {
-    font-size: 10px;
+    font-size: 12px;
   }
   .guide summary {
     font-size: 16px;
@@ -3156,6 +3035,22 @@ button.selected {
   }
   .tip p {
     font-size: 12px;
+  }
+}
+@media (max-width: 800px), (pointer: coarse) {
+  .app-shell :is(button, .button, summary),
+  .toast button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .app-shell
+    :is(
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+      select,
+      textarea
+    ) {
+    min-height: 44px;
+    font-size: 16px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

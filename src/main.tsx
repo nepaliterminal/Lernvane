@@ -27,7 +27,6 @@ import {
   Search,
   Settings,
   SlidersHorizontal,
-  Sparkles,
   Star,
   Sun,
   Target,
@@ -128,7 +127,7 @@ const nav = [
   ["Focus", Timer],
   ["Mistake bank", ListChecks],
   ["Insights", ChartNoAxesCombined],
-  ["AI studio", Sparkles],
+  ["AI studio", Brain],
 ] as const;
 const colors = ["sage", "lavender", "peach", "blue", "yellow"];
 function readJSON(key: string, fallback: any) {
@@ -242,7 +241,7 @@ function Section({
 }
 function ProGate({
   children,
-  title = "Make room for more",
+  title = "More study tools with Pro",
 }: {
   children: React.ReactNode;
   title?: string;
@@ -252,14 +251,14 @@ function ProGate({
     <>{children}</>
   ) : (
     <div className="pro-gate">
-      <Sparkles size={26} />
+      <Lock size={26} />
       <h3>{title}</h3>
       <p>
-        Go deeper with personalized practice, insights and planning in Cramly
-        Pro.
+        Cramly Pro includes personalized practice, detailed insights and study
+        planning.
       </p>
       <button className="primary" onClick={() => go("Plans")}>
-        Explore Pro <ArrowRight size={16} />
+        Compare plans
       </button>
     </div>
   );
@@ -280,6 +279,53 @@ function App() {
   const [page, go] = useState("Overview");
   const [subject, setSubject] = useState("all");
   const [mobile, setMobile] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const drawer = useRef<HTMLElement>(null);
+  const mainShell = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!mobile) return;
+    const panel = drawer.current;
+    const content = mainShell.current;
+    if (!panel || !content) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    content.inert = true;
+    panel.querySelector<HTMLElement>(".nav-item.active")?.focus();
+    const narrow = window.matchMedia("(max-width: 800px)");
+    const resize = () => {
+      if (!narrow.matches) setMobile(false);
+    };
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMobile(false);
+      } else if (event.key === "Tab") {
+        const targets = Array.from(
+          panel.querySelectorAll<HTMLElement>(
+            'a[href], button:not(:disabled), [tabindex="0"]',
+          ),
+        );
+        const first = targets[0];
+        const last = targets[targets.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", keyboard);
+    narrow.addEventListener("change", resize);
+    return () => {
+      document.removeEventListener("keydown", keyboard);
+      narrow.removeEventListener("change", resize);
+      content.inert = false;
+      document.body.style.overflow = previousOverflow;
+      menuButton.current?.focus();
+    };
+  }, [mobile]);
   const [toast, notify] = useState("");
   const [spec, form] = useState<FormSpec | null>(null);
   const [settings, setSettings] = useState<AISettings>(() => ({
@@ -629,13 +675,21 @@ function App() {
         Skip to study workspace
       </a>
       <div className="app-shell">
-        <aside className={mobile ? "sidebar open" : "sidebar"}>
+        <aside
+          ref={drawer}
+          id="workspace-navigation"
+          className={mobile ? "sidebar open" : "sidebar"}
+          role={mobile ? "dialog" : undefined}
+          aria-modal={mobile ? true : undefined}
+          aria-label="Workspace navigation"
+        >
           <a
             href="#"
             className="brand"
             onClick={(e) => {
               e.preventDefault();
               go("Overview");
+              setMobile(false);
             }}
           >
             <span className="brand-icon">
@@ -643,6 +697,9 @@ function App() {
             </span>
             Cramly<span className="brand-dot">.</span>
           </a>
+          <button className="menu-close" onClick={() => setMobile(false)}>
+            <X size={18} /> Close menu
+          </button>
           <div className="workspace-label">YOUR WORKSPACE</div>
           <nav aria-label="Study tools">
             {nav.map(([label, Icon]) => (
@@ -656,28 +713,21 @@ function App() {
               >
                 <Icon size={19} />
                 {label}
-                {label === "AI studio" && (
-                  <Sparkles className="nav-tail" size={13} />
-                )}
               </button>
             ))}
           </nav>
           <div className="sidebar-bottom">
             <div className="upgrade-card">
-              <span className="tiny-caps">A LITTLE EXTRA POSSIBILITY</span>
-              <h3>
-                Your next chapter,
-                <br />
-                with Pro.
-              </h3>
-              <p>More ways to learn. $5.99/mo.</p>
+              <span className="tiny-caps">Cramly Pro</span>
+              <h3>Practice for your next exam.</h3>
+              <p>Adaptive quizzes and study plans. $5.99/mo.</p>
               <button
                 onClick={() => {
                   go("Plans");
                   setMobile(false);
                 }}
               >
-                Explore Cramly Pro <ArrowUpRight size={16} />
+                Compare plans
               </button>
             </div>
             <button
@@ -725,15 +775,19 @@ function App() {
           <button
             className="backdrop"
             aria-label="Close menu"
+            tabIndex={-1}
             onClick={() => setMobile(false)}
           />
         )}
-        <div className="main-shell">
+        <div className="main-shell" ref={mainShell}>
           <header className="topbar">
             <div className="row">
               <button
                 className="icon-button menu-button"
+                ref={menuButton}
                 aria-label="Open menu"
+                aria-expanded={mobile}
+                aria-controls="workspace-navigation"
                 onClick={() => setMobile(true)}
               >
                 <Menu size={22} />
@@ -763,7 +817,6 @@ function App() {
                 <Sun size={19} />
               </button>
               <button className="plan-pill" onClick={() => go("Plans")}>
-                <Sparkles size={14} />
                 {preview ? "Pro preview" : pro ? "Pro" : "Free plan"}
               </button>
             </div>
@@ -773,8 +826,8 @@ function App() {
               <div>
                 <p className="eyebrow">
                   {page === "Overview"
-                    ? "MAKE TODAY A LITTLE BRIGHTER"
-                    : "YOUR SPACE TO GROW"}
+                    ? "Today’s study plan"
+                    : "Cramly workspace"}
                 </p>
                 <h1>
                   {page === "Overview" ? (
@@ -786,12 +839,9 @@ function App() {
                           ? "afternoon"
                           : "evening"}
                       , {displayName}
-                      <span className="greeting-star">✳</span>
                     </>
                   ) : page === "AI studio" ? (
-                    <>
-                      A little help, <em>a lot of possibility.</em>
-                    </>
+                    "AI studio"
                   ) : (
                     page
                   )}
@@ -801,23 +851,27 @@ function App() {
                     (
                       {
                         Overview:
-                          "Small steps add up. Let’s make a little progress today.",
+                          "Your study goal, upcoming work and cards due for review.",
                         Subjects:
-                          "A home for every subject, and every lightbulb moment.",
-                        Notes: "Capture the ideas. Make them your own.",
-                        Flashcards: "A little recall goes a long way.",
+                          "Organize your notes, cards and quizzes by subject.",
+                        Notes:
+                          "Write class notes or turn them into a study set.",
+                        Flashcards:
+                          "Review the cards due today or build a new deck.",
                         Quizzes:
                           "Find what’s sticking, and what needs another look.",
-                        Planner: "A clearer plan. A calmer mind.",
-                        Focus: "One thing at a time is more than enough.",
+                        Planner:
+                          "Track assignments and plan your next study session.",
+                        Focus: "Set a timer and record your study time.",
                         Insights:
                           "Understand how you learn. Decide what comes next.",
                         "AI studio":
-                          "A tutor, a second pair of eyes, and a place to get unstuck.",
+                          "Ask a question, review a draft or work from your notes.",
                         "Mistake bank":
-                          "Not wrong turns. Opportunities to understand.",
-                        Plans: "Your study essentials, with room to grow.",
-                        Settings: "Make this space feel like yours.",
+                          "Revisit missed questions and check your understanding.",
+                        Plans: "Compare Free and Pro study tools.",
+                        Settings:
+                          "Manage your study preferences, AI provider and data.",
                       } as Record<string, string>
                     )[page]
                   }
@@ -872,7 +926,7 @@ function App() {
             </div>
           </main>
           <footer>
-            Made for your next lightbulb moment.
+            Cramly study workspace.
             <span>
               Saved on this device ·{" "}
               <a
@@ -901,10 +955,21 @@ function App() {
 function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    ref.current?.showModal();
+    const opener = document.activeElement;
+    const dialog = ref.current;
+    dialog?.showModal();
+    return () => {
+      dialog?.close();
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
   }, []);
   return (
-    <dialog ref={ref} className="dialog" onCancel={close}>
+    <dialog
+      ref={ref}
+      className="dialog"
+      onCancel={close}
+      aria-labelledby="form-dialog-title"
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -918,7 +983,7 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
         }}
       >
         <div className="section-head">
-          <h2>{spec.title}</h2>
+          <h2 id="form-dialog-title">{spec.title}</h2>
           <button
             type="button"
             className="icon-button"
@@ -1003,34 +1068,21 @@ function Overview({ name }: { name: string }) {
         <div className="overview-main">
           <section className="welcome-card">
             <div>
-              <span className="tiny-caps">A FRESH START, EVERY DAY</span>
+              <span className="tiny-caps">Focus timer</span>
               <h2>
-                Big dreams.
+                One subject.
                 <br />
-                <em>Small study sessions.</em>
+                <em>One study session.</em>
               </h2>
               <p>
-                You don’t have to do it all at once.
-                <br />
-                Start with a little focus, and see where it takes you.
+                Choose what to work on, set your timer and record the time
+                toward your daily goal.
               </p>
               <button className="primary" onClick={() => go("Focus")}>
                 <Play size={16} />
-                Start a focus session <ArrowRight size={16} />
+                Start a focus session
               </button>
             </div>
-            <div className="plant-illustration" aria-hidden="true">
-              <div className="sun-shape" />
-              <div className="plant-stem" />
-              <div className="leaf l1" />
-              <div className="leaf l2" />
-              <div className="leaf l3" />
-              <div className="leaf l4" />
-              <div className="plant-pot" />
-              <span className="spark one">✳</span>
-              <span className="spark two">+</span>
-            </div>
-            <div className="hero-caption">a little growth, every day.</div>
           </section>
           <div className="stat-grid">
             <div className="stat">
@@ -1055,7 +1107,7 @@ function Overview({ name }: { name: string }) {
                 {streak(s.sessions)}
                 <small> days</small>
               </strong>
-              <span>A little consistency goes far</span>
+              <span>Consecutive study days</span>
             </div>
             <div className="stat">
               <span className="stat-icon lavender">
@@ -1096,9 +1148,7 @@ function Overview({ name }: { name: string }) {
                     flashcards
                   </p>
                   <span className="subject-card-bottom">
-                    {x.exam
-                      ? "Exam " + dateLabel(x.exam)
-                      : "Make a little progress"}
+                    {x.exam ? "Exam " + dateLabel(x.exam) : "Review your cards"}
                     <ArrowUpRight size={16} />
                   </span>
                 </button>
@@ -1143,13 +1193,13 @@ function Overview({ name }: { name: string }) {
               ))}
             {!s.notes.length && (
               <p className="muted">
-                Your next great idea belongs here. Add your first note.
+                Add your first note to keep class material here.
               </p>
             )}
           </Section>
         </div>
         <div className="overview-aside">
-          <Section title="Today’s intention" action={<Target size={19} />}>
+          <Section title="Daily study goal" action={<Target size={19} />}>
             <div
               className="goal-circle"
               style={{ "--progress": progress + "%" } as React.CSSProperties}
@@ -1173,7 +1223,7 @@ function Overview({ name }: { name: string }) {
               </div>
             </div>
             <p className="goal-copy">
-              {minutes} of {s.goal} minutes. You’ve got this.
+              {minutes} of {s.goal} minutes completed.
             </p>
             <button
               className="wide"
@@ -1587,7 +1637,7 @@ function Notes() {
                 />
               </label>
               <button disabled={!!busy} onClick={() => ai("quiz")}>
-                <Sparkles size={15} />
+                <Layers size={15} />
                 {busy === "quiz" ? "Creating…" : "Make study set"}
               </button>
               <button disabled={!!busy} onClick={() => ai("summary")}>
@@ -1819,9 +1869,9 @@ function Studio() {
                   {!chat.length && !busy && (
                     <div className="tutor-welcome">
                       <span className="tutor-icon">
-                        <Sparkles size={25} />
+                        <MessageCircle size={25} />
                       </span>
-                      <h2>Let’s figure it out, together.</h2>
+                      <h2>What do you want to understand?</h2>
                       <p>
                         Ask for a clearer explanation, a worked example, or a
                         hint to help you get unstuck.
@@ -1881,7 +1931,7 @@ function Studio() {
                     placeholder={
                       tool === "essay"
                         ? "Paste your draft here…"
-                        : "There’s no question too small…"
+                        : "Ask about a concept or paste a question…"
                     }
                   />
                 </label>
@@ -1892,7 +1942,7 @@ function Studio() {
                   {tool === "tutor" ? "messages" : "requests"} left today
                 </span>
                 <button className="primary" disabled={busy} onClick={run}>
-                  <Sparkles size={16} />
+                  <MessageCircle size={16} />
                   {tool === "tutor"
                     ? "Send message"
                     : tool === "practice"
@@ -1914,15 +1964,15 @@ function Studio() {
               )}
             </>
           ) : (
-            <ProGate title="Your learning, a little more personal">
+            <ProGate title="Study guides and review tools with Pro">
               <span />
             </ProGate>
           )}
         </Section>
         <div>
-          <Section title="A thoughtful study companion">
+          <Section title="Using AI with your notes">
             <div className="tip">
-              <Sparkles size={20} />
+              <NotebookPen size={20} />
               <p>
                 <strong>Start with your own notes.</strong> The best answers
                 begin with your class material.
@@ -2083,13 +2133,13 @@ function Plans({
   return (
     <>
       <div className="pricing-intro">
-        <span className="tiny-caps">GOOD HABITS START HERE</span>
+        <span className="tiny-caps">Free and Pro</span>
         <h2>
-          Study your way.
+          Your study tools,
           <br />
-          <em>Grow at your pace.</em>
+          <em>with or without Pro.</em>
         </h2>
-        <p>Your essentials are free. Go Pro when you’re ready for more.</p>
+        <p>Keep the essentials free or compare the additional Pro tools.</p>
       </div>
       <div className="pricing-grid">
         <section className="pricing-card">
@@ -3419,7 +3469,7 @@ function Planner() {
         title="A study plan that grows with you"
         action={<Tag color="lavender">Pro</Tag>}
       >
-        <ProGate title="Give revision a little structure">
+        <ProGate title="Plan your revision with Pro">
           <p className="muted">
             Build your own sessions, or schedule spaced revision based on your
             quiz performance and exam dates.
@@ -3457,7 +3507,7 @@ function Planner() {
                 );
               }}
             >
-              <Sparkles size={16} />
+              <CalendarDays size={16} />
               Schedule revision automatically
             </button>
           </div>
@@ -3623,7 +3673,7 @@ function Focus() {
         <label className="field">
           I’m working on
           <select value={sub} onChange={(e) => setSub(e.target.value)}>
-            <option value="">A little bit of everything</option>
+            <option value="">General study</option>
             {s.subjects.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name}
@@ -3851,7 +3901,7 @@ function Insights() {
         </div>
       </div>
       <Section
-        title="A little progress, every day"
+        title="Study minutes this week"
         action={<span className="muted small">Last 7 days · all subjects</span>}
       >
         <div
