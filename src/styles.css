@@ -3038,6 +3038,9 @@ button.selected {
   }
 }
 @media (max-width: 800px), (pointer: coarse) {
+  .app-shell .subject-filter select {
+    width: 160px;
+  }
   .app-shell :is(button, .button, summary),
   .toast button {
     min-height: 44px;
