@@ -8,7 +8,7 @@ Node.js 22+ and Python 3 are enough; there are no dependencies to install.
 
 - `npm start` serves the app at <http://localhost:8000>.
 - `npm test` runs the unit tests.
-- To publish on GitHub Pages, go to **Settings → Pages → Deploy from a branch** and select **main /docs**. The target is <https://nepaliterminal.github.io/cramly/>.
+- To publish on GitHub Pages, go to **Settings → Pages → Deploy from a branch** and select **main /docs**. The custom domain is <https://cramly.krynolux.work/> (the original Pages URL is <https://nepaliterminal.github.io/cramly/>). In DNS, add a CNAME record named `cramly` pointing to `nepaliterminal.github.io`. Then set **Settings → Pages → Custom domain** to `cramly.krynolux.work` and enable HTTPS once available. `docs/CNAME` keeps the domain configured on deploy.
 
 ## Generation and privacy
 
