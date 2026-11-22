@@ -3,7 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "python3 -m http.server 8000 --bind 127.0.0.1 --directory docs",
-    "test": "node --test"
-  }
+    "start": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {"react":"^18.3.1","react-dom":"^18.3.1","lucide-react":"^0.468.0","pdfjs-dist":"^4.10.38"},
+  "devDependencies":{"vite":"^6.4.1","@vitejs/plugin-react":"^4.3.4","typescript":"^5.7.3","@types/react":"^18.3.18","@types/react-dom":"^18.3.5"}
 }

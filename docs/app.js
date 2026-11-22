@@ -58,7 +58,7 @@ function updateUsage() {
   $('note-count').textContent = length.toLocaleString() + ' / ' + plan.notes.toLocaleString();
   $('notes').setAttribute('aria-invalid', String(length > plan.notes));
   const left = Math.max(0, PLANS.free.daily - dailyCount(saved.usage));
-  $('usage').textContent = plan === PLANS.pro ? 'Unlimited sets with Pro' : left + ' of 3 free sets left today';
+  $('usage').textContent = plan === PLANS.pro ? 'Unlimited sets with Pro' : left + ' of 5 free sets left today';
   $('upgrade-button').textContent = plan === PLANS.pro ? 'Pro active' : 'Upgrade';
 }
 
@@ -296,12 +296,13 @@ function updateUpgrade() {
   $('upgrade-status').textContent = active
     ? 'Pro is active through ' + new Date(saved.access.expiresAt).toLocaleString() + '.'
     : saved.access ? 'Your Pro access has expired. Enter a new code to renew.' : '';
-  const ready = PRO_CODE_HASHES.length > 0;
+  // Keep payment collection closed until the new subscription flow is connected.
+  const ready = false;
   $('checkout-notice').hidden = ready;
   $('payment-methods').hidden = !ready;
   $('cash-app-link').href = CASH_APP_PAYMENT_LINK;
   $('paypal-details').textContent = ready
-    ? 'PayPal: Send $3 to ' + PAYPAL_EMAIL + ' with the same note.'
+    ? 'PayPal: Send $5.99 to ' + PAYPAL_EMAIL + ' with the same note.'
     : '';
   $('stripe-link').hidden = !ready || !STRIPE_PAYMENT_LINK;
   if (STRIPE_PAYMENT_LINK) $('stripe-link').href = STRIPE_PAYMENT_LINK;
