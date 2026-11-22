@@ -134,6 +134,7 @@
   margin-top: 3px;
 }
 :root {
+  color-scheme: light;
   --bg: #f3eee3;
   --surface: #fffdf6;
   --text: #23251f;
@@ -174,6 +175,7 @@
   font-synthesis: none;
 }
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --bg: #1d211e;
   --surface: #262c27;
   --text: #efeee4;
@@ -1049,6 +1051,10 @@ textarea {
 textarea {
   resize: vertical;
   line-height: 1.8;
+}
+option {
+  background: var(--surface);
+  color: var(--text);
 }
 input[type="range"] {
   accent-color: var(--accent);
