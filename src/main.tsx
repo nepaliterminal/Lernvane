@@ -272,6 +272,8 @@ function App() {
   const key = account
     ? "cramly:workspace:" + account.uid
     : "cramly:workspace:guest";
+  const workspace = useRef({ key });
+  const identity = workspace.current;
   const [s, rawSet] = useState<State>(() => restore("cramly:workspace:guest"));
   const [page, go] = useState("Overview");
   const [subject, setSubject] = useState("all");
@@ -300,6 +302,7 @@ function App() {
   const set = useCallback(
     (fn: (s: State) => State) =>
       rawSet((old) => {
+        if (identity !== workspace.current) return old;
         const next = fn(old);
         try {
           localStorage.setItem(key, JSON.stringify(next));
@@ -310,7 +313,7 @@ function App() {
         }
         return next;
       }),
-    [key],
+    [key, identity],
   );
   useEffect(() => {
     document.documentElement.dataset.theme = s.theme;
@@ -364,12 +367,19 @@ function App() {
             ? { uid: user.uid, name: user.displayName || "friend" }
             : null;
           setAccount(next);
-          rawSet(
-            restore(
-              next ? "cramly:workspace:" + next.uid : "cramly:workspace:guest",
-            ),
-          );
+          const nextKey = next
+            ? "cramly:workspace:" + next.uid
+            : "cramly:workspace:guest";
+          if (nextKey === workspace.current.key) return;
+          // Invalidate in-flight edits before changing to another private workspace.
+          workspace.current = { key: nextKey };
+          reservations.current = {};
+          rawSet(restore(nextKey));
           setSubject("all");
+          form(null);
+          go("Overview");
+          setMobile(false);
+          notify("");
         });
       } catch {
         if (live)
@@ -444,10 +454,14 @@ function App() {
       const result = await priority(pro, () =>
         textAI(kind, context, message, settings),
       );
+      if (identity !== workspace.current)
+        throw Error(
+          "The workspace changed. Run the request again in this workspace.",
+        );
       release(kind, true);
       return result;
     } catch (e) {
-      release(kind, false);
+      if (identity === workspace.current) release(kind, false);
       throw e;
     }
   }
@@ -483,6 +497,7 @@ function App() {
           : "standard",
         weak,
       );
+      if (identity !== workspace.current) return;
       const cloud = !["offline", "fallback"].includes(result.source);
       if (cloudRequested) release("quiz", cloud);
       const questions: Question[] = result.quiz.map((q: any) => ({
@@ -524,7 +539,12 @@ function App() {
       );
       go(questions.length ? "Quizzes" : "Flashcards");
     } catch (e) {
-      if (cloudRequested && reservations.current.quiz) release("quiz", false);
+      if (
+        identity === workspace.current &&
+        cloudRequested &&
+        reservations.current.quiz
+      )
+        release("quiz", false);
       throw e;
     }
   }
@@ -564,7 +584,7 @@ function App() {
     Settings: <Preferences />,
   };
   return (
-    <Ctx.Provider value={ctx}>
+    <Ctx.Provider key={key} value={ctx}>
       <a className="skip-link" href="#main">
         Skip to study workspace
       </a>
@@ -2148,7 +2168,10 @@ function Preferences() {
       }));
     set((old) => ({
       ...old,
-      cards: [...old.cards, ...(pro ? cards : cards.slice(0, Math.max(0, 100 - old.cards.length)))],
+      cards: [
+        ...old.cards,
+        ...(pro ? cards : cards.slice(0, Math.max(0, 100 - old.cards.length))),
+      ],
       quizzes: [...old.quizzes, ...quizzes],
     }));
     notify(
