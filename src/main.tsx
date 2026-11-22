@@ -898,6 +898,7 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
                 id={"field-" + f.name}
                 name={f.name}
                 type={f.type || "text"}
+                step={f.type === "number" ? "any" : undefined}
                 defaultValue={f.value}
                 min={f.min}
                 max={f.max}
