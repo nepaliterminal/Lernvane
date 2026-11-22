@@ -24,6 +24,24 @@ let flipped = false;
 let questionIndex = 0;
 let answers = [];
 let generating = false;
+let remoteVerified = false;
+
+function hasPro() {
+  return isPro(saved.access) && (!saved.access?.remote || remoteVerified);
+}
+
+async function refreshRemoteAccess() {
+  try {
+    const response = await fetch('/api/security', { cache: 'no-store' });
+    if (!response.ok) return;
+    const result = await response.json();
+    if (!result.configured) return;
+    if (!result.site) { location.reload(); return; }
+    if (result.access) { saved.access = result.access; remoteVerified = true; }
+    else if (saved.access?.remote) saved.access = null;
+    persist(); updateUsage();
+  } catch { /* Static development preview has no API. */ }
+}
 
 function persist() {
   try {
@@ -49,7 +67,7 @@ function button(text, handler, className = 'button quiet small') {
 }
 
 function currentPlan() {
-  return isPro(saved.access) ? PLANS.pro : PLANS.free;
+  return hasPro() ? PLANS.pro : PLANS.free;
 }
 
 function updateUsage() {
@@ -58,7 +76,7 @@ function updateUsage() {
   $('note-count').textContent = length.toLocaleString() + ' / ' + plan.notes.toLocaleString();
   $('notes').setAttribute('aria-invalid', String(length > plan.notes));
   const left = Math.max(0, PLANS.free.daily - dailyCount(saved.usage));
-  $('usage').textContent = plan === PLANS.pro ? 'Unlimited sets with Pro' : left + ' of 3 free sets left today';
+  $('usage').textContent = plan === PLANS.pro ? 'Unlimited sets with Pro' : left + ' of 5 free sets left today';
   $('upgrade-button').textContent = plan === PLANS.pro ? 'Pro active' : 'Upgrade';
 }
 
@@ -292,16 +310,17 @@ $('settings-form').addEventListener('submit', (event) => {
 });
 
 function updateUpgrade() {
-  const active = isPro(saved.access);
+  const active = hasPro();
   $('upgrade-status').textContent = active
     ? 'Pro is active through ' + new Date(saved.access.expiresAt).toLocaleString() + '.'
     : saved.access ? 'Your Pro access has expired. Enter a new code to renew.' : '';
-  const ready = PRO_CODE_HASHES.length > 0;
+  // Keep payment collection closed until the new subscription flow is connected.
+  const ready = false;
   $('checkout-notice').hidden = ready;
   $('payment-methods').hidden = !ready;
   $('cash-app-link').href = CASH_APP_PAYMENT_LINK;
   $('paypal-details').textContent = ready
-    ? 'PayPal: Send $3 to ' + PAYPAL_EMAIL + ' with the same note.'
+    ? 'PayPal: Send $5.99 to ' + PAYPAL_EMAIL + ' with the same note.'
     : '';
   $('stripe-link').hidden = !ready || !STRIPE_PAYMENT_LINK;
   if (STRIPE_PAYMENT_LINK) $('stripe-link').href = STRIPE_PAYMENT_LINK;
@@ -331,19 +350,27 @@ $('unlock-form').addEventListener('submit', async (event) => {
     status.textContent = 'Pro is already active. Keep your new code for when it expires.';
     return;
   }
-  if (!PRO_CODE_HASHES.length) {
+  const code = $('unlock-code').value.trim();
+  const remote = code.startsWith('CRAMLY-PRO-');
+  if (!PRO_CODE_HASHES.length && !remote) {
     status.textContent = 'Pro unlocks are not available yet.';
     return;
   }
   submit.disabled = true;
   try {
-    const access = await redeemCode($('unlock-code').value, PRO_CODE_HASHES, saved.redeemed);
+    let access;
+    if (remote) {
+      const response = await fetch('/api/security', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'redeem', code }) });
+      const result = await response.json();
+      if (!response.ok) { status.textContent = result.error || 'Could not verify the code.'; return; }
+      access = result.access; remoteVerified = true;
+    } else access = await redeemCode(code, PRO_CODE_HASHES, saved.redeemed);
     if (!access) {
       status.textContent = 'That code is invalid or has already been used in this browser.';
       return;
     }
     saved.access = access;
-    saved.redeemed = [...(saved.redeemed ?? []), access.hash];
+    if (!remote) saved.redeemed = [...(saved.redeemed ?? []), access.hash];
     const retained = persist();
     $('unlock-code').value = '';
     updateUsage();
@@ -357,7 +384,7 @@ $('unlock-form').addEventListener('submit', async (event) => {
 });
 
 function requirePro() {
-  if (isPro(saved.access)) return true;
+  if (hasPro()) return true;
   openUpgrade();
   return false;
 }
@@ -365,7 +392,7 @@ function requirePro() {
 function renderLibrary() {
   const container = $('library-list');
   container.replaceChildren();
-  if (!isPro(saved.access)) {
+  if (!hasPro()) {
     container.append(element('p', 'The saved deck library is a Pro feature.'), button('See Pro', () => {
       $('library-dialog').close();
       openUpgrade();
@@ -434,3 +461,5 @@ $('print').addEventListener('click', () => {
 updateUsage();
 updateGeneratorNotice();
 window.addEventListener('focus', updateUsage);
+refreshRemoteAccess();
+window.addEventListener('focus', refreshRemoteAccess);
