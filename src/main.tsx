@@ -70,8 +70,7 @@ import {
 } from "./learning.js";
 import { AISettings, defaultSettings, priority, studyAI, textAI } from "./ai";
 import { FIREBASE_CONFIG } from "../docs/firebase-config.js";
-import { PRO_CODE_HASHES, STRIPE_PAYMENT_LINK } from "../docs/config.js";
-import { isPro, redeemCode, exportCSV } from "../docs/study-data.js";
+import { isPro, exportCSV } from "../docs/study-data.js";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "./styles.css";
 import Admin from "./Admin";
@@ -426,6 +425,12 @@ function App() {
   useEffect(() => {
     let unsub = () => {};
     let live = true;
+    if (!FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.projectId) {
+      setAuthStatus(
+        "Google sign-in is not configured. You can study as a guest.",
+      );
+      return;
+    }
     (async () => {
       try {
         const [app, auth] = await Promise.all([
@@ -2087,34 +2092,17 @@ function Plans({
     try {
       if (isPro(access))
         throw Error("Pro is already active. Keep your code for renewal.");
-      if (code.trim().startsWith("CRAMLY-PRO-")) {
-        const result = await securityRequest("redeem", { code: code.trim() });
-        // The verified HttpOnly cookie is authoritative; a full local cache
-        // must not turn a successful server activation into an error.
-        setAccess(result.access);
-        setCode("");
-        try {
-          localStorage.setItem("cramly:access", JSON.stringify(result.access));
-        } catch {
-          /* The server cookie restores this grant on reload. */
-        }
-        notify("Pro unlocked for " + result.days + " days on this browser.");
-        return;
-      }
-      const used = readJSON("cramly:redeemed", legacy().redeemed || []);
-      const result = await redeemCode(code, PRO_CODE_HASHES, used);
-      if (!result)
-        throw Error(
-          "This code is invalid or was already used on this browser.",
-        );
-      localStorage.setItem("cramly:access", JSON.stringify(result));
-      localStorage.setItem(
-        "cramly:redeemed",
-        JSON.stringify([...used, result.hash]),
-      );
-      setAccess(result);
+      if (!code.trim().startsWith("CRAMLY-PRO-"))
+        throw Error("Use a code generated in the admin dashboard.");
+      const result = await securityRequest("redeem", { code: code.trim() });
+      setAccess(result.access);
       setCode("");
-      notify("Pro unlocked for 31 days on this browser.");
+      try {
+        localStorage.setItem("cramly:access", JSON.stringify(result.access));
+      } catch {
+        /* The server cookie restores this grant on reload. */
+      }
+      notify("Pro unlocked for " + result.days + " days on this browser.");
     } catch (e) {
       notify((e as Error).message);
     } finally {
@@ -2168,7 +2156,7 @@ function Plans({
           </button>
           <p className="muted small">
             No automatic billing is connected. No charge will be made here.
-            Existing access codes still work.
+            Activate Pro with a code from the site owner.
           </p>
           <strong>Everything in Free, plus:</strong>
           <ul>

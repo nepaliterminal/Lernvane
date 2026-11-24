@@ -1,6 +1,6 @@
 # Cramly
 
-A mobile-first study workspace for Safari and desktop browsers. It preserves Cramly’s cream-and-rust identity, Google sign-in configuration, existing access-code hashes and grounded study-set generator. The classic interface remains at `/index.html`; `/` opens the new workspace after deployment.
+A mobile-first study workspace for Safari and desktop browsers. It includes optional Google sign-in and a grounded study-set generator. The classic interface remains at `/index.html`; `/` opens the new workspace after deployment.
 
 ## Development
 
@@ -15,7 +15,7 @@ npm run build
 npm run preview -- --port 4173
 ```
 
-Development and production preview serve the app at `/workspace/`. Vite builds into `docs/workspace/` without overwriting the classic `docs/` files. Vercel serves `docs/` and rewrites `/` to the new workspace. The existing production domain is <https://cramly.krynolux.work>; opening a PR does not deploy the branch there.
+Development and production preview serve the app at `/workspace/`. Vite builds into `docs/workspace/` without overwriting the classic `docs/` files. Vercel serves `docs/` and rewrites `/` to the new workspace. Opening a PR does not change a production deployment.
 
 ## Website password and owner dashboard
 
@@ -33,7 +33,7 @@ After setting or changing variables, redeploy. For a protected local build, bind
 
 Sessions use signed, HttpOnly, SameSite=Strict cookies, Secure over HTTPS. Visitor sessions last 12 hours; owner sessions last 30 minutes. Password changes invalidate the corresponding role’s sessions; the signing secret invalidates all sessions, issued codes and Pro grants. Requests are same-origin checked, with a basic per-process sign-in cooldown. This cooldown is not a durable, distributed rate limiter; use hosting firewall/rate-limit rules before broad public exposure.
 
-The owner dashboard generates batches of 1–20 signed Pro codes, with 1–365 days of access and a 1–90 day activation window. Copy individual/all codes, reveal/hide them, or download a private CSV. Codes are **shareable, not single-use**, and cannot be individually revoked or counted in this stateless version. Generated batches stay in that tab’s memory only; copy/download before leaving. New codes redeem through the server and create a verified Pro cookie. Legacy codes and data remain supported. This is not subscription billing or a server-enforced paid feature backend.
+The owner dashboard generates batches of 1–20 signed Pro codes, with 1–365 days of access and a 1–90 day activation window. Copy individual/all codes, reveal/hide them, or download a private CSV. Codes are **shareable, not single-use**, and cannot be individually revoked or counted in this stateless version. Generated batches stay in that tab’s memory only; copy/download before leaving. New codes redeem through the server and create a verified Pro cookie. There is no bundled code registry; new activations require a code from this deployment’s admin dashboard. Previously activated browser-local access and study data are retained. This is not subscription billing or a server-enforced paid feature backend.
 
 The dashboard also shows access settings, links to hosting password configuration, opens the study/classic apps, and signs out or locks this browser. It does not expose student notes, grades or activity, which remain browser-local. The password gate controls access to the website; it does not encrypt local study data or downloaded backups. Vercel’s existing preview sign-in, if enabled, remains an additional outer gate.
 
@@ -56,7 +56,7 @@ There are no pre-commit hooks. CI runs TypeScript, existing auth/generator tests
 
 Missed quiz questions enter the mistake bank automatically; entries can also be added manually. Adaptive generation requests foundational, standard or advanced questions according to the last three subject scores, emphasizing topics below 70%. Adaptive ordering separately brings weaker topics first. Generated questions are attributed to their study-set topic rather than individually classified by AI.
 
-Automatic revision uses more frequent 30-minute sessions for subjects below 60% average accuracy; otherwise it schedules 20-minute reviews at wider intervals, never after the exam date. Grade projection is a transparent scenario based on entered weights and current average, not a trained forecast or official grade. Analytics use actual answers and completed focus sessions; starter notes and tasks are sample content, not fabricated progress.
+Automatic revision uses more frequent 30-minute sessions for subjects below 60% average accuracy; otherwise it schedules 20-minute reviews at wider intervals, never after the exam date. Grade projection is a transparent scenario based on entered weights and current average, not a trained forecast or official grade. Analytics use actual answers and completed focus sessions; new workspaces start empty, ready for your own subjects, notes, cards, quizzes and assignments.
 
 ## AI and privacy
 
@@ -68,11 +68,13 @@ Pro requests take precedence over queued Free requests in the **same browser’s
 
 ## Public-source configuration
 
-Keep deployment passwords, the session-signing secret, downloaded unlock-code CSVs and study backups out of Git. Local environment variants, Vercel metadata, private key files and Cramly exports are ignored. Personal payment destinations are unset while checkout is disabled. The Firebase web configuration is intentionally public client configuration, not an admin credential; do not replace it with a service-account key.
+Copy `.env.example` to `.env.local` for local development, or set the same variables in your hosting project before building. Set the three `CRAMLY_*` values only on the server; never prefix passwords or the signing secret with `VITE_`. Local environment variants, generated runtime configuration, Vercel metadata, private key files and Cramly exports are ignored. Personal payment destinations are unset while checkout is disabled.
+
+Google sign-in uses your own `VITE_FIREBASE_*` settings. Build/start generates public runtime configuration for both interfaces from an explicit allowlist; server credentials are never included. Firebase web values are visible to browsers by design, not admin credentials. Never use a service-account key. Without them the React workspace supports guest study, while the classic Google-sign-in-only interface stays locked. `VITE_CRAMLY_HOSTING_SETTINGS_URL` optionally adds your own HTTPS hosting-settings link in the admin dashboard. Rebuild after changing public configuration.
 
 ## Accounts and local data
 
-This remains a static MVP. Data is saved on every edit in local storage, namespaced by Firebase UID or a separate guest workspace. Optional Google sign-in does not sync across devices. It uses the existing public config in `docs/firebase-config.js`; authorize deployment domains and localhost in Firebase Authentication. Sign-in failures are explicit and do not prevent local study.
+This remains a static MVP. Data is saved on every edit in local storage, namespaced by Firebase UID or a separate guest workspace. Optional Google sign-in does not sync across devices. Configure your own Firebase Authentication project and authorize your deployment domains and localhost. Sign-in failures are explicit and do not prevent local study.
 
 Classic `cramly:v1` data is never removed. Settings can copy saved classic decks into the first subject; originals remain. Existing access expiry and redeemed-code tracking are retained. Access codes and AI settings remain browser-level, not account-level licenses. Backups contain study data, **not keys or access credentials**. Clearing browser data removes work and local Pro access. There is no server-enforced entitlement, cloud backup or cross-device subscription. Technical users can reset client limits; they are not secure billing enforcement.
 
@@ -80,6 +82,6 @@ Focus timing uses a wall-clock deadline so a suspended Safari tab catches up. Ke
 
 ## Billing and preview
 
-The offer is **$5.99/month**, but checkout is deliberately disabled in both interfaces until verified billing and a subscription backend are connected. This PR does not charge anyone. Existing codes still unlock Pro for 31 days. `node scripts/make-codes.mjs N` must run in an owner-controlled terminal; never generate codes into logs or CI.
+The offer is **$5.99/month**, but checkout is deliberately disabled in both interfaces until verified billing and a subscription backend are connected. This PR does not charge anyone. Only codes generated by your admin dashboard activate new Pro access; no fixed codes or code hashes ship with the app.
 
 For preview only, set `VITE_ENABLE_PRO_PREVIEW=true` when building/serving. Plans then offers an explicit free Pro preview, clearly distinguished from a paid subscription. Ordinary production builds disable it. Monetization still needs a payment provider, authenticated server-side entitlements, verified webhooks and server-enforced quotas.

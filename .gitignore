@@ -1,5 +1,7 @@
 node_modules/
 docs/workspace/
+docs/runtime-config.js
+public/runtime-config.js
 .env*
 !.env.example
 .vercel/

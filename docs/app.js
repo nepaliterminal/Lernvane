@@ -1,6 +1,6 @@
-import { CASH_APP_PAYMENT_LINK, PAYPAL_EMAIL, PLANS, PRO_CODE_HASHES, STRIPE_PAYMENT_LINK } from './config.js';
+import { CASH_APP_PAYMENT_LINK, PAYPAL_EMAIL, PLANS, STRIPE_PAYMENT_LINK } from './config.js';
 import { generateStudySet } from './generator.js';
-import { dailyCount, exportCSV, isPro, recordGeneration, redeemCode, scoreQuiz } from './study-data.js';
+import { dailyCount, exportCSV, isPro, recordGeneration, scoreQuiz } from './study-data.js';
 
 const $ = (id) => document.getElementById(id);
 const storageKey = 'cramly:v1';
@@ -351,26 +351,22 @@ $('unlock-form').addEventListener('submit', async (event) => {
     return;
   }
   const code = $('unlock-code').value.trim();
-  const remote = code.startsWith('CRAMLY-PRO-');
-  if (!PRO_CODE_HASHES.length && !remote) {
-    status.textContent = 'Pro unlocks are not available yet.';
+  if (!code.startsWith('CRAMLY-PRO-')) {
+    status.textContent = 'Use a code generated in the admin dashboard.';
     return;
   }
   submit.disabled = true;
   try {
-    let access;
-    if (remote) {
-      const response = await fetch('/api/security', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'redeem', code }) });
-      const result = await response.json();
-      if (!response.ok) { status.textContent = result.error || 'Could not verify the code.'; return; }
-      access = result.access; remoteVerified = true;
-    } else access = await redeemCode(code, PRO_CODE_HASHES, saved.redeemed);
+    const response = await fetch('/api/security', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'redeem', code }) });
+    const result = await response.json();
+    if (!response.ok) { status.textContent = result.error || 'Could not verify the code.'; return; }
+    const access = result.access;
+    remoteVerified = true;
     if (!access) {
       status.textContent = 'That code is invalid or has already been used in this browser.';
       return;
     }
     saved.access = access;
-    if (!remote) saved.redeemed = [...(saved.redeemed ?? []), access.hash];
     const retained = persist();
     $('unlock-code').value = '';
     updateUsage();
