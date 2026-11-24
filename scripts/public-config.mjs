@@ -33,12 +33,18 @@ export function publicConfig(env) {
   return { firebase, hostingSettingsUrl };
 }
 
-export async function writePublicConfig(directory, config) {
+export async function writePublicConfig(
+  directory,
+  config,
+  mode = "production",
+) {
   const script =
     "globalThis.CRAMLY_CONFIG = " +
     JSON.stringify(config).replaceAll("<", "\\u003c") +
     ";\n";
-  for (const folder of ["docs", "public"]) {
+  for (const folder of mode === "development"
+    ? ["public"]
+    : ["docs", "public"]) {
     await mkdir(resolve(directory, folder), { recursive: true });
     await writeFile(resolve(directory, folder, "runtime-config.js"), script);
   }
@@ -49,6 +55,7 @@ if (
   fileURLToPath(import.meta.url) === resolve(process.argv[1])
 ) {
   const directory = process.cwd();
-  const env = loadEnv(process.argv[2] || "production", directory, "VITE_");
-  await writePublicConfig(directory, publicConfig(env));
+  const mode = process.argv[2] || "production";
+  const env = loadEnv(mode, directory, "VITE_");
+  await writePublicConfig(directory, publicConfig(env), mode);
 }

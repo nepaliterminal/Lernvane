@@ -30,6 +30,34 @@ test("an unconfigured source copy has no Firebase project or owner hosting desti
   assert.equal(config.hostingSettingsUrl, "");
 });
 
+test("starting development cannot replace the classic production configuration", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "cramly-config-modes-"));
+  try {
+    const production = publicConfig({
+      VITE_FIREBASE_PROJECT_ID: "production-fixture",
+    });
+    const development = publicConfig({
+      VITE_FIREBASE_PROJECT_ID: "development-fixture",
+    });
+    await writePublicConfig(directory, production);
+    const original = await readFile(
+      join(directory, "docs/runtime-config.js"),
+      "utf8",
+    );
+    await writePublicConfig(directory, development, "development");
+    assert.equal(
+      await readFile(join(directory, "docs/runtime-config.js"), "utf8"),
+      original,
+    );
+    assert.match(
+      await readFile(join(directory, "public/runtime-config.js"), "utf8"),
+      /development-fixture/,
+    );
+  } finally {
+    await rm(directory, { recursive: true });
+  }
+});
+
 test("hosting settings links cannot contain credentials or executable protocols", () => {
   for (const value of [
     "javascript:alert(1)",
