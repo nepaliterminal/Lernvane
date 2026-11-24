@@ -14,6 +14,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import { lockWebsite, securityRequest } from "./security";
+import { HOSTING_SETTINGS_URL } from "../docs/firebase-config.js";
 
 type UnlockCode = {
   code: string;
@@ -363,14 +364,16 @@ export default function Admin() {
                 sessions. Rotating the signing secret also invalidates every
                 outstanding code and Pro grant.
               </p>
-              <a
-                className="text-link"
-                href="https://vercel.com/abhinavs-projects-6a91a2b8/cramly/settings/environment-variables"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Manage server passwords in Vercel <ArrowUpRight size={15} />
-              </a>
+              {HOSTING_SETTINGS_URL && (
+                <a
+                  className="text-link"
+                  href={HOSTING_SETTINGS_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Manage server passwords <ArrowUpRight size={15} />
+                </a>
+              )}
             </div>
             <div>
               <h3>A clear view, without private student data.</h3>
@@ -398,10 +401,7 @@ export default function Admin() {
       </main>
       <footer>
         Made for your next lightbulb moment.
-        <span>
-          Server-verified access ·{" "}
-          Cramly owner workspace
-        </span>
+        <span>Server-verified access · Cramly owner workspace</span>
       </footer>
     </div>
   );
