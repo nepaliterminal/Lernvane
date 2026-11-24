@@ -17,6 +17,7 @@ test('keeps personal payment destinations out of the public configuration while 
   assert.equal(PAYPAL_EMAIL, '');
   assert.equal(STRIPE_PAYMENT_LINK, '');
   const page = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /cash\.app\/\$|\$[a-z_]+\b/i);
   assert.match(page, /id="cash-app-link"[^>]*>Pay with Cash App/);
   assert.match(page, /id="paypal-link"[^>]*>Open PayPal/);
   assert.match(page, /id="stripe-link"[^>]*>Pay with Stripe/);
