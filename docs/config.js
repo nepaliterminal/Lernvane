@@ -1,5 +1,5 @@
-export const CASH_APP_PAYMENT_LINK = 'https://cash.app/$absubedi/5.99';
-export const PAYPAL_EMAIL = 'prankes1332@gmail.com';
+export const CASH_APP_PAYMENT_LINK = '';
+export const PAYPAL_EMAIL = '';
 export const STRIPE_PAYMENT_LINK = '';
 export const PRO_CODE_HASHES = [
   '08ec6b410e82bf33b9e1c3ab9dd68d1b8c321aeb228011547641ce63c3490079',

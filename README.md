@@ -66,6 +66,10 @@ Cloud requests send selected material to the provider: up to 60,000 note charact
 
 Pro requests take precedence over queued Free requests in the **same browser’s** two-request queue, not in the provider’s infrastructure. Provider availability, CORS, quotas and model support are outside Cramly’s control.
 
+## Public-source configuration
+
+Keep deployment passwords, the session-signing secret, downloaded unlock-code CSVs and study backups out of Git. Local environment variants, Vercel metadata, private key files and Cramly exports are ignored. Personal payment destinations are unset while checkout is disabled. The Firebase web configuration is intentionally public client configuration, not an admin credential; do not replace it with a service-account key.
+
 ## Accounts and local data
 
 This remains a static MVP. Data is saved on every edit in local storage, namespaced by Firebase UID or a separate guest workspace. Optional Google sign-in does not sync across devices. It uses the existing public config in `docs/firebase-config.js`; authorize deployment domains and localhost in Firebase Authentication. Sign-in failures are explicit and do not prevent local study.

@@ -927,16 +927,7 @@ function App() {
           </main>
           <footer>
             Cramly study workspace.
-            <span>
-              Saved on this device ·{" "}
-              <a
-                href="https://app.devin.ai/sessions/fd273b3c408349d8a44c1a099205a5c4"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Request changes
-              </a>
-            </span>
+            <span>Saved on this device</span>
           </footer>
         </div>
       </div>
