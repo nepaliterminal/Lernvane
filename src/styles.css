@@ -1050,6 +1050,10 @@ textarea {
   resize: vertical;
   line-height: 1.8;
 }
+option {
+  background: var(--surface);
+  color: var(--text);
+}
 input[type="range"] {
   accent-color: var(--accent);
   width: 100%;
@@ -3038,6 +3042,9 @@ button.selected {
   }
 }
 @media (max-width: 800px), (pointer: coarse) {
+  .app-shell .subject-filter select {
+    width: 160px;
+  }
   .app-shell :is(button, .button, summary),
   .toast button {
     min-height: 44px;
