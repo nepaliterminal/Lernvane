@@ -41,6 +41,8 @@ There are no pre-commit hooks. CI runs TypeScript, existing auth/generator tests
 
 ## Free and Pro
 
+For a protected local server using `.env.local`, build first, then run `node --env-file=.env.local server/serve.mjs`. `npm run serve` reads variables already set in the process environment. Both work on Node 22.0 and later.
+
 | Area | Free | Pro · $5.99/month offer |
 | --- | --- | --- |
 | Workspace | Overview, notes, 5 subjects | Unlimited subjects |

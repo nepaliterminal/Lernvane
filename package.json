@@ -6,7 +6,7 @@
     "start": "node scripts/public-config.mjs development && vite --host 0.0.0.0",
     "build": "node scripts/public-config.mjs production && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "serve": "node --env-file-if-exists=.env.local server/serve.mjs",
+    "serve": "node server/serve.mjs",
     "check": "tsc --noEmit",
     "format": "prettier --write src server api proxy.js vercel.json index.html vite.config.js tsconfig.json public/manifest.webmanifest test/learning.test.js test/security.test.js",
     "test": "node --test test/*.test.js"
