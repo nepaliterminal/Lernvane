@@ -1141,6 +1141,7 @@ input[type="range"] {
 .note-list-item {
   display: block;
   text-align: left;
+  overflow-wrap: anywhere;
   padding: 20px;
   min-height: 150px;
   border-radius: var(--radius);
@@ -1152,6 +1153,10 @@ input[type="range"] {
   background: var(--sage);
 }
 .note-list-item h3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
   font-size: 14px;
   font-family: var(--reading);
   margin: 13px 0 8px;
