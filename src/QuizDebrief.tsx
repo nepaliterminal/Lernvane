@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { CalendarPlus, ChartNoAxesCombined, ChevronLeft } from "lucide-react";
 import { today, type Attempt, type StudyPlan } from "./model";
 import { topicBreakdown, reviewPlan } from "./quizDebrief";
@@ -6,6 +6,7 @@ import "./debrief.css";
 
 export default function QuizDebrief({
   attempt,
+  bonus,
   title,
   plans,
   add,
@@ -13,6 +14,7 @@ export default function QuizDebrief({
   close,
 }: {
   attempt: Attempt;
+  bonus: ReactNode;
   title: string;
   plans: StudyPlan[];
   add: (plan: StudyPlan) => void;
@@ -50,6 +52,7 @@ export default function QuizDebrief({
           })}
         </p>
       </header>
+      {bonus}
       {topics.length > 0 && (
         <div className="panel">
           <h3>How you did by topic</h3>

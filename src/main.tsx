@@ -16,6 +16,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Coins,
   Compass,
   Flame,
   GraduationCap,
@@ -65,9 +66,12 @@ import {
   mastery,
 } from "./model";
 import {
+  aiAllowance,
+  TUTOR_MESSAGES_PER_DAY,
   nextCardIndex,
   nextReview,
   recentNotes,
+  recordAIUse,
   remaining,
   requiredFinal,
   revisionSchedule,
@@ -84,6 +88,19 @@ import QuizDebrief from "./QuizDebrief";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
+import Crams from "./Crams";
+import { useCrams } from "./useCrams";
+import QuizBonus from "./QuizBonus";
+import { extraAI } from "./cramUsage.js";
+import {
+  chargeStudyResult,
+  clearPaidResults,
+  whenPurchasesIdle,
+} from "./paidStudy.js";
+import PaidResults, {
+  paidResultsChanged,
+  type PaidOutput,
+} from "./PaidResults";
 
 type Field = {
   name: string;
@@ -102,8 +119,16 @@ type FormSpec = {
   description?: string;
 };
 type Usage = Record<string, Record<string, number>>;
+const AI_USAGE_KEY = "cramly:ai-usage";
 type StudyDestination = { noteId?: string; day?: string; subject: string };
 type Context = {
+  wallet: ReturnType<typeof useCrams>["wallet"];
+  walletAction: ReturnType<typeof useCrams>["act"];
+  reward: (
+    action: "focus-start" | "focus-finished",
+    id: string,
+    minutes?: number,
+  ) => Promise<void>;
   s: State;
   set: (fn: (s: State) => State) => void;
   pro: boolean;
@@ -116,7 +141,7 @@ type Context = {
   form: (f: FormSpec) => void;
   settings: AISettings;
   setSettings: (s: AISettings) => void;
-  usage: Usage;
+  remainingAI: (kind: string) => number;
   runAI: (kind: string, context: string, message: string) => Promise<string>;
   makeSet: (
     context: string,
@@ -138,6 +163,7 @@ const nav = [
   ["Mistake bank", ListChecks],
   ["Insights", ChartNoAxesCombined],
   ["AI studio", Brain],
+  ["Crams", Coins],
 ] as const;
 const phoneNav = [
   ["Overview", "Home", LayoutDashboard],
@@ -293,7 +319,11 @@ function App() {
   const identity = workspace.current;
   const [s, rawSet] = useState<State>(() => restore("cramly:workspace:guest"));
   const [page, setPage] = useState(
-    new URLSearchParams(location.search).has("plans") ? "Plans" : "Overview",
+    new URLSearchParams(location.search).has("crams")
+      ? "Crams"
+      : new URLSearchParams(location.search).has("plans")
+        ? "Plans"
+        : "Overview",
   );
   const [subjectFilter, setSubject] = useState("all");
   const [destination, setDestination] = useState<StudyDestination>();
@@ -357,20 +387,35 @@ function App() {
     ...legacy().settings,
     ...readJSON("cramly:ai", {}),
   }));
-  const [usage, setUsage] = useState<Usage>(() =>
-    readJSON("cramly:ai-usage", {}),
-  );
+  const [usage, setUsage] = useState<Usage>(() => readJSON(AI_USAGE_KEY, {}));
+  const latestUsage = useRef(usage);
   const reservations = useRef<Record<string, number>>({});
   const [access, setAccess] = useState<any>(() =>
     readJSON("cramly:access", legacy().access),
   );
   const [verifiedRemote, setVerifiedRemote] = useState(false);
   const [billingEnabled, setBillingEnabled] = useState(false);
+  const [cramsEnabled, setCramsEnabled] = useState(false);
   const billingUser =
     account && account.uid === authSDK?.instance.currentUser?.uid
       ? authSDK.instance.currentUser
       : null;
   const billing = useBilling(billingEnabled, billingUser);
+  const crams = useCrams(cramsEnabled, billingUser);
+  const reward = useCallback<Context["reward"]>(
+    async (action, id, minutes) => {
+      if (!cramsEnabled || !billingUser) return;
+      try {
+        await crams.act({ action, id, minutes });
+      } catch {
+        if (identity === workspace.current)
+          notify(
+            "Your study progress is local. Could not update your crams wallet.",
+          );
+      }
+    },
+    [cramsEnabled, billingUser, crams.act, identity],
+  );
   useEffect(() => {
     let live = true;
     async function refreshAccess() {
@@ -380,6 +425,7 @@ function App() {
         const result = await response.json();
         if (!live || !result.configured) return;
         setBillingEnabled(!!result.billingEnabled);
+        setCramsEnabled(!!result.cramsEnabled);
         if (!result.site) {
           location.reload();
           return;
@@ -438,8 +484,12 @@ function App() {
     [key, identity],
   );
   useEffect(() => {
-    document.documentElement.dataset.theme = s.theme;
-  }, [s.theme]);
+    document.documentElement.dataset.theme =
+      ["light", "dark"].includes(s.theme) ||
+      crams.wallet?.themes.includes(s.theme)
+        ? s.theme
+        : "light";
+  }, [s.theme, crams.wallet?.themes]);
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30000);
     return () => clearInterval(id);
@@ -457,6 +507,10 @@ function App() {
   }, [settings]);
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
+      if (event.key === AI_USAGE_KEY || event.key === null) {
+        latestUsage.current = readJSON(AI_USAGE_KEY, {});
+        setUsage(latestUsage.current);
+      }
       if (event.key === key && event.newValue) {
         try {
           const next = JSON.parse(event.newValue);
@@ -506,7 +560,7 @@ function App() {
           setSubject("all");
           setDestination(undefined);
           form(null);
-          setPage((p) => (p === "Plans" ? p : "Overview"));
+          setPage((p) => (p === "Plans" || p === "Crams" ? p : "Overview"));
           setMobile(false);
           notify("");
         });
@@ -546,39 +600,76 @@ function App() {
       setAuthBusy(false);
     }
   }
+  function remainingAI(kind: string) {
+    return remaining(usage, aiAllowance(kind, pro, account?.uid));
+  }
   function reserve(kind: string) {
-    const left = remaining(usage, kind, pro);
-    if (left - (reservations.current[kind] || 0) <= 0)
+    const allowance = aiAllowance(kind, pro, account?.uid);
+    const { counter } = allowance;
+    const pending = reservations.current;
+    const left = remaining(latestUsage.current, allowance);
+    if (!left && crams.wallet) {
+      const settle = extraAI(
+        kind,
+        crams.wallet.balance,
+        (question: string) => window.confirm(question),
+        (
+          body: { action: string; id: string; item: string },
+          output: PaidOutput,
+        ) =>
+          chargeStudyResult(
+            localStorage,
+            account!.uid,
+            body.id,
+            output,
+            () => crams.act(body),
+            paidResultsChanged,
+          ),
+      );
+      if (settle)
+        return settle as (
+          success: boolean,
+          hasQuiz?: boolean,
+          output?: PaidOutput,
+        ) => Promise<void>;
+    }
+    if (left <= (pending[counter] || 0))
       throw Error(
         "Daily " +
           kind +
           " limit reached. It resets at midnight on this device.",
       );
-    reservations.current[kind] = (reservations.current[kind] || 0) + 1;
-  }
-  function release(kind: string, consume: boolean) {
-    reservations.current[kind] = Math.max(
-      0,
-      (reservations.current[kind] || 1) - 1,
-    );
-    if (consume)
-      setUsage((old) => {
-        const d = today();
-        const next = {
-          [d]: { ...(old[d] || {}), [kind]: (old[d]?.[kind] || 0) + 1 },
-        };
+    pending[counter] = (pending[counter] || 0) + 1;
+    return async (consume: boolean) => {
+      const save = () => {
+        const next = recordAIUse(
+          latestUsage.current,
+          allowance,
+          today(),
+          readJSON(AI_USAGE_KEY, {}),
+        );
+        latestUsage.current = next;
+        setUsage(next);
         try {
-          localStorage.setItem("cramly:ai-usage", JSON.stringify(next));
+          localStorage.setItem(AI_USAGE_KEY, JSON.stringify(next));
         } catch {
           notify("Could not save daily usage.");
         }
-        return next;
-      });
+      };
+      try {
+        if (!consume || identity !== workspace.current) return;
+        if (navigator.locks) await navigator.locks.request(AI_USAGE_KEY, save);
+        else save();
+      } finally {
+        pending[counter]--;
+      }
+    };
   }
   async function runAI(kind: string, context: string, message: string) {
     if (!pro && !["tutor"].includes(kind))
       throw Error("This tool requires Cramly Pro.");
-    reserve(kind);
+    const release = reserve(kind);
+    let output: PaidOutput | undefined;
     try {
       const result = await priority(pro, () =>
         textAI(kind, context, message, settings),
@@ -587,11 +678,10 @@ function App() {
         throw Error(
           "The workspace changed. Run the request again in this workspace.",
         );
-      release(kind, true);
+      output = { kind: "tutor", question: message, reply: result };
       return result;
-    } catch (e) {
-      if (identity === workspace.current) release(kind, false);
-      throw e;
+    } finally {
+      await release(!!output, true, output);
     }
   }
   async function makeSet(
@@ -602,7 +692,8 @@ function App() {
   ) {
     if (!context.trim()) throw Error("Add study notes first.");
     const cloudRequested = settings.provider !== "offline";
-    if (cloudRequested) reserve("quiz");
+    const release = cloudRequested ? reserve("quiz") : null;
+    let released = false;
     try {
       const recent = s.attempts.filter((a) => a.subject === sub).slice(-3);
       const ratio = recent.length
@@ -628,7 +719,6 @@ function App() {
       );
       if (identity !== workspace.current) return;
       const cloud = !["offline", "fallback"].includes(result.source);
-      if (cloudRequested) release("quiz", cloud);
       const questions: Question[] = result.quiz.map((q: any) => ({
         id: uid(),
         prompt: q.question,
@@ -646,6 +736,15 @@ function App() {
         interval: 0,
         reviews: 0,
       }));
+      released = true;
+      const quiz = {
+        id: uid(),
+        title: adaptive ? "Personalized: " + title : title,
+        subject: sub,
+        questions,
+      };
+      await release?.(cloud, questions.length > 0, { kind: "quiz", quiz });
+      if (identity !== workspace.current) return;
       set((old) => ({
         ...old,
         cards: [
@@ -654,17 +753,7 @@ function App() {
             ? cards
             : cards.slice(0, Math.max(0, 100 - old.cards.length))),
         ],
-        quizzes: questions.length
-          ? [
-              ...old.quizzes,
-              {
-                id: uid(),
-                title: adaptive ? "Personalized: " + title : title,
-                subject: sub,
-                questions,
-              },
-            ]
-          : old.quizzes,
+        quizzes: questions.length ? [...old.quizzes, quiz] : old.quizzes,
       }));
       notify(
         (cloud
@@ -677,19 +766,52 @@ function App() {
       go(questions.length ? "Quizzes" : "Flashcards", {
         subject: sub || "all",
       });
-    } catch (e) {
-      if (
-        identity === workspace.current &&
-        cloudRequested &&
-        reservations.current.quiz
-      )
-        release("quiz", false);
-      throw e;
+    } finally {
+      if (!released) await release?.(false);
     }
   }
   const selected = s.subjects.find((x) => x.id === subject);
+  function restorePaidQuiz(quiz: Quiz) {
+    const existing = s.quizzes.find((q) => q.id === quiz.id);
+    if (existing) {
+      go("Quizzes", { subject: existing.subject });
+      return;
+    }
+    function restore(subject: string) {
+      set((old) =>
+        old.quizzes.some((q) => q.id === quiz.id) ||
+        !old.subjects.some((s) => s.id === subject)
+          ? old
+          : { ...old, quizzes: [...old.quizzes, { ...quiz, subject }] },
+      );
+      go("Quizzes", { subject });
+    }
+    if (s.subjects.some((sub) => sub.id === quiz.subject))
+      return restore(quiz.subject);
+    if (!s.subjects.length) {
+      notify("Create a subject first, then reopen this saved quiz from Crams.");
+      return;
+    }
+    form({
+      title: "Choose a subject for this saved quiz",
+      fields: [
+        {
+          name: "subject",
+          label: "Subject",
+          options: s.subjects.map((sub) => ({
+            value: sub.id,
+            label: sub.name,
+          })),
+        },
+      ],
+      save: (data) => restore(data.subject),
+    });
+  }
   const displayName = account?.name.split(" ")[0] || s.name.trim() || "friend";
   const ctx = {
+    wallet: crams.wallet,
+    reward,
+    walletAction: crams.act,
     s,
     set,
     pro,
@@ -705,7 +827,7 @@ function App() {
     form: (f: FormSpec) => form(f),
     settings,
     setSettings,
-    usage,
+    remainingAI,
     runAI,
     makeSet,
   };
@@ -726,6 +848,26 @@ function App() {
     "Mistake bank": <Mistakes />,
     Insights: <Insights />,
     "AI studio": <Studio />,
+    Crams: (
+      <>
+        <Crams
+          crams={crams}
+          enabled={cramsEnabled}
+          signedIn={!!billingUser}
+          signIn={signIn}
+          theme={s.theme}
+          applyTheme={(theme) => set((old) => ({ ...old, theme }))}
+        />
+        {billingUser && (
+          <PaidResults
+            key={billingUser.uid}
+            uid={billingUser.uid}
+            act={crams.act}
+            restoreQuiz={restorePaidQuiz}
+          />
+        )}
+      </>
+    ),
     Plans: (
       <Plans
         access={isPro(billing, now) ? billing : access}
@@ -749,7 +891,32 @@ function App() {
         }}
       />
     ),
-    Settings: <Preferences />,
+    Settings: (
+      <Preferences
+        clearWorkspace={async () => {
+          const clear = () => {
+            if (workspace.current !== identity) return;
+            const next = { ...initialState(), name: s.name, theme: s.theme };
+            if (account) clearPaidResults(localStorage, account.uid);
+            localStorage.setItem(key, JSON.stringify(next));
+            workspace.current = { key };
+            rawSet(next);
+            paidResultsChanged();
+            notify("A fresh page. Add a subject to begin.");
+          };
+          try {
+            if (account) await whenPurchasesIdle(account.uid, clear);
+            else clear();
+          } catch (e) {
+            notify(
+              e instanceof Error
+                ? e.message
+                : "Could not clear local storage. Please try again.",
+            );
+          }
+        }}
+      />
+    ),
   };
   return (
     <Ctx.Provider key={key} value={ctx}>
@@ -801,6 +968,11 @@ function App() {
               >
                 <Icon size={19} />
                 {label}
+                {label === "Crams" && crams.wallet && (
+                  <span className="cram-nav-balance">
+                    {crams.wallet.balance.toLocaleString()}
+                  </span>
+                )}
               </button>
             ))}
           </nav>
@@ -975,6 +1147,8 @@ function App() {
                         "Mistake bank":
                           "Revisit missed questions and check your understanding.",
                         Plans: "Compare Free and Pro study tools.",
+                        Crams:
+                          "Earn by studying, spend on your workspace or top up.",
                         Settings:
                           "Manage your study preferences, AI provider and data.",
                       } as Record<string, string>
@@ -1193,7 +1367,7 @@ function Overview({
 }: {
   openStep: (page: string, day?: string) => void;
 }) {
-  const { s, set, go, form, pro } = useApp();
+  const { s, set, go, form, pro, wallet } = useApp();
   const minutes = s.sessions
     .filter((x) => x.date === today())
     .reduce((n, x) => n + x.minutes, 0);
@@ -1247,9 +1421,9 @@ function Overview({
               <span className="stat-icon peach">
                 <Flame size={18} />
               </span>
-              <p>Current streak</p>
+              <p>{wallet ? "Crams streak" : "Current streak"}</p>
               <strong>
-                {streak(s.sessions)}
+                {wallet?.streak ?? streak(s.sessions)}
                 <small> days</small>
               </strong>
               <span>Consecutive study days</span>
@@ -2091,8 +2265,17 @@ function TypingIndicator({ label = "Cramly is typing" }: { label?: string }) {
   );
 }
 function Studio() {
-  const { s, set, subject, pro, notify, runAI, makeSet, usage, settings } =
-    useApp();
+  const {
+    s,
+    set,
+    subject,
+    pro,
+    notify,
+    runAI,
+    makeSet,
+    remainingAI,
+    settings,
+  } = useApp();
   const [tool, setTool] = useState("tutor");
   const [noteId, setNoteId] = useState("");
   const [message, setMessage] = useState("");
@@ -2211,7 +2394,9 @@ function Studio() {
           title={tools.find((t) => t[0] === tool)?.[1] || "AI tutor"}
           action={
             <Tag color="lavender">
-              {pro ? "Advanced tools" : "10 messages / day"}
+              {pro
+                ? "Advanced tools"
+                : `${TUTOR_MESSAGES_PER_DAY.free} messages / day`}
             </Tag>
           }
         >
@@ -2312,7 +2497,7 @@ function Studio() {
               )}
               <div className="toolbar">
                 <span className="muted small">
-                  {remaining(usage, tool === "practice" ? "quiz" : tool, pro)}{" "}
+                  {remainingAI(tool === "practice" ? "quiz" : tool)}{" "}
                   {tool === "tutor" ? "messages" : "requests"} left today
                 </span>
                 <button className="primary" disabled={busy} onClick={run}>
@@ -2369,8 +2554,8 @@ function Studio() {
           </Section>
           <div className="notice small">
             {pro
-              ? "Pro fair use: 100 quiz generations, 300 tutor messages and 100 requests per other tool daily. Pro requests go first in this browser’s processing queue."
-              : "Free: 5 AI study sets and 10 tutor messages daily. Local generation does not use your AI allowance."}
+              ? `Pro fair use: 100 quiz generations, ${TUTOR_MESSAGES_PER_DAY.pro} tutor messages and 100 requests per other tool daily. Pro requests go first in this browser’s processing queue.`
+              : `Free: 5 AI study sets and ${TUTOR_MESSAGES_PER_DAY.free} tutor messages daily. Local generation does not use your AI allowance.`}
           </div>
         </div>
       </div>
@@ -2427,7 +2612,7 @@ const freeFeatures = [
   "Basic flashcards (up to 100)",
   "Manual quiz creation",
   "5 AI quiz generations per day",
-  "Basic AI tutor (10 messages/day)",
+  `Basic AI tutor (${TUTOR_MESSAGES_PER_DAY.free} messages/day)`,
   "Pomodoro timer",
   "Daily study goals and streaks",
   "Calendar, planner and assignments",
@@ -2438,7 +2623,7 @@ const freeFeatures = [
 const proFeatures = [
   "Unlimited subjects and flashcards",
   "AI quiz generation (100/day fair use)",
-  "Advanced AI tutor (300 messages/day)",
+  `Advanced AI tutor (${TUTOR_MESSAGES_PER_DAY.pro} messages/day)`,
   "PDF and textbook uploads",
   "AI study guides and note summaries",
   "AI essay reviewer",
@@ -2537,7 +2722,10 @@ function Plans({
           <div className="price">
             $5.99<span>/ month</span>
           </div>
-          <p>For students who want a personalized learning experience.</p>
+          <p>
+            Upgrade for a full daily AI allowance, even if you’ve used all your
+            Free credits today.
+          </p>
           <button
             className="primary wide"
             disabled={
@@ -2647,7 +2835,7 @@ function Plans({
     </>
   );
 }
-function Preferences() {
+function Preferences({ clearWorkspace }: { clearWorkspace: () => void }) {
   const { s, set, settings, setSettings, form, notify, pro } = useApp();
   const [keyDraft, setKeyDraft] = useState(settings.geminiKey);
   function importLegacy() {
@@ -2875,7 +3063,8 @@ function Preferences() {
         </div>
         <p className="muted small">
           A full data backup is free. Formatted note, guide and card exports are
-          Pro tools. Backups do not include API keys or Pro access codes.
+          Pro tools. Backups do not include saved paid results, API keys, or Pro
+          access codes.
         </p>
         <a href="/index.html">Open classic Cramly</a>
       </Section>
@@ -2900,26 +3089,10 @@ function Preferences() {
           onClick={() => {
             if (
               confirm(
-                "Delete all notes, cards, quizzes, grades and progress in this workspace? Export a backup first.",
+                "Delete all local content for this workspace, including saved paid results? Your crams balance will not change.",
               )
             ) {
-              set(() => ({
-                ...initialState(),
-                name: s.name,
-                theme: s.theme,
-                subjects: [],
-                notes: [],
-                cards: [],
-                quizzes: [],
-                assignments: [],
-                sessions: [],
-                grades: [],
-                mistakes: [],
-                attempts: [],
-                plans: [],
-                guides: [],
-              }));
-              notify("A fresh page. Add a subject to begin.");
+              clearWorkspace();
             }
           }}
         >
@@ -3162,13 +3335,16 @@ function Flashcards() {
   );
 }
 function Quizzes() {
-  const { s, set, subject, pro, form, notify, go } = useApp();
+  const { s, set, subject, pro, form, notify, go, wallet, walletAction } =
+    useApp();
   const [active, setActive] = useState<{
     quiz: Quiz;
     exam: boolean;
     minutes: number;
   } | null>(null);
-  const [result, setResult] = useState<Attempt | null>(null);
+  const [result, setResult] = useState<(Attempt & { bonusId?: string }) | null>(
+    null,
+  );
   const [adaptive, setAdaptive] = useState(false);
   const quizzes = s.quizzes.filter(
     (x) => subject === "all" || x.subject === subject,
@@ -3287,7 +3463,13 @@ function Quizzes() {
         ),
       ],
     }));
-    setResult(attempt);
+    setResult({
+      ...attempt,
+      bonusId:
+        answers.length && answers.every((answer) => answer !== null)
+          ? quiz.id
+          : undefined,
+    });
     setActive(null);
   }
   if (active)
@@ -3302,10 +3484,14 @@ function Quizzes() {
         }}
       />
     );
+  const bonus = wallet && result?.bonusId ? (
+    <QuizBonus key={result.bonusId} id={result.bonusId} act={walletAction} />
+  ) : null;
   if (pro && result && (subject === "all" || subject === result.subject))
     return (
       <QuizDebrief
         attempt={result}
+        bonus={bonus}
         title={
           s.quizzes.find((q) => q.id === result.quiz)?.title ?? "Quiz result"
         }
@@ -3400,6 +3586,7 @@ function Quizzes() {
               Progress, not perfection. Missed questions are saved in your
               mistake bank.
             </p>
+            {bonus}
           </div>
           <button
             className="icon-button"
@@ -3988,7 +4175,9 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
   );
 }
 function Focus() {
-  const { s, set, notify } = useApp();
+  const { s, set, notify, reward } = useApp();
+  const rewardId = useRef<string | null>(null);
+  const [starting, setStarting] = useState(false);
   const [mode, setMode] = useState<"focus" | "break">("focus");
   const [duration, setDuration] = useState(25);
   const [seconds, setSeconds] = useState(25 * 60);
@@ -4004,6 +4193,8 @@ function Focus() {
         finished.current = true;
         setDeadline(null);
         if (mode === "focus") {
+          if (rewardId.current) void reward("focus-finished", rewardId.current);
+          rewardId.current = null;
           set((old) => ({
             ...old,
             sessions: [...old.sessions, { date: today(), minutes: duration }],
@@ -4019,8 +4210,9 @@ function Focus() {
     tick();
     const id = setInterval(tick, 250);
     return () => clearInterval(id);
-  }, [deadline, duration, mode, set, notify]);
+  }, [deadline, duration, mode, set, notify, reward]);
   function reset(nextMode: "focus" | "break" = mode, nextDuration = duration) {
+    rewardId.current = null;
     setDeadline(null);
     finished.current = false;
     setMode(nextMode);
@@ -4069,19 +4261,30 @@ function Focus() {
           </button>
           <button
             className="primary"
-            onClick={() => {
+            disabled={starting}
+            onClick={async () => {
               if (deadline) {
                 setDeadline(null);
               } else {
+                if (mode === "focus" && !rewardId.current) {
+                  const id = uid();
+                  rewardId.current = id;
+                  setStarting(true);
+                  await reward("focus-start", id, duration);
+                  setStarting(false);
+                  if (rewardId.current !== id) return;
+                }
                 finished.current = false;
                 setDeadline(Date.now() + (seconds || duration * 60) * 1000);
               }
             }}
           >
             {deadline ? <Pause size={18} /> : <Play size={18} />}{" "}
-            {deadline
-              ? "Pause"
-              : "Start " + (mode === "focus" ? "focusing" : "break")}
+            {starting
+              ? "Starting…"
+              : deadline
+                ? "Pause"
+                : "Start " + (mode === "focus" ? "focusing" : "break")}
           </button>
         </div>
         <div className="row center">
