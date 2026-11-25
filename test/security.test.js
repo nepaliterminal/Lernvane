@@ -121,6 +121,11 @@ test("anonymous visitors cannot fetch workspace assets, classic app or admin act
   );
   for (const path of [
     "/workspace/assets/app.js",
+    "/workspace/assets/app.css",
+    "/workspace/runtime-config.js",
+    "/workspace/manifest.webmanifest.bak",
+    "/workspace/icon-192.png/extra",
+    "/workspace/icon-private.png",
     "/generator.js",
     "/auth.js",
     "/config.js",
@@ -153,6 +158,56 @@ test("anonymous visitors cannot fetch workspace assets, classic app or admin act
     ).status,
     401,
   );
+});
+
+test("install metadata is public without broadening access or bypassing missing configuration", async () => {
+  for (const path of [
+    "/workspace/manifest.webmanifest",
+    "/workspace/icon.svg",
+    "/workspace/icon-192.png",
+    "/workspace/icon-512.png",
+  ]) {
+    for (const method of ["GET", "HEAD"]) {
+      const request = new Request("https://study.example" + path, { method });
+      assert.equal(await protect(request, env), null);
+      assert.equal((await protect(request, {})).status, 503);
+    }
+    assert.equal(
+      (
+        await protect(
+          new Request("https://study.example" + path, { method: "POST" }),
+          env,
+        )
+      ).status,
+      401,
+    );
+  }
+});
+
+test("visitor and admin sign-in pages advertise the same app and permit only same-origin install metadata", async () => {
+  for (const path of ["/", "/admin"]) {
+    const response = await protect(
+      new Request("https://study.example" + path),
+      env,
+    );
+    const html = await response.text();
+    assert.match(
+      html,
+      /rel="manifest" href="\/workspace\/manifest\.webmanifest"/,
+    );
+    assert.match(
+      html,
+      /rel="apple-touch-icon" href="\/workspace\/icon-192\.png"/,
+    );
+    assert.match(html, /rel="icon" href="\/workspace\/icon\.svg"/);
+    assert.match(html, /name="apple-mobile-web-app-capable" content="yes"/);
+    assert.match(html, /name="mobile-web-app-capable" content="yes"/);
+    const policy = response.headers.get("content-security-policy");
+    assert.match(policy, /manifest-src 'self';/);
+    assert.match(policy, /img-src 'self';/);
+    assert.match(policy, /default-src 'none';/);
+    assert.match(policy, /frame-ancestors 'none'/);
+  }
 });
 
 test("site and admin roles cannot be exchanged; password rotation invalidates only its role", async () => {

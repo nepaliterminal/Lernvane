@@ -1,7 +1,11 @@
 {
   "name": "Cramly",
   "short_name": "Cramly",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
+  "lang": "en",
+  "description": "Study notes, flashcards, quizzes, and plans in Cramly.",
   "display": "standalone",
   "background_color": "#f3eee3",
   "theme_color": "#f3eee3",
