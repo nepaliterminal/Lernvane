@@ -1,0 +1,60 @@
+.max-workspace {
+  --pro-ink: #191813;
+  --pro-gold: #f4cf76;
+}
+.max-intro,
+.pricing-card.max-price,
+.max-workspace .sidebar {
+  --surface: #25231d;
+  --text: #fff8e6;
+  --text-muted: #d5cbb5;
+  --accent: #f4cf76;
+  --accent-fg: #211c12;
+  --border: #63563d;
+  background: #191813;
+  color: var(--text);
+}
+.pricing-card.max-price,
+.max-intro {
+  border: 1px solid #a88a49;
+}
+.max-price .primary,
+.max-intro button {
+  color: #211c12;
+  background: #f4cf76;
+  border-color: #f4cf76;
+}
+.max-price li svg,
+.max-intro .tiny-caps,
+.max-price .tiny-caps {
+  color: #f4cf76;
+}
+.max-intro {
+  padding: clamp(20px, 4vw, 42px);
+  margin-bottom: 20px;
+  border-radius: var(--radius);
+}
+.max-intro h2 {
+  font: 2.25rem var(--reading);
+  margin: 8px 0;
+}
+.max-intro p {
+  color: var(--text-muted);
+}
+.max-workspace .sidebar .nav-item.active {
+  background: #403522;
+}
+.max-workspace .sidebar .upgrade-card button {
+  color: #211c12;
+  background: #f4cf76;
+}
+@media (min-width: 1100px) {
+  .pricing-grid.max-plans {
+    max-width: 1180px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .max-plans .pricing-card {
+    padding: clamp(16px, 2vw, 32px);
+  }
+}

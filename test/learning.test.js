@@ -13,6 +13,14 @@ import {
   revisionSchedule,
   weightedAverage,
 } from "../src/learning.js";
+test("Max has no daily allowance even when Free and Pro counters are exhausted", () => {
+  for (const kind of ["quiz", "tutor", "summary", "essay"]) {
+    const usage = { today: { [kind]: 1000, ["pro:user:" + kind]: 1000 } };
+    assert.equal(remaining(usage, aiAllowance(kind, true, "user", true), "today"), Infinity);
+    assert.equal(remaining(usage, aiAllowance(kind, true, "user"), "today"), 0);
+    assert.equal(remaining(usage, aiAllowance(kind, false, "user"), "today"), 0);
+  }
+});
 test("due cards use calendar order even when a backed-up card has a five-digit year", () => {
   assert.equal(isCardDue("12346-03-31", "2026-11-25"), false);
   assert.equal(isCardDue("2026-12-31", "2027-01-01"), true);

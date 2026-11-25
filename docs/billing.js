@@ -1,6 +1,6 @@
-export async function billingRequest(action, user) {
+export async function billingRequest(action, user, plan = "pro") {
   if (!user) throw Error("Sign in with Google to manage your subscription.");
-  const response = await fetch("/api/billing?action=" + action, {
+  const response = await fetch("/api/billing?" + new URLSearchParams({action, plan}), {
     method: "POST",
     headers: { Authorization: "Bearer " + await user.getIdToken() },
     cache: "no-store",
