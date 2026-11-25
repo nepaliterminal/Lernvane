@@ -1,6 +1,7 @@
 import type { Worker } from "tesseract.js";
 import { preparePage, unwrapPage } from "../../photo";
 import { chapterError, collectPages, isPdf } from "./limits";
+import { selectablePageText } from "./pdfText";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 export async function scanChapter(
@@ -70,12 +71,10 @@ export async function scanChapter(
         progress("Reading PDF page " + n + " of " + doc.numPages + "…");
         const page = await doc.getPage(n);
         try {
-          const { items } = await page.getTextContent();
-          const text = items
-            .map((i) => ("str" in i ? i.str + (i.hasEOL ? "\n" : " ") : ""))
-            .join("")
-            .trim();
-          if (text) return unwrapPage(text);
+          const text = await selectablePageText(page, pdfjs.OPS);
+          if (text !== null) return text;
+          signal.throwIfAborted();
+          progress("Scanning PDF page " + n + " of " + doc.numPages + "…");
           const size = page.getViewport({ scale: 1 });
           const viewport = page.getViewport({
             scale: 2400 / Math.max(size.width, size.height),
