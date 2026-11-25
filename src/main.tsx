@@ -4017,7 +4017,7 @@ function Mistakes() {
             form({
               title: "Something to revisit",
               fields: [
-                subjectField(s),
+                subjectField(s, subject === "all" ? undefined : subject),
                 {
                   name: "question",
                   label: "Question or concept",
