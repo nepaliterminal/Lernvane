@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera } from "lucide-react";
+import type { Worker as OcrWorker } from "tesseract.js";
 import { photoError, photoLimit, preparePage, unwrapPage } from "./photo";
 
 export default function PhotoStudy({
@@ -21,7 +22,7 @@ export default function PhotoStudy({
   useEffect(() => {
     if (!file) return;
     const controller = new AbortController();
-    let worker: Worker | undefined;
+    let worker: OcrWorker | undefined;
     function fail(message: string) {
       if (controller.signal.aborted) return;
       setError(message);
@@ -35,36 +36,40 @@ export default function PhotoStudy({
     (async () => {
       const image = await preparePage(file, controller.signal);
       if (controller.signal.aborted) return;
-      worker = new Worker(new URL("./photoOcr.worker.ts", import.meta.url), {
-        type: "module",
+      const { createWorker, OEM } = await import("tesseract.js");
+      if (controller.signal.aborted) return;
+      const dir = import.meta.env.BASE_URL + "photo-ocr/";
+      worker = await createWorker("eng", OEM.LSTM_ONLY, {
+        corePath: dir,
+        langPath: dir,
+        workerPath: dir + "worker.min.js",
+        workerBlobURL: false,
+        errorHandler: () =>
+          fail(
+            "Could not read the page. Check your connection and try a clearer photo.",
+          ),
+        logger: ({ status, progress }) => {
+          if (!controller.signal.aborted && status === "recognizing text")
+            setStatus("Reading page: " + Math.round(progress * 100) + "%");
+        },
       });
-      worker.onerror = () =>
-        fail(
-          "Could not load the scanner. Check your connection and try again.",
+      if (controller.signal.aborted) {
+        await worker.terminate();
+        return;
+      }
+      const { data } = await worker.recognize(image);
+      if (controller.signal.aborted) return;
+      const result = unwrapPage(data.text);
+      if (!result)
+        return fail(
+          "No printed English text found. Retake the photo in brighter light.",
         );
-      worker.onmessage = ({ data }) => {
-        if (controller.signal.aborted) return;
-        if (data.error)
-          return fail(
-            "The scanner could not read this page. Try a brighter, closer photo.",
-          );
-        if (typeof data.percent === "number") {
-          setStatus("Reading page: " + data.percent + "%");
-          return;
-        }
-        const result = unwrapPage(data.text);
-        if (!result)
-          return fail(
-            "No printed English text found. Retake the photo in brighter light.",
-          );
-        if (result.length > photoLimit)
-          return fail(
-            "Too much text for one set. Crop to one section and scan again.",
-          );
-        setText(result);
-        setFile(null);
-      };
-      worker.postMessage(image);
+      if (result.length > photoLimit)
+        return fail(
+          "Too much text for one set. Crop to one section and scan again.",
+        );
+      setText(result);
+      setFile(null);
     })().catch(() =>
       fail("Could not open this photo. Try a smaller JPEG or PNG."),
     );

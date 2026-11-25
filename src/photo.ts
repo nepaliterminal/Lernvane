@@ -44,7 +44,7 @@ export async function preparePage(file: File, signal: AbortSignal) {
     const image = new Image();
     image.src = url;
     await image.decode();
-    signal.throwIfAborted();
+    if (signal.aborted) throw new DOMException("Canceled", "AbortError");
     if (
       !image.naturalWidth ||
       !image.naturalHeight ||
