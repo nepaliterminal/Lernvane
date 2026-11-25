@@ -3,12 +3,21 @@ import assert from "node:assert/strict";
 import {
   localDay,
   nextReview,
+  nextCardIndex,
   recentNotes,
   remaining,
   requiredFinal,
   revisionSchedule,
   weightedAverage,
 } from "../src/learning.js";
+test("practice advances when a reviewed card stays and does not skip when it leaves", () => {
+  assert.equal(nextCardIndex(0, 3, true), 1);
+  assert.equal(nextCardIndex(2, 3, true), 0);
+  assert.equal(nextCardIndex(1, 3, false), 1);
+  assert.equal(nextCardIndex(2, 3, false), 0);
+  assert.equal(nextCardIndex(4, 3, false), 1);
+  assert.equal(nextCardIndex(0, 1, false), 0);
+});
 test("recent notes prefer the newest edit, with a stable fallback for old backups", () => {
   const notes = [
     { id: "older", updated: "2026-11-20", editedAt: 100 },

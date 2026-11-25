@@ -64,6 +64,7 @@ import {
   mastery,
 } from "./model";
 import {
+  nextCardIndex,
   nextReview,
   recentNotes,
   remaining,
@@ -3035,7 +3036,7 @@ function Flashcards() {
           : x,
       ),
     }));
-    if (rating === "again") setIndex((i) => i + 1);
+    setIndex(nextCardIndex(index, cards.length, all || interval === 0));
     flip(false);
   }
   return (
@@ -3083,7 +3084,9 @@ function Flashcards() {
       <div className="study-center">
         <div className="study-top">
           <Tag>
-            {cards.length} {all ? "cards" : "due for review"}
+            {all && card
+              ? `Card ${(index % cards.length) + 1} of ${cards.length}`
+              : `${cards.length} ${all ? "cards" : "due for review"}`}
           </Tag>
           <span className="muted">
             {pro ? "Advanced spaced repetition" : "Basic daily review"}
@@ -3094,7 +3097,11 @@ function Flashcards() {
             <button
               className={"flashcard " + (flipped ? "flipped" : "")}
               onClick={() => flip(!flipped)}
-              aria-label={flipped ? "Show question" : "Reveal answer"}
+              aria-label={
+                flipped
+                  ? `Answer: ${card.back}. Show question`
+                  : `Question: ${card.front}. Reveal answer`
+              }
             >
               <span className="tiny-caps">
                 {subjectName(s, card.subject)} ·{" "}
@@ -3143,7 +3150,7 @@ function Flashcards() {
               <button onClick={() => create(card)}>Edit card</button>
               <button
                 onClick={() => {
-                  setIndex((i) => i + 1);
+                  setIndex((i) => (i + 1) % cards.length);
                   flip(false);
                 }}
               >
