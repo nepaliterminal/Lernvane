@@ -64,6 +64,17 @@ test(
         "rejected",
       ]);
       assert.equal((await store.read(account)).balance, 0);
+      const paidId = ["a", "b", "c"][
+        responses.findIndex((x) => x.status === "fulfilled")
+      ];
+      assert.equal(
+        await store.hasReceipt(account, "spend:tutor:" + paidId),
+        true,
+      );
+      assert.equal(
+        await store.hasReceipt("other", "spend:tutor:" + paidId),
+        false,
+      );
       assert.equal((await db.query("SELECT * FROM cram_receipts")).rowCount, 3);
     } finally {
       await db.end();

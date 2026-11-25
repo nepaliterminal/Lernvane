@@ -17,6 +17,13 @@ export function walletStore(env) {
 
 export function postgresWallet(db) {
   return {
+    async hasReceipt(account, event) {
+      const result = await db.query(
+        "SELECT 1 FROM cram_receipts WHERE account=$1 AND event=$2",
+        [account, event],
+      );
+      return !!result.rowCount;
+    },
     async recordOrder(id, account, pack, { units, cents }) {
       await db.query(
         "INSERT INTO cram_orders (session_id,account,pack,units,cents) VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",

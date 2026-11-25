@@ -44,9 +44,11 @@ async function request(user: User, body: Action) {
     !result ||
     (body.action === "checkout"
       ? typeof result.url !== "string"
-      : !Number.isSafeInteger(result.balance) ||
-        !Number.isSafeInteger(result.version) ||
-        !Array.isArray(result.themes))
+      : body.action === "receipt"
+        ? typeof result.paid !== "boolean"
+        : !Number.isSafeInteger(result.balance) ||
+          !Number.isSafeInteger(result.version) ||
+          !Array.isArray(result.themes))
   )
     throw Error("Incomplete wallet response. Refresh your balance.");
   return result;
@@ -65,7 +67,7 @@ export function useCrams(enabled: boolean, user: User | null) {
       const result = await request(user, body);
       if (current.current !== user)
         throw Error("Your account changed. Reopen your wallet.");
-      if (body.action !== "checkout") {
+      if (body.action !== "checkout" && body.action !== "receipt") {
         setData((old) =>
           old?.uid === user.uid && old.wallet.version > result.version
             ? old

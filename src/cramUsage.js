@@ -15,7 +15,8 @@ export function extraAI(kind, balance, confirm, debit) {
   )
     throw Error("Canceled. No crams spent.");
   const id = crypto.randomUUID();
-  return async (success, hasQuiz = true) => {
-    if (success && hasQuiz) await debit({ action: "spend", item: kind, id });
+  return async (success, hasQuiz = true, output) => {
+    if (success && hasQuiz)
+      await debit({ action: "spend", item: kind, id }, output);
   };
 }

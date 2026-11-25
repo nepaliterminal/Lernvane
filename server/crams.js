@@ -171,6 +171,20 @@ export async function handleCrams(request, env = process.env, deps = {}) {
       return json({ url: session.url });
     }
     let wallet;
+    if (body.action === "receipt") {
+      if (
+        !["tutor", "quiz"].includes(body.item) ||
+        typeof body.id !== "string" ||
+        !/^[\w-]{1,80}$/.test(body.id)
+      )
+        throw new WalletError("Invalid study receipt.");
+      return json({
+        paid: await store.hasReceipt(
+          account,
+          "spend:" + body.item + ":" + body.id,
+        ),
+      });
+    }
     if (body.action === "status") wallet = await store.read(account);
     else if (body.action === "confirm") {
       if (

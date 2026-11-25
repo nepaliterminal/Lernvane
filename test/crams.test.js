@@ -6,10 +6,53 @@ import { fulfill, handleCrams, handleCramsWebhook } from "../server/crams.js";
 import { protect } from "../server/gate.js";
 import { signToken } from "../server/security.js";
 import { extraAI } from "../src/cramUsage.js";
+import { chargeStudyResult, resultKey } from "../src/paidStudy.js";
 
 const DAY = 86400000;
 const account = "a".repeat(64);
 const other = "b".repeat(64);
+
+test("paid output is recoverable by the original account after navigation, sign-out or a lost debit response", async () => {
+  for (const output of [
+    { kind: "tutor", question: "why?", reply: "because" },
+    { kind: "quiz", quiz: { title: "Review", questions: [{}] } },
+  ]) {
+    const records = new Map();
+    const storage = { setItem: (k, v) => records.set(k, JSON.parse(v)) };
+    const id = "one";
+    await assert.rejects(
+      chargeStudyResult(
+        storage,
+        account,
+        id,
+        output,
+        async () => {
+          assert.deepEqual(records.get(resultKey(account, id)).output, output);
+          throw Error("Account changed after server debit");
+        },
+        () => {},
+      ),
+    );
+    assert.equal(records.get(resultKey(account, id)).paid, false);
+    assert.equal(records.has(resultKey(other, id)), false);
+    let debits = 0;
+    await assert.rejects(
+      chargeStudyResult(
+        {
+          setItem() {
+            throw Error("full");
+          },
+        },
+        account,
+        id,
+        output,
+        async () => debits++,
+        () => {},
+      ),
+    );
+    assert.equal(debits, 0);
+  }
+});
 
 test("extra AI asks before spending and never debits failed, local, or empty quiz output", async () => {
   const debits = [];

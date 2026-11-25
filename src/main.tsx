@@ -89,6 +89,8 @@ import { useBilling } from "./useBilling";
 import Crams from "./Crams";
 import { useCrams } from "./useCrams";
 import { extraAI } from "./cramUsage.js";
+import { chargeStudyResult } from "./paidStudy.js";
+import PaidResults, { paidResultsChanged, type PaidOutput } from "./PaidResults";
 
 type Field = {
   name: string;
@@ -602,10 +604,11 @@ function App() {
         kind,
         crams.wallet.balance,
         (question: string) => window.confirm(question),
-        crams.act,
+        (body: {action: string; id: string; item: string}, output: PaidOutput) =>
+          chargeStudyResult(localStorage, account!.uid, body.id, output, () => crams.act(body), paidResultsChanged),
       );
       if (settle)
-        return settle as (success: boolean, hasQuiz?: boolean) => Promise<void>;
+        return settle as (success: boolean, hasQuiz?: boolean, output?: PaidOutput) => Promise<void>;
     }
     if (left <= (pending[counter] || 0))
       throw Error(
@@ -643,7 +646,7 @@ function App() {
     if (!pro && !["tutor"].includes(kind))
       throw Error("This tool requires Cramly Pro.");
     const release = reserve(kind);
-    let consume = false;
+    let output: PaidOutput | undefined;
     try {
       const result = await priority(pro, () =>
         textAI(kind, context, message, settings),
@@ -652,10 +655,10 @@ function App() {
         throw Error(
           "The workspace changed. Run the request again in this workspace.",
         );
-      consume = true;
+      output = {kind:"tutor",question:message,reply:result};
       return result;
     } finally {
-      await release(consume);
+      await release(!!output,true,output);
     }
   }
   async function makeSet(
@@ -711,7 +714,8 @@ function App() {
         reviews: 0,
       }));
       released = true;
-      await release?.(cloud, questions.length > 0);
+      const quiz = { id: uid(), title, subject: sub, questions };
+      await release?.(cloud, questions.length > 0, {kind:"quiz",quiz});
       if (identity !== workspace.current) return;
       set((old) => ({
         ...old,
@@ -722,7 +726,7 @@ function App() {
             : cards.slice(0, Math.max(0, 100 - old.cards.length))),
         ],
         quizzes: questions.length
-          ? [...old.quizzes, { id: uid(), title, subject: sub, questions }]
+          ? [...old.quizzes, quiz]
           : old.quizzes,
       }));
       notify(
@@ -782,6 +786,7 @@ function App() {
     Insights: <Insights />,
     "AI studio": <Studio />,
     Crams: (
+      <>
       <Crams
         crams={crams}
         enabled={cramsEnabled}
@@ -790,6 +795,11 @@ function App() {
         theme={s.theme}
         applyTheme={(theme) => set((old) => ({ ...old, theme }))}
       />
+      {billingUser && <PaidResults key={billingUser.uid} uid={billingUser.uid} act={crams.act} restoreQuiz={quiz => {
+        set(old => old.quizzes.some(q => q.id === quiz.id) ? old : {...old,quizzes:[...old.quizzes,quiz]});
+        go("Quizzes",{subject:quiz.subject || "all"});
+      }} />}
+      </>
     ),
     Plans: (
       <Plans
