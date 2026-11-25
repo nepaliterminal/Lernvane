@@ -1,0 +1,101 @@
+import type { Worker } from "tesseract.js";
+import { preparePage, unwrapPage } from "../../photo";
+import { chapterError, collectPages, isPdf } from "./limits";
+import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+
+export async function scanChapter(
+  files: File[],
+  signal: AbortSignal,
+  progress: (text: string) => void,
+) {
+  const error = chapterError(files);
+  if (error) throw Error(error);
+  signal.throwIfAborted();
+  let worker: Worker | undefined;
+  let pdf: import("pdfjs-dist").PDFDocumentLoadingTask | undefined;
+  const dispose = () => {
+    if (worker) void worker.terminate().catch(() => {});
+    if (pdf) void pdf.destroy().catch(() => {});
+    worker = undefined;
+    pdf = undefined;
+  };
+  signal.addEventListener("abort", dispose, { once: true });
+  try {
+    async function recognize(image: Blob | HTMLCanvasElement) {
+      signal.throwIfAborted();
+      if (!worker) {
+        const { createWorker, OEM } = await import("tesseract.js");
+        signal.throwIfAborted();
+        const dir = import.meta.env.BASE_URL + "photo-ocr/";
+        worker = await createWorker("eng", OEM.LSTM_ONLY, {
+          workerPath: dir + "worker.min.js",
+          corePath: dir,
+          langPath: dir,
+          workerBlobURL: false,
+          errorHandler() {},
+        });
+        signal.throwIfAborted();
+      }
+      const { data } = await worker.recognize(
+        image,
+        {},
+        { text: true, blocks: true },
+      );
+      return (
+        data.blocks
+          ?.flatMap((b) => b.paragraphs.map((p) => unwrapPage(p.text)))
+          .join("\n\n") || unwrapPage(data.text)
+      );
+    }
+    if (!isPdf(files[0])) {
+      return await collectPages(
+        files.length,
+        async (n) => {
+          progress("Scanning page " + n + " of " + files.length + "…");
+          return recognize(await preparePage(files[n - 1], signal));
+        },
+        signal,
+      );
+    }
+
+    const pdfjs = await import("pdfjs-dist");
+    const data = await files[0].arrayBuffer();
+    signal.throwIfAborted();
+    pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+    pdf = pdfjs.getDocument({ data, isEvalSupported: false });
+    const doc = await pdf.promise;
+    return await collectPages(
+      doc.numPages,
+      async (n) => {
+        progress("Reading PDF page " + n + " of " + doc.numPages + "…");
+        const page = await doc.getPage(n);
+        try {
+          const { items } = await page.getTextContent();
+          const text = items
+            .map((i) => ("str" in i ? i.str + (i.hasEOL ? "\n" : " ") : ""))
+            .join("")
+            .trim();
+          if (text) return unwrapPage(text);
+          const size = page.getViewport({ scale: 1 });
+          const viewport = page.getViewport({
+            scale: 2400 / Math.max(size.width, size.height),
+          });
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.ceil(viewport.width));
+          canvas.height = Math.max(1, Math.ceil(viewport.height));
+          const canvasContext = canvas.getContext("2d");
+          if (!canvasContext)
+            throw Error("This browser cannot read scanned PDFs.");
+          await page.render({ canvasContext, viewport }).promise;
+          return await recognize(canvas);
+        } finally {
+          page.cleanup();
+        }
+      },
+      signal,
+    );
+  } finally {
+    signal.removeEventListener("abort", dispose);
+    dispose();
+  }
+}

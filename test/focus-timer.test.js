@@ -31,7 +31,9 @@ test("returning the next day credits an expired focus session once, on the day i
   assert.equal(finishTimer(old, timer.deadline, start), old);
   assert.equal(toggleTimer(old.focusTimer, later), old.focusTimer);
   const done = finishTimer(old, timer.deadline, later);
-  assert.deepEqual(done.sessions, [{ date: "2026-11-25", minutes: 25 }]);
+  assert.deepEqual(done.sessions, [
+    { id: "timer:" + timer.deadline, date: "2026-11-25", minutes: 25 },
+  ]);
   assert.equal(done.focusTimer.remainingMs, 0);
   assert.deepEqual(finishTimer(reload(done), timer.deadline, later), done);
   assert.equal(

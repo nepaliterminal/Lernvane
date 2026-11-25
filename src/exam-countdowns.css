@@ -1,0 +1,26 @@
+.exam-countdowns {
+  margin-bottom: 18px;
+  border-top: 3px solid var(--pro-gold);
+  overflow-wrap: anywhere;
+}
+.exam-countdowns h2,
+.exam-countdowns p {
+  margin: 0 0 6px;
+}
+.exam-countdowns ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.exam-countdowns li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding: 10px 0;
+}
+.exam-countdowns small {
+  color: var(--text-muted);
+}

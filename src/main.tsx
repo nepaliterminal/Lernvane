@@ -83,16 +83,19 @@ import {
 import { AISettings, defaultSettings, priority, studyAI, textAI } from "./ai";
 import { FIREBASE_CONFIG } from "../docs/firebase-config.js";
 import { isPro, exportCSV } from "../docs/study-data.js";
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { readStudyFile } from "./studyFile";
 import "./styles.css";
 import Admin from "./Admin";
 import ProDesk from "./ProDesk";
 import MaxDesk, { MaxBackground } from "./MaxDesk";
 import { plannerCalendar } from "./plannerCalendar";
+import ExamCountdowns from "./ExamCountdowns";
 import RecallPractice from "./RecallPractice";
 import { importClassicDecks } from "./classicImport";
 import { noteSearch } from "./noteSearch";
+import { removeNote, undoNoteDeletion, type RemovedNote } from "./noteDeletion";
 import { createQuizExitGuard } from "./quizExit";
+import { withSessionIds } from "./session-history.js";
 import { invalidBackupSection } from "./backup";
 import { moveAssignment } from "./planner.js";
 import WrittenRecall from "./WrittenRecall";
@@ -131,8 +134,8 @@ type Field = {
   value?: string | number;
   options?: { value: string; label: string }[];
   required?: boolean;
-  min?: number;
-  max?: number;
+  min?: number | string;
+  max?: number | string;
 };
 type FormSpec = {
   title: string;
@@ -673,7 +676,7 @@ function App() {
         new authSDK.GoogleAuthProvider(),
       );
       notify(
-        "Signed in. This account’s workspace is stored on this device, not synced.",
+        "Signed in. This device’s workspace is ready.",
       );
     } catch {
       notify(
@@ -1004,6 +1007,7 @@ function App() {
     ),
     Settings: (
       <Preferences
+        uid={account?.uid ?? "guest"}
         restoreBackup={restoreBackup}
         clearWorkspace={async () => {
           const clear = () => {
@@ -2039,7 +2043,38 @@ function Notes({ initialId }: { initialId: string }) {
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState("");
   const [editing, setEditing] = useState(false);
+  const [removed, setRemoved] = useState<RemovedNote | null>(null);
   const { matches: notes, note } = noteSearch(s.notes, subject, search, selected, editing);
+  async function deleteNote() {
+    if (
+      !note ||
+      !confirm("Delete this note? You can undo your last deletion until you leave Notes.")
+    ) return;
+    const deleted = await new Promise<RemovedNote | null>((resolve) => {
+      set((current) => {
+        const result = removeNote(current, note.id);
+        resolve(result.removed);
+        return result.state;
+      });
+    });
+    if (deleted) setRemoved(deleted);
+  }
+  async function undoDelete() {
+    if (!removed) return;
+    const error = await new Promise<string | null>((resolve) => {
+      set((current) => {
+        const result = undoNoteDeletion(current, removed);
+        resolve(result.error);
+        return result.state;
+      });
+    });
+    setRemoved(null);
+    if (error) return notify(error);
+    if (subject !== "all" && subject !== removed.note.subject) setSubject("all");
+    select(removed.note.id);
+    setSearch("");
+    setEditing(false);
+  }
   function edit(field: "title" | "body", value: string) {
     if (!note) return;
     select(note.id);
@@ -2163,37 +2198,10 @@ function Notes({ initialId }: { initialId: string }) {
       notify("Create a note first.");
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      notify("Choose a file under 10 MB.");
-      return;
-    }
     setBusy("upload");
     try {
-      let body = "";
-      if (file.name.toLowerCase().endsWith(".pdf")) {
-        if (!pro) throw Error("PDF and textbook upload requires Pro.");
-        const pdfjs = await import("pdfjs-dist");
-        pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
-        const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() })
-          .promise;
-        if (doc.numPages > 200) throw Error("Choose a PDF of up to 200 pages.");
-        for (let i = 1; i <= doc.numPages; i++) {
-          const page = await doc.getPage(i);
-          const content = await page.getTextContent();
-          body += content.items.map((x: any) => x.str || "").join(" ") + "\n\n";
-        }
-        await doc.destroy();
-        if (!body.trim())
-          throw Error(
-            "This PDF has no selectable text. For a single page, use Scan a page with a photo instead.",
-          );
-      } else if (/\.(txt|md)$/i.test(file.name)) {
-        body = await file.text();
-      } else throw Error("Choose a .txt, .md or .pdf file.");
-      if (body.length > 150000)
-        throw Error(
-          "This file is too long. Import a chapter under 150,000 characters.",
-        );
+      if (/\.pdf$/i.test(file.name) && !pro) throw Error("PDF and textbook upload requires Pro.");
+      const body = await readStudyFile(file);
       set((old) => ({
         ...old,
         notes: old.notes.map((n) =>
@@ -2234,6 +2242,13 @@ function Notes({ initialId }: { initialId: string }) {
           New note
         </button>
       </div>
+      {removed && (
+        <div className="notice row wrap">
+          <span role="status">Note deleted.</span>
+          <button onClick={undoDelete}>Undo delete</button>
+          <button onClick={() => setRemoved(null)}>Dismiss</button>
+        </div>
+      )}
       <div className="notes-layout">
         <div className="note-list">
           {notes.map((n) => (
@@ -2326,13 +2341,7 @@ function Notes({ initialId }: { initialId: string }) {
               <button
                 className="icon-button danger"
                 aria-label="Delete note"
-                onClick={() => {
-                  if (confirm("Delete this note?"))
-                    set((old) => ({
-                      ...old,
-                      notes: old.notes.filter((n) => n.id !== note.id),
-                    }));
-                }}
+                onClick={deleteNote}
               >
                 <Trash2 size={16} />
               </button>
@@ -2962,9 +2971,11 @@ function Plans({
   );
 }
 function Preferences({
+  uid,
   clearWorkspace,
   restoreBackup,
 }: {
+  uid: string;
   clearWorkspace: () => void;
   restoreBackup: (next: State) => void;
 }) {
@@ -3122,17 +3133,16 @@ function Preferences({
       </Section>
       <Section title="Your work stays yours">
         <p className="muted">
-          Workspaces are stored locally, separated by Google account on this
-          device. They are not synced or backed up in the cloud. Clearing
-          browser data removes your work and Pro access. Export a backup
-          regularly.
+          Workspaces are saved on this device, separately for each Google
+          account. Export a file backup before clearing browser data. Max
+          members can also save and restore private cloud backups in the Max workspace.
         </p>
         <div className="row wrap">
           <button
             onClick={() =>
               saveFile(
                 "cramly-backup-" + today() + ".json",
-                JSON.stringify(withoutTimer(s), null, 2),
+                JSON.stringify(withoutTimer(withSessionIds(s, uid)), null, 2),
                 "application/json",
               )
             }
@@ -3952,7 +3962,7 @@ function QuizRunner({
   );
 }
 function Planner({ initialDay = today() }: { initialDay?: string }) {
-  const { s, set, subject, pro, form, notify } = useApp();
+  const { s, set, subject, pro, form, notify, go } = useApp();
   const [month, setMonth] = useState(() => {
     const start = new Date(initialDay + "T12:00:00");
     return new Date(start.getFullYear(), start.getMonth(), 1);
@@ -3998,20 +4008,39 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
       },
     });
   }
-  function add(plan = false) {
+  function add(plan = false, exam?: Subject) {
     if (!s.subjects.length) {
       notify("Create a subject first.");
       return;
     }
     form({
-      title: plan ? "Plan a study session" : "Add to your planner",
+      title: exam
+        ? "Plan revision for " + exam.name
+        : plan
+          ? "Plan a study session"
+          : "Add to your planner",
+      description: exam
+        ? "Choose a date from today through the subject exam on " +
+          exam.exam +
+          "."
+        : undefined,
       fields: [
         {
           name: "title",
           label: plan ? "Session intention" : "Assignment or event",
+          value: exam ? exam.name + " exam revision" : undefined,
         },
-        subjectField(s, subject === "all" ? undefined : subject),
-        { name: "date", label: "Date", type: "date", value: day },
+        ...(exam
+          ? []
+          : [subjectField(s, subject === "all" ? undefined : subject)]),
+        {
+          name: "date",
+          label: "Date",
+          type: "date",
+          value: exam ? today() : day,
+          min: exam ? today() : undefined,
+          max: exam?.exam,
+        },
         ...(plan
           ? [
               {
@@ -4033,7 +4062,9 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
               },
             ]),
       ],
-      save: (d) =>
+      save: async (d) => {
+        if (exam && (d.date < today() || d.date > exam.exam))
+          return "Choose a revision date from today through the exam.";
         set((old) =>
           plan
             ? {
@@ -4043,7 +4074,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                   {
                     id: uid(),
                     title: d.title,
-                    subject: d.subject,
+                    subject: exam?.id ?? d.subject,
                     date: d.date,
                     minutes: Number(d.minutes),
                     done: false,
@@ -4064,7 +4095,8 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                   },
                 ],
               },
-        ),
+        );
+      },
     });
   }
   return (
@@ -4076,6 +4108,17 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
           New assignment
         </button>
       </div>
+      {pro && (
+        <ExamCountdowns
+          subjects={s.subjects.filter(
+            (x) => subject === "all" || x.id === subject,
+          )}
+          plans={plans}
+          today={today()}
+          plan={(exam) => add(true, exam)}
+          openSubjects={() => go("Subjects")}
+        />
+      )}
       <div className="planner-layout">
         <Section
           title={month.toLocaleDateString(undefined, {
@@ -4318,9 +4361,9 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
             </button>
           </div>
           <p className="muted">
-            Export unfinished assignments and sessions from today onward.
-            The file uses your subject filter and imports as all-day events.
-            Later changes won’t sync.
+            Export unfinished assignments and sessions from today onward. The
+            file uses your subject filter and imports as all-day events. Later
+            changes won’t sync.
           </p>
           <button
             onClick={() => {
