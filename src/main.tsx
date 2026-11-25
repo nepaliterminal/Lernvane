@@ -91,7 +91,7 @@ type Field = {
 type FormSpec = {
   title: string;
   fields: Field[];
-  save: (data: Record<string, string>, workspace: State) => false | void;
+  save: (data: Record<string, string>, workspace: State) => string | void;
   description?: string;
 };
 type Usage = Record<string, Record<string, number>>;
@@ -1042,6 +1042,7 @@ function App() {
 }
 function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
   const { s } = useApp();
+  const [error, setError] = useState("");
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const opener = document.activeElement;
@@ -1062,14 +1063,15 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          const saved = spec.save(
+          const message = spec.save(
             Object.fromEntries(new FormData(e.currentTarget)) as Record<
               string,
               string
             >,
             s,
           );
-          if (saved !== false) close();
+          if (message) setError(message);
+          else close();
         }}
       >
         <div className="section-head">
@@ -1122,6 +1124,7 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
             )}
           </label>
         ))}
+        {error && <p role="alert">{error}</p>}
         <div className="dialog-actions">
           <button type="button" onClick={close}>
             Cancel
@@ -1704,10 +1707,7 @@ function Notes() {
       ],
       save: (d, current) => {
         const title = d.title.trim();
-        if (!title) {
-          notify("Give your note a title.");
-          return;
-        }
+        if (!title) return "Give your note a title.";
         const name = d.firstSubject?.trim() || "General study";
         const existing = current.subjects.find((x) =>
           needsSubject
@@ -1715,16 +1715,10 @@ function Notes() {
             : x.id === d.subject,
         );
         if (!existing && !needsSubject) {
-          notify(
-            "This subject was removed. Reopen New note to choose another.",
-          );
-          return false;
+          return "This subject was removed. Reopen New note to choose another.";
         }
         if (!existing && !pro && current.subjects.length >= 5) {
-          notify(
-            "Free includes 5 subjects. Enter the name of an existing subject.",
-          );
-          return false;
+          return "Free includes 5 subjects. Enter the name of an existing subject.";
         }
         const home = existing ?? {
           id: uid(),
