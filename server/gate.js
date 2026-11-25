@@ -50,7 +50,8 @@ export function loginPage(admin = false) {
 export async function protect(request, env = process.env) {
   const url = new URL(request.url);
   // The endpoint authenticates and authorizes every action itself.
-  if (url.pathname === "/api/security") return null;
+  if (["/api/security", "/api/crams-webhook"].includes(url.pathname))
+    return null;
   if (!configuration(env).ready)
     return new Response(
       "Cramly is locked while the owner finishes website protection setup. Please check back shortly.",
@@ -63,6 +64,22 @@ export async function protect(request, env = process.env) {
     );
   // A cross-site return from Stripe does not send the Strict website cookie.
   // This public page exposes no session data; the next navigation is same-site.
+  if (url.pathname === "/crams/return" && request.method === "GET") {
+    const id = url.searchParams.get("session_id") ?? "";
+    const target = /^cs_(?:test_|live_)?[A-Za-z0-9]{1,220}$/.test(id)
+      ? "/?crams=" + id
+      : "/?crams";
+    return new Response(
+      `<!doctype html><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="0;url=${target}"><title>Return to Cramly</title><a href="${target}">Continue to your crams wallet</a>`,
+      {
+        headers: privateHeaders({
+          "Content-Type": "text/html; charset=utf-8",
+          "Content-Security-Policy":
+            "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        }),
+      },
+    );
+  }
   if (url.pathname === "/billing/return" && request.method === "GET")
     return new Response(
       '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="0;url=/?plans"><title>Return to Cramly</title><a href="/?plans">Continue to Cramly Plans</a></html>',
