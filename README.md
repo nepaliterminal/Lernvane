@@ -63,7 +63,7 @@ For a protected local server using `.env.local`, build first, then run `node --e
 | Tutor | 50 messages/day | 500 messages/day and weak-topic context |
 | AI writing | — | Guides, summaries, essay feedback (100 requests/tool/day) |
 | Files | Text and Markdown | Text-based PDFs (up to 10 MB and 200 pages); single-page worksheet photos |
-| Organization | Goals, streaks, Pomodoro, calendar and assignments | Custom sessions and automatic revision scheduling |
+| Organization | Goals, streaks, Pomodoro, calendar and assignments | Subject exam countdowns with planned revision minutes, custom sessions and automatic revision scheduling |
 | Progress | Study overview, weighted grade calculator | Topic mastery, knowledge maps, attempt history and grade scenarios |
 | Portability | Full JSON backup/restore | Markdown notes/guides, card CSVs and upcoming planner calendar (.ics) exports |
 | Appearance | Responsive light/dark themes, iPhone home-screen icons | Same |

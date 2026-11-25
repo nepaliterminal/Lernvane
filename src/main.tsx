@@ -89,6 +89,7 @@ import Admin from "./Admin";
 import ProDesk from "./ProDesk";
 import MaxDesk, { MaxBackground } from "./MaxDesk";
 import { plannerCalendar } from "./plannerCalendar";
+import ExamCountdowns from "./ExamCountdowns";
 import RecallPractice from "./RecallPractice";
 import { importClassicDecks } from "./classicImport";
 import { noteSearch } from "./noteSearch";
@@ -132,8 +133,8 @@ type Field = {
   value?: string | number;
   options?: { value: string; label: string }[];
   required?: boolean;
-  min?: number;
-  max?: number;
+  min?: number | string;
+  max?: number | string;
 };
 type FormSpec = {
   title: string;
@@ -3958,7 +3959,7 @@ function QuizRunner({
   );
 }
 function Planner({ initialDay = today() }: { initialDay?: string }) {
-  const { s, set, subject, pro, form, notify } = useApp();
+  const { s, set, subject, pro, form, notify, go } = useApp();
   const [month, setMonth] = useState(() => {
     const start = new Date(initialDay + "T12:00:00");
     return new Date(start.getFullYear(), start.getMonth(), 1);
@@ -4004,20 +4005,39 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
       },
     });
   }
-  function add(plan = false) {
+  function add(plan = false, exam?: Subject) {
     if (!s.subjects.length) {
       notify("Create a subject first.");
       return;
     }
     form({
-      title: plan ? "Plan a study session" : "Add to your planner",
+      title: exam
+        ? "Plan revision for " + exam.name
+        : plan
+          ? "Plan a study session"
+          : "Add to your planner",
+      description: exam
+        ? "Choose a date from today through the subject exam on " +
+          exam.exam +
+          "."
+        : undefined,
       fields: [
         {
           name: "title",
           label: plan ? "Session intention" : "Assignment or event",
+          value: exam ? exam.name + " exam revision" : undefined,
         },
-        subjectField(s, subject === "all" ? undefined : subject),
-        { name: "date", label: "Date", type: "date", value: day },
+        ...(exam
+          ? []
+          : [subjectField(s, subject === "all" ? undefined : subject)]),
+        {
+          name: "date",
+          label: "Date",
+          type: "date",
+          value: exam ? today() : day,
+          min: exam ? today() : undefined,
+          max: exam?.exam,
+        },
         ...(plan
           ? [
               {
@@ -4039,7 +4059,9 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
               },
             ]),
       ],
-      save: (d) =>
+      save: async (d) => {
+        if (exam && (d.date < today() || d.date > exam.exam))
+          return "Choose a revision date from today through the exam.";
         set((old) =>
           plan
             ? {
@@ -4049,7 +4071,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                   {
                     id: uid(),
                     title: d.title,
-                    subject: d.subject,
+                    subject: exam?.id ?? d.subject,
                     date: d.date,
                     minutes: Number(d.minutes),
                     done: false,
@@ -4070,7 +4092,8 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                   },
                 ],
               },
-        ),
+        );
+      },
     });
   }
   return (
@@ -4082,6 +4105,17 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
           New assignment
         </button>
       </div>
+      {pro && (
+        <ExamCountdowns
+          subjects={s.subjects.filter(
+            (x) => subject === "all" || x.id === subject,
+          )}
+          plans={plans}
+          today={today()}
+          plan={(exam) => add(true, exam)}
+          openSubjects={() => go("Subjects")}
+        />
+      )}
       <div className="planner-layout">
         <Section
           title={month.toLocaleDateString(undefined, {
@@ -4324,9 +4358,9 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
             </button>
           </div>
           <p className="muted">
-            Export unfinished assignments and sessions from today onward.
-            The file uses your subject filter and imports as all-day events.
-            Later changes won’t sync.
+            Export unfinished assignments and sessions from today onward. The
+            file uses your subject filter and imports as all-day events. Later
+            changes won’t sync.
           </p>
           <button
             onClick={() => {
