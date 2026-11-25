@@ -693,7 +693,7 @@ function App() {
     "AI studio": <Studio />,
     Plans: (
       <Plans
-        access={access}
+        access={isPro(billing, now) ? billing : access}
         billingEnabled={billingEnabled}
         managed={!!billing?.managed}
         billingLoading={!!billingUser && !billing}
@@ -2352,7 +2352,7 @@ function Plans({
     e.preventDefault();
     setBusy(true);
     try {
-      if (isPro(access) || managed)
+      if (isPro(access))
         throw Error("Pro is already active. Keep your code for renewal.");
       if (!code.trim().startsWith("CRAMLY-PRO-"))
         throw Error("Enter a Pro unlock code from the site owner.");
