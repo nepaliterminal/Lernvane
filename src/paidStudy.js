@@ -1,6 +1,23 @@
 const prefix = (uid) => "cramly:paid-results:" + encodeURIComponent(uid) + ":";
 export const resultKey = (uid, id) => prefix(uid) + id;
 
+export function clearPaidResults(storage, uid) {
+  for (let i = storage.length - 1; i >= 0; i--) {
+    const key = storage.key(i);
+    if (key?.startsWith(prefix(uid))) storage.removeItem(key);
+  }
+}
+
+export function markPaid(storage, uid, id) {
+  const key = resultKey(uid, id);
+  const current = storage.getItem(key);
+  if (current !== null)
+    storage.setItem(
+      key,
+      JSON.stringify({ ...JSON.parse(current), paid: true }),
+    );
+}
+
 export function savedResults(storage, uid) {
   const results = [];
   for (let i = 0; i < storage.length; i++) {
@@ -34,6 +51,6 @@ export async function chargeStudyResult(
   storage.setItem(key, JSON.stringify(record));
   changed();
   await charge();
-  storage.setItem(key, JSON.stringify({ ...record, paid: true }));
+  markPaid(storage, uid, id);
   changed();
 }

@@ -90,7 +90,7 @@ import Crams from "./Crams";
 import { useCrams } from "./useCrams";
 import QuizBonus from "./QuizBonus";
 import { extraAI } from "./cramUsage.js";
-import { chargeStudyResult } from "./paidStudy.js";
+import { chargeStudyResult, clearPaidResults } from "./paidStudy.js";
 import PaidResults, {
   paidResultsChanged,
   type PaidOutput,
@@ -851,7 +851,24 @@ function App() {
         }}
       />
     ),
-    Settings: <Preferences />,
+    Settings: (
+      <Preferences
+        clearWorkspace={() => {
+          const next = { ...initialState(), name: s.name, theme: s.theme };
+          try {
+            if (account) clearPaidResults(localStorage, account.uid);
+            localStorage.setItem(key, JSON.stringify(next));
+          } catch {
+            notify("Could not clear local storage. Please try again.");
+            return;
+          }
+          workspace.current = { key };
+          rawSet(next);
+          paidResultsChanged();
+          notify("A fresh page. Add a subject to begin.");
+        }}
+      />
+    ),
   };
   return (
     <Ctx.Provider key={key} value={ctx}>
@@ -2775,7 +2792,7 @@ function Plans({
     </>
   );
 }
-function Preferences() {
+function Preferences({ clearWorkspace }: { clearWorkspace: () => void }) {
   const { s, set, settings, setSettings, form, notify, pro } = useApp();
   const [keyDraft, setKeyDraft] = useState(settings.geminiKey);
   function importLegacy() {
@@ -3003,7 +3020,8 @@ function Preferences() {
         </div>
         <p className="muted small">
           A full data backup is free. Formatted note, guide and card exports are
-          Pro tools. Backups do not include API keys or Pro access codes.
+          Pro tools. Backups do not include saved paid results, API keys, or Pro
+          access codes.
         </p>
         <a href="/index.html">Open classic Cramly</a>
       </Section>
@@ -3028,26 +3046,10 @@ function Preferences() {
           onClick={() => {
             if (
               confirm(
-                "Delete all notes, cards, quizzes, grades and progress in this workspace? Export a backup first.",
+                "Delete all local content for this workspace, including saved paid results? Your crams balance will not change.",
               )
             ) {
-              set(() => ({
-                ...initialState(),
-                name: s.name,
-                theme: s.theme,
-                subjects: [],
-                notes: [],
-                cards: [],
-                quizzes: [],
-                assignments: [],
-                sessions: [],
-                grades: [],
-                mistakes: [],
-                attempts: [],
-                plans: [],
-                guides: [],
-              }));
-              notify("A fresh page. Add a subject to begin.");
+              clearWorkspace();
             }
           }}
         >

@@ -6,7 +6,11 @@ import { fulfill, handleCrams, handleCramsWebhook } from "../server/crams.js";
 import { protect } from "../server/gate.js";
 import { signToken } from "../server/security.js";
 import { extraAI } from "../src/cramUsage.js";
-import { chargeStudyResult, resultKey } from "../src/paidStudy.js";
+import {
+  chargeStudyResult,
+  clearPaidResults,
+  resultKey,
+} from "../src/paidStudy.js";
 
 const DAY = 86400000;
 const account = "a".repeat(64);
@@ -54,6 +58,30 @@ test("paid output is recoverable by the original account after navigation, sign-
   }
 });
 
+test("clearing one workspace removes its paid results even during an in-flight debit", async () => {
+  const records = new Map([
+    [resultKey(other, "keep"), "keep"],
+    [resultKey(account, "old"), "old"],
+  ]);
+  const storage = {
+    get length() {
+      return records.size;
+    },
+    key: (i) => [...records.keys()][i],
+    getItem: (k) => records.get(k) ?? null,
+    setItem: (k, v) => records.set(k, v),
+    removeItem: (k) => records.delete(k),
+  };
+  await chargeStudyResult(
+    storage,
+    account,
+    "pending",
+    { kind: "tutor" },
+    async () => clearPaidResults(storage, account),
+    () => {},
+  );
+  assert.deepEqual([...records], [[resultKey(other, "keep"), "keep"]]);
+});
 test("extra AI asks before spending and never debits failed, local, or empty quiz output", async () => {
   const debits = [];
   const debit = (args) => debits.push(args);

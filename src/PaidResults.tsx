@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { resultKey, savedResults } from "./paidStudy.js";
+import { markPaid, resultKey, savedResults } from "./paidStudy.js";
 import type { Quiz } from "./model";
 import type { useCrams } from "./useCrams";
 
@@ -46,10 +46,7 @@ export default function PaidResults({
         );
         return;
       }
-      localStorage.setItem(
-        resultKey(uid, entry.id),
-        JSON.stringify({ ...entry, paid: true }),
-      );
+      markPaid(localStorage, uid, entry.id);
       paidResultsChanged();
       setMessage("Purchase recovered.");
     } catch {
