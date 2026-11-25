@@ -105,6 +105,7 @@ type Usage = Record<string, Record<string, number>>;
 type Context = {
   s: State;
   set: (fn: (s: State) => State) => void;
+  onFocusElapsed: (deadline: number, time: number) => void;
   pro: boolean;
   preview: boolean;
   setPreview: (v: boolean) => void;
@@ -287,7 +288,7 @@ function App() {
   const key = account
     ? "cramly:workspace:" + account.uid
     : "cramly:workspace:guest";
-  const workspace = useRef({ key });
+  const workspace = useRef({ key, unsaved: false });
   const identity = workspace.current;
   const [s, rawSet] = useState<State>(() => restore("cramly:workspace:guest"));
   const [page, setPage] = useState(
@@ -411,21 +412,48 @@ function App() {
     (isPro(access, now) && (!access?.remote || verifiedRemote)) ||
     (billing?.expiresAt ?? 0) > now ||
     preview;
+  const persist = useCallback(
+    (next: State) => {
+      try {
+        localStorage.setItem(key, JSON.stringify(next));
+        identity.unsaved = false;
+        return true;
+      } catch {
+        identity.unsaved = true;
+        notify(
+          "Storage is full or unavailable. Export a backup in Settings before leaving this page.",
+        );
+        return false;
+      }
+    },
+    [key, identity],
+  );
   const set = useCallback(
     (fn: (s: State) => State) =>
       rawSet((old) => {
         if (identity !== workspace.current) return old;
         const next = fn(old);
-        try {
-          localStorage.setItem(key, JSON.stringify(next));
-        } catch {
-          notify(
-            "Storage is full or unavailable. Export a backup in Settings before leaving this page.",
-          );
-        }
+        persist(next);
         return next;
       }),
-    [key, identity],
+    [persist, identity],
+  );
+  const onFocusElapsed = useCallback(
+    (deadline: number, time: number) => {
+      if (identity !== workspace.current) return;
+      // A suspended tab can wake before it receives newer workspace storage events.
+      const saved = identity.unsaved ? null : readJSON(key, null);
+      const current = validState(saved) ? saved : s;
+      const next = finishTimer(current, deadline, time);
+      rawSet(next);
+      if (next === current || !persist(next)) return;
+      notify(
+        current.focusTimer?.mode === "focus"
+          ? `Session complete. ${current.focusTimer.duration} minutes of progress, saved. Take a short break.`
+          : "Break complete. Ready when you are.",
+      );
+    },
+    [key, identity, s, persist],
   );
   useEffect(() => {
     document.documentElement.dataset.theme = s.theme;
@@ -447,16 +475,14 @@ function App() {
   }, [settings]);
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === key && event.newValue) {
-        try {
-          const next = JSON.parse(event.newValue);
-          if (validState(next)) rawSet(next);
-        } catch {}
+      if (event.key === key && !identity.unsaved) {
+        const next = readJSON(key, null);
+        if (validState(next)) rawSet(next);
       }
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [key]);
+  }, [key, identity]);
   useEffect(() => {
     let unsub = () => {};
     let live = true;
@@ -490,7 +516,7 @@ function App() {
             : "cramly:workspace:guest";
           if (nextKey === workspace.current.key) return;
           // Invalidate in-flight edits before changing to another private workspace.
-          workspace.current = { key: nextKey };
+          workspace.current = { key: nextKey, unsaved: false };
           reservations.current = {};
           rawSet(restore(nextKey));
           setSubject("all");
@@ -671,6 +697,7 @@ function App() {
   const ctx = {
     s,
     set,
+    onFocusElapsed,
     pro,
     preview,
     setPreview: (v: boolean) => {
@@ -3831,7 +3858,7 @@ function Planner() {
   );
 }
 function Focus() {
-  const { s, set, notify } = useApp();
+  const { s, set, onFocusElapsed } = useApp();
   const timer: NonNullable<State["focusTimer"]> = s.focusTimer ?? idleTimer();
   const { mode, duration, deadline } = timer;
   const [now, setNow] = useState(Date.now);
@@ -3845,20 +3872,13 @@ function Focus() {
       setNow(time);
       if (time >= deadline && !finished) {
         finished = true;
-        set((old) => finishTimer(old, deadline, time));
-        if (mode === "focus") {
-          notify(
-            "Session complete. " +
-              duration +
-              " minutes of progress, saved. Take a short break.",
-          );
-        } else notify("Break complete. Ready when you are.");
+        onFocusElapsed(deadline, time);
       }
     };
     tick();
     const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [deadline, duration, mode, set, notify]);
+  }, [deadline, onFocusElapsed]);
   function reset(nextMode: "focus" | "break" = mode, nextDuration = duration) {
     set((old) => ({ ...old, focusTimer: idleTimer(nextMode, nextDuration) }));
   }
