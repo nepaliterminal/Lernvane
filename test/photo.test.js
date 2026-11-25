@@ -21,6 +21,15 @@ test("wrapped worksheet definitions remain distinct in local questions", () => {
   );
 });
 
+test("independent worksheet prompts are not added to definition answers", () => {
+  const page =
+    "Mitosis: Produces two cells\nCompare mitosis and meiosis\nMeiosis: Produces four cells";
+  assert.equal(unwrapPage(page), page);
+  const set = generateOffline(unwrapPage(page), 8);
+  assert.equal(set.flashcards[0].back, "Produces two cells");
+  assert.equal(set.quiz.length, 2);
+});
+
 test("scan accepts bounded JPEG, PNG and WebP photos only", () => {
   for (const type of ["image/jpeg", "image/png", "image/webp"])
     assert.equal(photoError({ type, size: 10 * 1024 * 1024 }), "");

@@ -10,8 +10,9 @@ export function unwrapPage(text: string) {
     const line = raw.trim(),
       last = lines.length - 1;
     if (
-      line &&
+      /^\p{Ll}/u.test(line) &&
       lines[last] &&
+      entry.test(lines[last]) &&
       !/[.!?:]$/u.test(lines[last]) &&
       !entry.test(line)
     )
