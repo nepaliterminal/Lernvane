@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import type { MaxToolProps } from "../../maxTools";
 import { CaptureReview } from "../capture/Review";
 import { captureNotes, audioLimit, audioMime } from "../capture/media";
@@ -16,6 +16,16 @@ export default function Lecture(props: MaxToolProps) {
   const [listening, setListening] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const exitWarning = notes
+    ? ""
+    : listening
+      ? "Leave this lecture? The microphone will stop and your capture will be discarded."
+      : audio || text.trim()
+        ? "Leave this lecture and discard your unsaved capture?"
+        : "";
+  useLayoutEffect(() => {
+    if (exitWarning) return props.toolExit.protect(exitWarning);
+  }, [exitWarning, props.toolExit]);
   useEffect(() => {
     if (!audio) {
       setPreview("");
@@ -29,6 +39,7 @@ export default function Lecture(props: MaxToolProps) {
     return (
       <CaptureReview
         {...props}
+        protectDraft={props.toolExit}
         initialTitle="Lecture notes"
         initialBody={notes}
         onReset={() => setNotes("")}

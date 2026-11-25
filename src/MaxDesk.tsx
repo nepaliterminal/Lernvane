@@ -36,7 +36,12 @@ export default function MaxDesk(props: MaxToolProps) {
         <section className="panel">
           <label className="field">
             Max tools
-            <select value={selected} onChange={(e) => select(e.target.value)}>
+            <select
+              value={selected}
+              onChange={(e) => {
+                if (props.toolExit.canLeave()) select(e.target.value);
+              }}
+            >
               <option value="">Choose a tool</option>
               {features.map(([id, tool]) => (
                 <option key={id} value={id}>

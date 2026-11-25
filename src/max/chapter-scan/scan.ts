@@ -1,6 +1,7 @@
 import type { Worker } from "tesseract.js";
 import { preparePage, unwrapPage } from "../../photo";
 import { chapterError, collectPages, isPdf } from "./limits";
+import { readPageText } from "./pdfText";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 export async function scanChapter(
@@ -43,8 +44,8 @@ export async function scanChapter(
       );
       return (
         data.blocks
-          ?.flatMap((b) => b.paragraphs.map((p) => unwrapPage(p.text)))
-          .join("\n\n") || unwrapPage(data.text)
+          ?.flatMap((b) => b.paragraphs.map((p) => p.text.trim()))
+          .join("\n\n") || data.text
       );
     }
     if (!isPdf(files[0])) {
@@ -52,7 +53,9 @@ export async function scanChapter(
         files.length,
         async (n) => {
           progress("Scanning page " + n + " of " + files.length + "…");
-          return recognize(await preparePage(files[n - 1], signal));
+          return unwrapPage(
+            await recognize(await preparePage(files[n - 1], signal)),
+          );
         },
         signal,
       );
@@ -70,24 +73,22 @@ export async function scanChapter(
         progress("Reading PDF page " + n + " of " + doc.numPages + "…");
         const page = await doc.getPage(n);
         try {
-          const { items } = await page.getTextContent();
-          const text = items
-            .map((i) => ("str" in i ? i.str + (i.hasEOL ? "\n" : " ") : ""))
-            .join("")
-            .trim();
-          if (text) return unwrapPage(text);
-          const size = page.getViewport({ scale: 1 });
-          const viewport = page.getViewport({
-            scale: 2400 / Math.max(size.width, size.height),
+          return await readPageText(page, pdfjs.OPS, async () => {
+            signal.throwIfAborted();
+            progress("Scanning PDF page " + n + " of " + doc.numPages + "…");
+            const size = page.getViewport({ scale: 1 });
+            const viewport = page.getViewport({
+              scale: 2400 / Math.max(size.width, size.height),
+            });
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.max(1, Math.ceil(viewport.width));
+            canvas.height = Math.max(1, Math.ceil(viewport.height));
+            const canvasContext = canvas.getContext("2d");
+            if (!canvasContext)
+              throw Error("This browser cannot read scanned PDFs.");
+            await page.render({ canvasContext, viewport }).promise;
+            return recognize(canvas);
           });
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.max(1, Math.ceil(viewport.width));
-          canvas.height = Math.max(1, Math.ceil(viewport.height));
-          const canvasContext = canvas.getContext("2d");
-          if (!canvasContext)
-            throw Error("This browser cannot read scanned PDFs.");
-          await page.render({ canvasContext, viewport }).promise;
-          return await recognize(canvas);
         } finally {
           page.cleanup();
         }
