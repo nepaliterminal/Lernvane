@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prestart": "node scripts/photo-assets.mjs",
+    "prebuild": "node scripts/photo-assets.mjs",
     "start": "node scripts/public-config.mjs development && vite --host 0.0.0.0",
     "build": "node scripts/public-config.mjs production && vite build",
     "preview": "vite preview --host 0.0.0.0",
@@ -12,6 +14,7 @@
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
     "@vercel/functions": "^2.2.13",
     "jose": "^6.0.11",
     "lucide-react": "^0.468.0",
@@ -19,7 +22,8 @@
     "pg": "8.16.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "stripe": "18.5.0"
+    "stripe": "18.5.0",
+    "tesseract.js": "6.0.1"
   },
   "devDependencies": {
     "@types/react": "^18.3.18",

@@ -50,7 +50,7 @@ For a protected local server using `.env.local`, build first, then run `node --e
 | Quizzes | Manual creation, scored practice, 5 cloud study sets/day | 100 cloud generations/day fair use, adaptive practice, timed exams |
 | Tutor | 50 messages/day | 500 messages/day and weak-topic context |
 | AI writing | — | Guides, summaries, essay feedback (100 requests/tool/day) |
-| Files | Text and Markdown | Text-based PDF/textbooks, up to 10 MB and 200 pages |
+| Files | Text and Markdown | Text-based PDFs (up to 10 MB and 200 pages); single-page worksheet photos |
 | Organization | Goals, streaks, Pomodoro, calendar and assignments | Custom sessions and automatic revision scheduling |
 | Progress | Study overview, weighted grade calculator | Topic mastery, knowledge maps, attempt history and grade scenarios |
 | Portability | Full JSON backup/restore | Markdown note/guide and card CSV exports |
@@ -64,7 +64,9 @@ Automatic revision uses more frequent 30-minute sessions for subjects below 60% 
 
 Pollinations remains the default provider; Gemini 2.5 Flash is optional with a personal browser-saved key. The existing grounded-answer validation and local fallback are retained. Local mode creates rule-based flashcards and questions from definitions; it is **not AI**. Cloud generation failures save explicitly labeled local output without consuming the cloud allowance. Tutor, guides, summaries and essay review never fabricate fallback answers: provider failures show an error and do not use allowance.
 
-Cloud requests send selected material to the provider: up to 60,000 note characters and 12,000 characters per tutor/essay message. A Gemini key is stored only in that browser’s local storage; clear its field and save to remove it. Don’t save one on a shared device. PDF extraction happens locally with PDF.js. Scanned/OCR and encrypted textbooks are unsupported.
+Cloud requests send selected material to the provider: up to 60,000 note characters and 12,000 characters per tutor/essay message. A Gemini key is stored only in that browser’s local storage; clear its field and save to remove it. Don’t save one on a shared device. PDF extraction happens locally with PDF.js. Scanned and encrypted PDFs are unsupported.
+
+In Pro, open or create a note and choose **Scan a page**. Take a photo or choose a JPEG, PNG or WebP (up to 10 MB). Text recognition runs on-device using a self-hosted English model for printed text. Correct the text before creating the set. The photo is never uploaded or saved by Cramly; generation uses the configured provider and the note’s subject. Local mode needs distinct terms and definitions to produce multiple-choice questions.
 
 Pro requests take precedence over queued Free requests in the **same browser’s** two-request queue, not in the provider’s infrastructure. Provider availability, CORS, quotas and model support are outside Cramly’s control.
 
