@@ -23,15 +23,25 @@ test("round draws up to four pairs and shuffles the answers independently withou
 test("identical pairs count once; blanks and conflicting prompts or answers are excluded", () => {
   const cards = [
     pair("a", " A ", "First"),
-    pair("a2", "Ａ", "FIRST"),
+    pair("a2", "A", "First"),
     pair("b", "Same prompt", "Second"),
-    pair("c", "same\u00a0prompt", "Third"),
+    pair("c", "Same\u00a0prompt", "Third"),
     pair("d", "Fourth", "Shared"),
-    pair("e", "Fifth", "SHARED"),
+    pair("e", "Fifth", "Shared"),
     pair("f", " ", "Blank"),
     pair("g", "Blank", "\t"),
     pair("h"),
   ];
   assert.deepEqual(ids(makeMatchRound(cards, () => 0.99).prompts), ["a", "h"]);
   assert.deepEqual(makeMatchRound([]), { prompts: [], answers: [] });
+});
+
+test("case and superscripts distinguish scientific units and formulae", () => {
+  const cards = [
+    pair("a", "mW", "milliwatt"),
+    pair("b", "MW", "megawatt"),
+    pair("c", "Squared", "x²"),
+    pair("d", "Subscript", "x₂"),
+  ];
+  assert.deepEqual(ids(makeMatchRound(cards, () => 0.99).prompts), ids(cards));
 });

@@ -2,7 +2,7 @@ import type { Card } from "./model";
 
 type Pair = Pick<Card, "id" | "front" | "back">;
 const normalized = (text: string) =>
-  text.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+  text.normalize("NFC").trim().replace(/\s+/g, " ");
 
 function shuffle<T>(items: T[], random: () => number) {
   const result = items.slice();
