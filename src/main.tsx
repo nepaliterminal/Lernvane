@@ -86,6 +86,7 @@ import "./styles.css";
 import Admin from "./Admin";
 import ProDesk from "./ProDesk";
 import { plannerCalendar } from "./plannerCalendar";
+import ExamCountdowns from "./ExamCountdowns";
 import RecallPractice from "./RecallPractice";
 import { importClassicDecks } from "./classicImport";
 import { noteSearch } from "./noteSearch";
@@ -3891,7 +3892,7 @@ function QuizRunner({
   );
 }
 function Planner({ initialDay = today() }: { initialDay?: string }) {
-  const { s, set, subject, pro, form, notify } = useApp();
+  const { s, set, subject, pro, form, notify, go } = useApp();
   const [month, setMonth] = useState(() => {
     const start = new Date(initialDay + "T12:00:00");
     return new Date(start.getFullYear(), start.getMonth(), 1);
@@ -3937,7 +3938,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
       },
     });
   }
-  function add(plan = false) {
+  function add(plan = false, exam?: Subject) {
     if (!s.subjects.length) {
       notify("Create a subject first.");
       return;
@@ -3948,9 +3949,10 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
         {
           name: "title",
           label: plan ? "Session intention" : "Assignment or event",
+          value: exam ? exam.name + " exam revision" : undefined,
         },
-        subjectField(s, subject === "all" ? undefined : subject),
-        { name: "date", label: "Date", type: "date", value: day },
+        subjectField(s, exam?.id || (subject === "all" ? undefined : subject)),
+        { name: "date", label: "Date", type: "date", value: exam ? today() : day },
         ...(plan
           ? [
               {
@@ -4015,6 +4017,13 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
           New assignment
         </button>
       </div>
+      {pro && <ExamCountdowns
+        subjects={s.subjects.filter((x) => subject === "all" || x.id === subject)}
+        plans={plans}
+        today={today()}
+        plan={(exam) => add(true, exam)}
+        openSubjects={() => go("Subjects")}
+      />}
       <div className="planner-layout">
         <Section
           title={month.toLocaleDateString(undefined, {
