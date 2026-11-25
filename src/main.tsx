@@ -81,6 +81,7 @@ import "./styles.css";
 import Admin from "./Admin";
 import ProDesk from "./ProDesk";
 import RecallPractice from "./RecallPractice";
+import PhotoStudy from "./PhotoStudy";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
@@ -1884,7 +1885,7 @@ function Notes({ initialId }: { initialId: string }) {
         await doc.destroy();
         if (!body.trim())
           throw Error(
-            "This PDF has no selectable text. OCR scans are not supported.",
+            "This PDF has no selectable text. For a single page, use Scan a page with a photo instead.",
           );
       } else if (/\.(txt|md)$/i.test(file.name)) {
         body = await file.text();
@@ -1981,6 +1982,13 @@ function Notes({ initialId }: { initialId: string }) {
                 }))
               }
             />
+            {pro && (
+              <PhotoStudy
+                key={note.id}
+                provider={settings.provider === "offline" ? null : settingsLabel(settings)}
+                generate={(text) => makeSet(text, note.subject, note.title)}
+              />
+            )}
             <textarea
               className="note-body"
               aria-label="Note content"
@@ -2447,6 +2455,7 @@ const proFeatures = [
   "AI quiz generation (100/day fair use)",
   "Advanced AI tutor (300 messages/day)",
   "PDF and textbook uploads",
+  "Worksheet photos to flashcards and quizzes",
   "AI study guides and note summaries",
   "AI essay reviewer",
   "Personalized practice questions",

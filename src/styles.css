@@ -1142,6 +1142,18 @@ input[type="range"] {
 .note-editor {
   padding: 27px;
 }
+.photo-study { margin: 8px 0; }
+.photo-study > section {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.photo-study .row { flex-wrap: wrap; }
+.photo-study textarea { min-width: 0; width: 100%; }
+.photo-study section > button { justify-self: start; }
 .note-title {
   font: 25px/1.4 var(--reading) !important;
   border: 0 !important;
