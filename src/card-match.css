@@ -1,0 +1,21 @@
+.card-match {
+  overflow-wrap: anywhere;
+}
+.card-match h3 {
+  font-family: var(--reading);
+  font-size: 1.35rem;
+  white-space: pre-wrap;
+}
+.card-match .match-answers {
+  display: grid;
+  gap: 8px;
+}
+.card-match .match-answers button {
+  display: block;
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.card-match [role="status"] {
+  min-height: 1.5em;
+}

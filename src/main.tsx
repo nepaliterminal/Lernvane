@@ -102,6 +102,7 @@ import { invalidBackupSection } from "./backup";
 import { moveAssignment, shiftPlannerMonth } from "./planner.js";
 import WrittenRecall from "./WrittenRecall";
 import PracticeSheet from "./PracticeSheet";
+import CardMatch from "./CardMatch";
 import QuizDebrief from "./QuizDebrief";
 import PhotoStudy from "./PhotoStudy";
 import FocusReader from "./FocusReader";
@@ -3411,6 +3412,7 @@ function Flashcards() {
                 <Printer size={16} aria-hidden="true" /> Practice sheet
               </button>
             )}
+            {pro && <CardMatch key={subject + ":" + all} cards={cards} />}
             {pro && written ? (
               <WrittenRecall
                 key={JSON.stringify([
