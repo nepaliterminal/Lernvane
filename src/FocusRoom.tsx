@@ -7,12 +7,14 @@ export default function FocusRoom({
   duration,
   seconds,
   subject,
+  saveLabel,
   control,
 }: {
   mode: "focus" | "break";
   duration: number;
   seconds: number;
   subject?: string;
+  saveLabel: string;
   control: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -65,6 +67,9 @@ export default function FocusRoom({
               {seconds === 0
                 ? "Session complete."
                 : "Leaving the room won’t change your timer."}
+            </p>
+            <p className="room-hint" role="status">
+              {saveLabel}
             </p>
           </div>
         </div>

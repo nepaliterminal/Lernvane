@@ -4433,7 +4433,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
   );
 }
 function Focus() {
-  const { s, set, onFocusElapsed, reward, pro } = useApp();
+  const { s, set, onFocusElapsed, reward, pro, saveLabel } = useApp();
   const pendingStart = useRef<string | null>(null);
   const [starting, setStarting] = useState(false);
   const timer: NonNullable<State["focusTimer"]> = s.focusTimer ?? idleTimer();
@@ -4535,7 +4535,7 @@ function Focus() {
           {timerControl}
         </div>
         {pro && <FocusRoom mode={mode} duration={duration} seconds={seconds}
-          subject={s.subjects.find((item) => item.id === sub)?.name} control={timerControl} />}
+          subject={s.subjects.find((item) => item.id === sub)?.name} saveLabel={saveLabel} control={timerControl} />}
         <div className="row center">
           {(mode === "focus" ? [15, 25, 50] : [5, 10, 15]).map((n) => (
             <button
