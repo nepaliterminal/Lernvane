@@ -88,6 +88,7 @@ import "./styles.css";
 import Admin from "./Admin";
 import ProDesk from "./ProDesk";
 import MaxDesk, { MaxBackground } from "./MaxDesk";
+import { createToolExitGuard } from "./maxTools";
 import { plannerCalendar } from "./plannerCalendar";
 import ExamCountdowns from "./ExamCountdowns";
 import RecallPractice from "./RecallPractice";
@@ -351,6 +352,7 @@ function App() {
   });
   const identity = workspace.current;
   const [quizExit] = useState(createQuizExitGuard);
+  const [toolExit] = useState(createToolExitGuard);
   const [s, rawSet] = useState<State>(() => restore("cramly:workspace:guest"));
   const [page, setPage] = useState(
     new URLSearchParams(location.search).has("crams")
@@ -511,13 +513,14 @@ function App() {
   const go = useCallback(
     (next: string, target?: StudyDestination) => {
       if (next !== "Quizzes" && !quizExit.canLeave()) return;
+      if (next !== "Max desk" && !toolExit.canLeave()) return;
       setDestination(target);
       setPage(next);
       if (pro || window.matchMedia("(max-width: 800px)").matches) {
         window.scrollTo(0, 0);
       }
     },
-    [pro, quizExit],
+    [pro, quizExit, toolExit],
   );
   const set = useCallback(
     (fn: (s: State) => State) =>
@@ -952,7 +955,7 @@ function App() {
     setDestination(undefined);
     notify("Backup restored.");
   }
-  const maxProps = max && billingUser ? {s, set, restoreBackup, subject, settings, runAI, makeSet, notify, go, user: billingUser} : null;
+  const maxProps = max && billingUser ? {s, set, restoreBackup, subject, settings, runAI, makeSet, notify, go, toolExit, user: billingUser} : null;
   const views: Record<string, React.ReactNode> = {
     "Max desk": maxProps ? <MaxDesk {...maxProps} /> : <button onClick={() => go("Plans")}>Explore Cramly Max</button>,
     Overview: (
@@ -1154,7 +1157,7 @@ function App() {
                 onClick={
                   account
                     ? async () => {
-                        if (!quizExit.canLeave()) return;
+                        if (!quizExit.canLeave() || !toolExit.canLeave()) return;
                         try {
                           await authSDK.signOut(authSDK.instance);
                           notify("Signed out.");
