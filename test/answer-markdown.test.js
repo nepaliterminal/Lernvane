@@ -51,6 +51,15 @@ test("keeps ordinary multiline answers readable without markup", () => {
   );
 });
 
+test("preserves operators and alignment in a fenced arithmetic exercise", () => {
+  const sum = "  123\n+  45\n-----\n  168\n";
+  assert.ok(
+    render("Add:\n\n```\n" + sum + "```").includes(
+      "<pre><code>" + sum + "</code></pre>",
+    ),
+  );
+});
+
 test("renders study links but treats HTML, unsafe links and remote images as inert text", () => {
   const html = render(
     [

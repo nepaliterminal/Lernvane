@@ -130,6 +130,7 @@ test("upload reads local text, bounds input and rejects unsupported files", asyn
 
 test("teacher mode requests original style-matched practice and separates the worked key", () => {
   assert.match(worksheetRequest(6), /6 original/);
+  assert.match(worksheetRequest(6), /column arithmetic .* in fenced code blocks/);
   const paper = "Compare two approaches.\n1. Example?",
     key = "1. A possible answer.";
   for (const heading of ["ANSWER KEY", "## Answer Key:", "**Answer key:**"])

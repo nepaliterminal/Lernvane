@@ -15,7 +15,7 @@ export function homework(ai: TutorAI, problem: string, attempt: string) {
     "Problem:\n" +
       problem.trim() +
       (attempt.trim() ? "\n\nMy work so far:\n" + attempt.trim() : ""),
-    "Help me solve this homework problem. If important information is missing, ask for it instead of guessing. Otherwise give a short plan, then a numbered worked solution showing each operation or piece of evidence and why it applies. If I included my work, identify the first step I should revisit. End by checking the answer and giving me one similar step to try. Use plain text.",
+    "Help me solve this homework problem. If important information is missing, ask for it instead of guessing. Otherwise give a short plan, then a numbered worked solution showing each operation or piece of evidence and why it applies. If I included my work, identify the first step I should revisit. End by checking the answer and giving me one similar step to try. Use Markdown, with fenced code blocks for column arithmetic or other spacing-sensitive work.",
   );
 }
 
@@ -25,7 +25,7 @@ export function gradeEssay(ai: TutorAI, essay: string, rubric: string) {
   return ai(
     "tutor",
     "Rubric:\n" + rubric.trim() + "\n\nEssay draft:\n" + essay.trim(),
-    "Give me a practice grade against the supplied rubric, not an official grade. For each criterion, use its actual scale, quote evidence from my draft, explain the rating and respect any weights. Give a total only if the rubric defines how to calculate one. Then show targeted revisions of up to three weak passages: quote the original, suggest a rewrite that preserves my voice and facts, and explain which criterion improves. Do not invent sources or rewrite the whole essay. Use plain text.",
+    "Give me a practice grade against the supplied rubric, not an official grade. For each criterion, use its actual scale, quote evidence from my draft, explain the rating and respect any weights. Give a total only if the rubric defines how to calculate one. Then show targeted revisions of up to three weak passages: quote the original, suggest a rewrite that preserves my voice and facts, and explain which criterion improves. Do not invent sources or rewrite the whole essay. Use Markdown.",
   );
 }
 
