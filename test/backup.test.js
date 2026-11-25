@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { initialState } from "../src/model.ts";
+import { invalidBackupSection } from "../src/backup.ts";
+
+const item = { id: "1", subject: "math" };
+const date = "2026-01-01";
+const note = { ...item, title: "Notes", body: "", updated: date };
+const question = {
+  id: "q1",
+  prompt: "Value?",
+  options: ["1", "2"],
+  answer: 0,
+  topic: "Math",
+};
+const quiz = { ...item, title: "Quiz", questions: [question] };
+const full = {
+  ...initialState(),
+  subjects: [{ id: "math", name: "Math", color: "sage", exam: "" }],
+  notes: [note],
+  guides: [{ ...note, editedAt: 1 }],
+  cards: [
+    { ...item, front: "1+1", back: "2", due: date, interval: 0, reviews: 0 },
+  ],
+  quizzes: [quiz],
+  attempts: [
+    {
+      ...item,
+      quiz: "1",
+      date,
+      correct: 0,
+      total: 1,
+      topics: [{ topic: "Math", correct: false }],
+    },
+  ],
+  assignments: [
+    { ...item, title: "Essay", due: date, type: "Assignment", done: false },
+  ],
+  grades: [{ ...item, title: "Test", score: 0, weight: 10 }],
+  mistakes: [{ ...item, question: "Value?", answer: "1", resolved: false }],
+  sessions: [{ date, minutes: 5 }],
+  plans: [{ ...item, title: "Practice", date, minutes: 5, done: true }],
+};
+
+test("empty and populated workspaces support historical optional fields", () => {
+  assert.equal(invalidBackupSection(initialState()), undefined);
+  assert.equal(invalidBackupSection(full), undefined);
+});
+test("bad rows identify their section without mutating the input", () => {
+  for (const key of Object.keys(full).filter((key) =>
+    Array.isArray(full[key]),
+  )) {
+    const data = { ...full, [key]: [...full[key], null] };
+    const before = structuredClone(data);
+    assert.equal(invalidBackupSection(data), key);
+    assert.deepEqual(data, before);
+  }
+});
+test("damaged questions, topics and displayed text cannot reach study views", () => {
+  for (const questions of [
+    [],
+    [null],
+    [{ ...question, answer: 2 }],
+    [{ ...question, options: [null, "2"] }],
+  ]) {
+    assert.equal(
+      invalidBackupSection({ ...full, quizzes: [{ ...quiz, questions }] }),
+      "quizzes",
+    );
+  }
+  assert.equal(
+    invalidBackupSection({
+      ...full,
+      attempts: [{ ...full.attempts[0], topics: [null] }],
+    }),
+    "attempts",
+  );
+  assert.equal(
+    invalidBackupSection({ ...full, notes: [{ ...note, title: {} }] }),
+    "notes",
+  );
+});

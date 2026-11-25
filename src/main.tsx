@@ -79,6 +79,7 @@ import "./styles.css";
 import Admin from "./Admin";
 import ProDesk from "./ProDesk";
 import RecallPractice from "./RecallPractice";
+import { invalidBackupSection } from "./backup";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
@@ -2705,6 +2706,11 @@ function Preferences() {
       const parsed = JSON.parse(await file.text());
       if (!validState(parsed))
         throw Error("This is not a Cramly workspace backup.");
+      const invalid = invalidBackupSection(parsed);
+      if (invalid)
+        throw Error(
+          `Cannot restore this backup: invalid ${invalid}. Your workspace is unchanged.`,
+        );
       if (!pro && (parsed.subjects.length > 5 || parsed.cards.length > 100))
         throw Error(
           "This backup exceeds Free limits. Unlock Pro to restore it.",

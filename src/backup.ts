@@ -1,0 +1,116 @@
+type Row = Record<string, unknown>;
+type Check = (value: unknown) => boolean;
+const string: Check = (value) => typeof value === "string";
+const bool: Check = (value) => typeof value === "boolean";
+const finite: Check = Number.isFinite;
+const optional =
+  (check: Check): Check =>
+  (value) =>
+    value === undefined || check(value);
+const list =
+  (check: Check): Check =>
+  (value) =>
+    Array.isArray(value) && value.every(check);
+const fields = (schema: Record<string, Check>) => {
+  const entries = Object.entries(schema);
+  return (value: unknown): value is Row =>
+    !!value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    entries.every(([key, check]) => check((value as Row)[key]));
+};
+
+const studyItem = { id: string, subject: string };
+const note = fields({
+  ...studyItem,
+  title: string,
+  body: string,
+  updated: string,
+  editedAt: optional(finite),
+});
+const strings = list(string);
+const question = fields({
+  id: string,
+  prompt: string,
+  topic: string,
+  explanation: optional(string),
+});
+const quiz = fields({
+  ...studyItem,
+  title: string,
+  questions: list(
+    (q) =>
+      question(q) &&
+      Array.isArray(q.options) &&
+      q.options.length >= 2 &&
+      q.options.every(string) &&
+      typeof q.answer === "number" &&
+      Number.isInteger(q.answer) &&
+      q.answer >= 0 &&
+      q.answer < q.options.length,
+  ),
+});
+const collections: Record<string, Check> = {
+  subjects: fields({
+    id: string,
+    name: string,
+    color: string,
+    exam: optional(string),
+  }),
+  notes: note,
+  guides: note,
+  cards: fields({
+    ...studyItem,
+    front: string,
+    back: string,
+    due: string,
+    interval: finite,
+    reviews: finite,
+  }),
+  quizzes: (value) =>
+    quiz(value) && Array.isArray(value.questions) && value.questions.length > 0,
+  attempts: fields({
+    ...studyItem,
+    quiz: string,
+    date: string,
+    correct: finite,
+    total: finite,
+    topics: list(fields({ topic: string, correct: bool })),
+  }),
+  assignments: fields({
+    ...studyItem,
+    title: string,
+    due: string,
+    done: bool,
+    type: string,
+  }),
+  grades: fields({
+    ...studyItem,
+    title: string,
+    score: finite,
+    weight: finite,
+  }),
+  mistakes: fields({
+    ...studyItem,
+    question: string,
+    answer: string,
+    explanation: optional(string),
+    resolved: bool,
+    options: optional(strings),
+  }),
+  sessions: fields({ date: string, minutes: finite }),
+  plans: fields({
+    ...studyItem,
+    title: string,
+    date: string,
+    minutes: finite,
+    done: bool,
+  }),
+};
+
+export function invalidBackupSection(workspace: Row) {
+  if (!string(workspace.theme)) return "theme";
+  return Object.keys(collections).find(
+    (key) => !list(collections[key])(workspace[key]),
+  );
+}
