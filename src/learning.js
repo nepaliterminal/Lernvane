@@ -27,7 +27,13 @@ export function nextCardIndex(index, count, ratedCardStays) {
   return ratedCardStays ? (position + 1) % count : position % (count - 1);
 }
 export function appendQuizMistakes(existing, missed) {
-  const key = (m) => JSON.stringify([m.subject, m.question, m.answer]);
+  const key = (m) =>
+    JSON.stringify([
+      m.subject,
+      m.question,
+      m.answer,
+      [...(m.options ?? [])].sort(),
+    ]);
   const open = new Set(existing.filter((m) => !m.resolved).map(key));
   const additions = missed.filter((m) => {
     const k = key(m);
@@ -62,7 +68,12 @@ export function aiAllowance(kind, pro, uid) {
 export function remaining(usage, { counter, limit }, date = localDay()) {
   return Math.max(0, limit - (usage[date]?.[counter] || 0));
 }
-export function recordAIUse(usage, { counter }, date = localDay(), stored = {}) {
+export function recordAIUse(
+  usage,
+  { counter },
+  date = localDay(),
+  stored = {},
+) {
   const counts = { ...usage[date] };
   for (const [key, value] of Object.entries(stored[date] || {})) {
     counts[key] = Math.max(counts[key] || 0, value);

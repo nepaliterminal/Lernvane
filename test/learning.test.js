@@ -42,6 +42,23 @@ test("missing an understood concept again adds one entry without erasing history
   assert.deepEqual(next, [understood, missed]);
   assert.equal(appendQuizMistakes(next, [missed]), next);
 });
+test("distinct distractors are saved while shuffled choices are the same question", () => {
+  const first = {
+    id: "1",
+    subject: "math",
+    question: "Even number?",
+    answer: "2",
+    options: ["2", "1"],
+    resolved: false,
+  };
+  const second = { ...first, id: "2", options: ["2", "3"] };
+  const shuffled = { ...first, id: "3", options: ["1", "2"] };
+  assert.deepEqual(appendQuizMistakes([], [first, second, shuffled]), [
+    first,
+    second,
+  ]);
+  assert.deepEqual(first.options, ["2", "1"]);
+});
 test("due cards use calendar order even when a backed-up card has a five-digit year", () => {
   assert.equal(isCardDue("12346-03-31", "2026-11-25"), false);
   assert.equal(isCardDue("2026-12-31", "2027-01-01"), true);
