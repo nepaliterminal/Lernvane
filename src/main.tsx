@@ -88,6 +88,7 @@ import ProDesk from "./ProDesk";
 import { plannerCalendar } from "./plannerCalendar";
 import RecallPractice from "./RecallPractice";
 import { importClassicDecks } from "./classicImport";
+import { noteSearch } from "./noteSearch";
 import { invalidBackupSection } from "./backup";
 import { moveAssignment } from "./planner.js";
 import WrittenRecall from "./WrittenRecall";
@@ -1993,12 +1994,21 @@ function Notes({ initialId }: { initialId: string }) {
   const [selected, select] = useState(initialId);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState("");
-  const notes = s.notes.filter(
-    (n) =>
-      (subject === "all" || n.subject === subject) &&
-      [n.title, n.body].join(" ").toLowerCase().includes(search.toLowerCase()),
-  );
-  const note = notes.find((n) => n.id === selected) || notes[0];
+  const [editing, setEditing] = useState(false);
+  const { matches: notes, note } = noteSearch(s.notes, subject, search, selected, editing);
+  function edit(field: "title" | "body", value: string) {
+    if (!note) return;
+    select(note.id);
+    setEditing(true);
+    set((old) => ({
+      ...old,
+      notes: old.notes.map((n) =>
+        n.id === note.id
+          ? { ...n, [field]: value, updated: today(), editedAt: Date.now() }
+          : n,
+      ),
+    }));
+  }
   function create() {
     const needsSubject = !s.subjects.length;
     form({
@@ -2169,7 +2179,10 @@ function Notes({ initialId }: { initialId: string }) {
             aria-label="Search notes"
             placeholder="Find a thought…"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setEditing(false);
+              setSearch(e.target.value);
+            }}
           />
         </label>
         <button className="primary" onClick={create}>
@@ -2214,21 +2227,7 @@ function Notes({ initialId }: { initialId: string }) {
               className="note-title"
               aria-label="Note title"
               value={note.title}
-              onChange={(e) =>
-                set((old) => ({
-                  ...old,
-                  notes: old.notes.map((n) =>
-                    n.id === note.id
-                      ? {
-                          ...n,
-                          title: e.target.value,
-                          updated: today(),
-                          editedAt: Date.now(),
-                        }
-                      : n,
-                  ),
-                }))
-              }
+              onChange={(e) => edit("title", e.target.value)}
             />
             {pro && (
               <PhotoStudy
@@ -2242,21 +2241,7 @@ function Notes({ initialId }: { initialId: string }) {
               aria-label="Note content"
               placeholder="Start with what you know. The rest will follow."
               value={note.body}
-              onChange={(e) =>
-                set((old) => ({
-                  ...old,
-                  notes: old.notes.map((n) =>
-                    n.id === note.id
-                      ? {
-                          ...n,
-                          body: e.target.value,
-                          updated: today(),
-                          editedAt: Date.now(),
-                        }
-                      : n,
-                  ),
-                }))
-              }
+              onChange={(e) => edit("body", e.target.value)}
             />
             <div className="note-tools">
               <label className="button">
