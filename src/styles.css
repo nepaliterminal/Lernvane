@@ -2256,6 +2256,9 @@ button.selected {
   }
 }
 @media (max-width: 800px) {
+  :root:has(.app-shell) {
+    scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px));
+  }
   .app-shell .sidebar {
     top: auto;
     bottom: 0;
@@ -2315,7 +2318,6 @@ button.selected {
     margin-left: 0;
     width: 100%;
     padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
-    scroll-padding-bottom: 100px;
   }
   .backdrop {
     display: block;
@@ -2416,7 +2418,6 @@ button.selected {
     padding: 16px max(16px, env(safe-area-inset-right, 0px)) 24px
       max(16px, env(safe-area-inset-left, 0px));
     max-width: 680px;
-    scroll-margin-bottom: 100px;
   }
   .app-shell .page-heading {
     align-items: flex-start;
