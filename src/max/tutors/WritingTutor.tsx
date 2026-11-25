@@ -1,4 +1,5 @@
 import { useState } from "react";
+import AnswerMarkdown from "../../AnswerMarkdown";
 import { defaultRubric, gradeEssay, homework, type TutorAI } from "./requests";
 
 export default function WritingTutor({
@@ -84,7 +85,7 @@ export default function WritingTutor({
               ? "Practice grade · not an official mark"
               : "Worked solution"}
           </h4>
-          <p className="max-tutor-text">{answer}</p>
+          <AnswerMarkdown>{answer}</AnswerMarkdown>
         </section>
       )}
     </form>

@@ -130,6 +130,10 @@ test("upload reads local text, bounds input and rejects unsupported files", asyn
 
 test("teacher mode requests original style-matched practice and separates the worked key", () => {
   assert.match(worksheetRequest(6), /6 original/);
+  assert.match(
+    worksheetRequest(6),
+    /column arithmetic .* in fenced code blocks/,
+  );
   const paper = "Compare two approaches.\n1. Example?",
     key = "1. A possible answer.";
   for (const heading of ["ANSWER KEY", "## Answer Key:", "**Answer key:**"])
@@ -141,4 +145,20 @@ test("teacher mode requests original style-matched practice and separates the wo
     paper: "How does an answer key help?",
     key: "",
   });
+  const example = "Explain this literal output:\n\n```\nANSWER KEY\n```";
+  assert.deepEqual(splitWorksheet(example + "\n\nANSWER KEY\nSolution"), {
+    paper: example,
+    key: "Solution",
+  });
+  assert.deepEqual(
+    splitWorksheet("```markdown\n" + paper + "\nANSWER KEY\n" + key + "\n```"),
+    { paper, key },
+  );
+  for (const literal of [
+    "Calculate:\n\n```\n  27\n+ 15\nANSWER KEY\n42",
+    "```text\n  27\n+ 15\nANSWER KEY\n42\n```",
+    "```\n  27\n+ 15\n```",
+  ]) {
+    assert.deepEqual(splitWorksheet(literal), { paper: literal, key: "" });
+  }
 });

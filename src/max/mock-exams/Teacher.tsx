@@ -1,4 +1,5 @@
-import { useState } from "react";
+import AnswerMarkdown from "../../AnswerMarkdown";
+import { useMemo, useState } from "react";
 import type { MaxToolProps } from "../../maxTools";
 import { readStudyFile } from "../../studyFile";
 import { today, uid } from "../../model";
@@ -61,7 +62,7 @@ export default function Teacher({
       setBusy("");
     }
   }
-  const sheet = splitWorksheet(output);
+  const sheet = useMemo(() => splitWorksheet(output), [output]);
   return (
     <div className="mock-stack">
       <div>
@@ -148,11 +149,18 @@ export default function Teacher({
             <span className="eyebrow">Practice paper</span>
             <h3>Your teacher-style practice</h3>
           </div>
-          <div className="mock-text">{sheet.paper}</div>
-          {sheet.key && (
+          {sheet.key ? (
+            <>
+              <AnswerMarkdown>{sheet.paper}</AnswerMarkdown>
+              <details key={output} className="mock-review">
+                <summary>Show answer key</summary>
+                <AnswerMarkdown>{sheet.key}</AnswerMarkdown>
+              </details>
+            </>
+          ) : (
             <details key={output} className="mock-review">
-              <summary>Show answer key</summary>
-              <div className="mock-text">{sheet.key}</div>
+              <summary>Show full worksheet (may include answers)</summary>
+              <AnswerMarkdown>{sheet.paper}</AnswerMarkdown>
             </details>
           )}
           <p className="small muted">
