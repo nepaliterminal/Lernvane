@@ -396,8 +396,7 @@ export default function Admin() {
               <h3>A clear view, without private student data.</h3>
               <p className="muted">
                 This dashboard manages access, not students’ local workspaces.
-                Billing is not connected. Share the website password, not the
-                admin password.
+                Share the website password, not the admin password.
               </p>
               <div className="row admin-actions">
                 <a className="text-link" href="/index.html">

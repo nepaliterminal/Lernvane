@@ -33,7 +33,7 @@ After setting or changing variables, redeploy. For a protected local build, bind
 
 Sessions use signed, HttpOnly, SameSite=Strict cookies, Secure over HTTPS. Visitor sessions last 12 hours; owner sessions last 30 minutes. Password changes invalidate the corresponding role’s sessions; the signing secret invalidates all sessions, issued codes and Pro grants. Requests are same-origin checked, with a basic per-process sign-in cooldown. This cooldown is not a durable, distributed rate limiter; use hosting firewall/rate-limit rules before broad public exposure.
 
-The owner dashboard generates batches of 1–20 signed Pro codes, with 1–365 days of access and a 1–90 day activation window. Copy individual/all codes, reveal/hide them, or download a private CSV. Codes are **shareable, not single-use**, and cannot be individually revoked or counted in this stateless version. Generated batches stay in that tab’s memory only; copy/download before leaving. New codes redeem through the server and create a verified Pro cookie. There is no bundled code registry; new activations require a code from this deployment’s admin dashboard. Previously activated browser-local access and study data are retained. This is not subscription billing or a server-enforced paid feature backend.
+The owner dashboard generates batches of 1–20 signed Pro codes, with 1–365 days of access and a 1–90 day activation window. Copy individual/all codes, reveal/hide them, or download a private CSV. Codes are **shareable, not single-use**, and cannot be individually revoked or counted. Generated batches stay in that tab’s memory only; copy/download before leaving. Redemption creates a verified Pro cookie independently of Stripe. Previously activated browser-local access and study data are retained.
 
 The dashboard also shows access settings, links to hosting password configuration, opens the study/classic apps, and signs out or locks this browser. It does not expose student notes, grades or activity, which remain browser-local. The password gate controls access to the website; it does not encrypt local study data or downloaded backups. Vercel’s existing preview sign-in, if enabled, remains an additional outer gate.
 
@@ -70,7 +70,7 @@ Pro requests take precedence over queued Free requests in the **same browser’s
 
 ## Public-source configuration
 
-Copy `.env.example` to `.env.local` for local development, or set the same variables in your hosting project before building. Set the three `CRAMLY_*` values only on the server; never prefix passwords or the signing secret with `VITE_`. Local environment variants, generated runtime configuration, Vercel metadata, private key files and Cramly exports are ignored. Personal payment destinations are unset while checkout is disabled.
+Copy `.env.example` to `.env.local` for local development, or set the same variables in your hosting project before building. Set the three `CRAMLY_*` values only on the server; never prefix passwords, signing secrets or Stripe settings with `VITE_`. Local environment variants, generated runtime configuration, Vercel metadata, private key files and Cramly exports are ignored.
 
 Google sign-in uses your own `VITE_FIREBASE_*` settings. Build/start generates public runtime configuration for both interfaces from an explicit allowlist; server credentials are never included. Firebase web values are visible to browsers by design, not admin credentials. Never use a service-account key. Without them the React workspace supports guest study, while the classic Google-sign-in-only interface stays locked. `VITE_CRAMLY_HOSTING_SETTINGS_URL` optionally adds your own HTTPS hosting-settings link in the admin dashboard. Rebuild after changing public configuration.
 
@@ -78,7 +78,7 @@ Google sign-in uses your own `VITE_FIREBASE_*` settings. Build/start generates p
 
 This remains a static MVP. Data is saved on every edit in local storage, namespaced by Firebase UID or a separate guest workspace. Optional Google sign-in does not sync across devices. Configure your own Firebase Authentication project and authorize your deployment domains and localhost. Sign-in failures are explicit and do not prevent local study.
 
-Classic `cramly:v1` data is never removed. Settings can copy saved classic decks into the first subject; originals remain. Existing access expiry and redeemed-code tracking are retained. Access codes and AI settings remain browser-level, not account-level licenses. Backups contain study data, **not keys or access credentials**. Clearing browser data removes work and local Pro access. There is no server-enforced entitlement, cloud backup or cross-device subscription. Technical users can reset client limits; they are not secure billing enforcement.
+Classic `cramly:v1` data is never removed. Settings can copy saved classic decks into the first subject; originals remain. Access codes and AI settings remain browser-level. Backups contain study data, **not keys or access credentials**. Clearing browser data removes work and local code grants; signing in with the same Google account restores paid access, not study data. Study tools and quotas still run in the browser; they are not a secure paid API.
 
 Focus timing uses a wall-clock deadline so a suspended Safari tab catches up. Keep the workspace open until completion is logged; closing/reloading ends the timer.
 
@@ -95,6 +95,14 @@ The manifest and icons are available before sign-in; study pages, scripts, runti
 
 ## Billing and preview
 
-The offer is **$5.99/month**, but checkout is deliberately disabled in both interfaces until verified billing and a subscription backend are connected. This PR does not charge anyone. Only codes generated by your admin dashboard activate new Pro access; no fixed codes or code hashes ship with the app.
+Plans uses Stripe-hosted Checkout for **US $5.99/month**. After website sign-in, students use their Google account to subscribe, restore access on another device, or open the Stripe customer portal. The classic app shares this entitlement. Codes still work offline from billing (they require the Cramly server).
 
-For preview only, set `VITE_ENABLE_PRO_PREVIEW=true` when building/serving. Plans then offers an explicit free Pro preview, clearly distinguished from a paid subscription. Ordinary production builds disable it. Monetization still needs a payment provider, authenticated server-side entitlements, verified webhooks and server-enforced quotas.
+1. In Stripe, create a Cramly Pro product with a fixed, licensed US $5.99 recurring monthly price. Enable payment method updates and subscription cancellation in a customer portal configuration.
+2. In Vercel, set server-only `STRIPE_SECRET_KEY` and `STRIPE_PRICE_ID`. Set `STRIPE_PORTAL_CONFIGURATION_ID` for a dedicated portal, or configure the account’s default portal. The key, price and portal must be in the same Stripe account and mode. Use test mode in preview, live mode only in production. Firebase project settings must be configured for Google sign-in.
+3. Redeploy. Without billing configuration the subscription button stays disabled and code redemption still works. In a test-mode deployment, check Subscribe → Checkout → Plans, reload, sign in from a second browser, and cancel through Manage subscription.
+
+The server verifies Firebase ID tokens and matches a project-scoped account hash in Stripe customer metadata. Stripe is the source of truth: on sign-in, focus and periodic refresh, the server reads the subscription directly; no webhook endpoint or separate billing database is needed. Active subscriptions unlock through the paid period; overdue, paused and canceled subscriptions do not. The return URL itself never grants access.
+
+Billing is limited to 20 Stripe-backed requests per signed-in account per minute per server instance. For a distributed limit, configure a hosting firewall rule for `/api/billing`.
+
+For preview only, set `VITE_ENABLE_PRO_PREVIEW=true` when building/serving. Plans then offers an explicit free Pro preview, clearly distinguished from a paid subscription. Ordinary production builds disable it.

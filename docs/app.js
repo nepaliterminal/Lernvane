@@ -1,4 +1,5 @@
-import { CASH_APP_PAYMENT_LINK, PAYPAL_EMAIL, PLANS, STRIPE_PAYMENT_LINK } from './config.js';
+import { PLANS } from './config.js';
+import { billingRequest } from './billing.js';
 import { generateStudySet } from './generator.js';
 import { dailyCount, exportCSV, isPro, recordGeneration, scoreQuiz } from './study-data.js';
 
@@ -25,9 +26,17 @@ let questionIndex = 0;
 let answers = [];
 let generating = false;
 let remoteVerified = false;
+let billingUser = null;
+let billingEnabled = false;
+let subscription = null;
+
+export function setBillingUser(user) {
+  billingUser = user;
+  refreshRemoteAccess();
+}
 
 function hasPro() {
-  return isPro(saved.access) && (!saved.access?.remote || remoteVerified);
+  return isPro(subscription) || (isPro(saved.access) && (!saved.access?.remote || remoteVerified));
 }
 
 async function refreshRemoteAccess() {
@@ -39,7 +48,9 @@ async function refreshRemoteAccess() {
     if (!result.site) { location.reload(); return; }
     if (result.access) { saved.access = result.access; remoteVerified = true; }
     else if (saved.access?.remote) saved.access = null;
-    persist(); updateUsage();
+    billingEnabled = !!result.billingEnabled;
+    subscription = billingEnabled && billingUser ? await billingRequest('status', billingUser).catch(() => null) : null;
+    persist(); updateUsage(); updateUpgrade();
   } catch { /* Static development preview has no API. */ }
 }
 
@@ -312,36 +323,19 @@ $('settings-form').addEventListener('submit', (event) => {
 function updateUpgrade() {
   const active = hasPro();
   $('upgrade-status').textContent = active
-    ? 'Pro is active through ' + new Date(saved.access.expiresAt).toLocaleString() + '.'
+    ? 'Pro is active through ' + new Date(Math.max(saved.access?.expiresAt || 0, subscription?.expiresAt || 0)).toLocaleString() + '.'
     : saved.access ? 'Your Pro access has expired. Enter a new code to renew.' : '';
-  // Keep payment collection closed until the new subscription flow is connected.
-  const ready = false;
-  $('checkout-notice').hidden = ready;
-  $('payment-methods').hidden = !ready;
-  $('cash-app-link').href = CASH_APP_PAYMENT_LINK;
-  $('paypal-details').textContent = ready
-    ? 'PayPal: Send $5.99 to ' + PAYPAL_EMAIL + ' with the same note.'
-    : '';
-  $('stripe-link').hidden = !ready || !STRIPE_PAYMENT_LINK;
-  if (STRIPE_PAYMENT_LINK) $('stripe-link').href = STRIPE_PAYMENT_LINK;
+  $('checkout-notice').hidden = billingEnabled;
+  $('payment-methods').hidden = !billingEnabled;
 }
 
 function openUpgrade() {
   updateUpgrade();
   $('unlock-status').textContent = '';
-  $('payment-status').textContent = '';
   $('upgrade-dialog').showModal();
 }
 
 $('upgrade-button').addEventListener('click', openUpgrade);
-$('copy-paypal').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(PAYPAL_EMAIL);
-    $('payment-status').textContent = 'PayPal email copied.';
-  } catch {
-    $('payment-status').textContent = 'Copy this email manually: ' + PAYPAL_EMAIL;
-  }
-});
 $('unlock-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const status = $('unlock-status');
@@ -457,5 +451,5 @@ $('print').addEventListener('click', () => {
 updateUsage();
 updateGeneratorNotice();
 window.addEventListener('focus', updateUsage);
-refreshRemoteAccess();
+setInterval(refreshRemoteAccess, 5 * 60_000);
 window.addEventListener('focus', refreshRemoteAccess);

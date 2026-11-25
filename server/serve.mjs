@@ -4,6 +4,7 @@ import { resolve, relative, extname, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { handleSecurity, privateHeaders } from "./security.js";
 import { protect } from "./gate.js";
+import { handleBilling } from "./billing.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../docs");
 const port = Number(process.env.PORT || 4186);
@@ -52,6 +53,8 @@ const server = createServer(async (incoming, outgoing) => {
     let response = await protect(request);
     if (!response && url.pathname === "/api/security")
       response = await handleSecurity(request);
+    if (!response && url.pathname === "/api/billing")
+      response = await handleBilling(request);
     if (!response) {
       let pathname = decodeURIComponent(url.pathname);
       if (["/", "/admin", "/admin/"].includes(pathname))
