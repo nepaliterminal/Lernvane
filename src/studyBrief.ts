@@ -1,5 +1,5 @@
 import type { State } from "./model";
-import { localDay } from "./learning.js";
+import { isCardDue, localDay } from "./learning.js";
 
 export function nextStudyStep(s: State, today: string) {
   const plan = s.plans
@@ -13,7 +13,7 @@ export function nextStudyStep(s: State, today: string) {
       page: "Planner",
       date: plan.date,
     };
-  const due = s.cards.filter((c) => c.due <= today).length;
+  const due = s.cards.filter((c) => isCardDue(c.due, today)).length;
   if (due)
     return {
       title: "Bring it back to mind.",
