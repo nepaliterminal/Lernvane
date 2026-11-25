@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { handleSecurity, privateHeaders } from "./security.js";
 import { protect } from "./gate.js";
 import { handleBilling } from "./billing.js";
+import { handleCrams, handleCramsWebhook } from "./crams.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../docs");
 const port = Number(process.env.PORT || 4186);
@@ -34,27 +35,34 @@ const server = createServer(async (incoming, outgoing) => {
     // is attacker-controlled, so never let it override the socket address.
     headers.delete("x-vercel-forwarded-for");
     headers.set("x-real-ip", incoming.socket.remoteAddress || "local");
-    let body = "",
-      bytes = 0;
+    const chunks = [];
+    const limit = url.pathname === "/api/crams-webhook" ? 256 * 1024 : 8192;
+    let bytes = 0;
     for await (const chunk of incoming) {
       bytes += chunk.length;
-      if (bytes > 8192) {
+      if (bytes > limit) {
         outgoing.writeHead(413, privateHeaders());
         outgoing.end("Request too large.");
         return;
       }
-      body += chunk;
+      chunks.push(chunk);
     }
     const request = new Request(url, {
       method: incoming.method,
       headers,
-      ...(["GET", "HEAD"].includes(incoming.method) ? {} : { body }),
+      ...(["GET", "HEAD"].includes(incoming.method)
+        ? {}
+        : { body: Buffer.concat(chunks) }),
     });
     let response = await protect(request);
     if (!response && url.pathname === "/api/security")
       response = await handleSecurity(request);
     if (!response && url.pathname === "/api/billing")
       response = await handleBilling(request);
+    if (!response && url.pathname === "/api/crams")
+      response = await handleCrams(request);
+    if (!response && url.pathname === "/api/crams-webhook")
+      response = await handleCramsWebhook(request);
     if (!response) {
       let pathname = decodeURIComponent(url.pathname);
       if (["/", "/admin", "/admin/"].includes(pathname))
