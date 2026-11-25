@@ -83,7 +83,7 @@ import {
 import { AISettings, defaultSettings, priority, studyAI, textAI } from "./ai";
 import { FIREBASE_CONFIG } from "../docs/firebase-config.js";
 import { isPro, exportCSV } from "../docs/study-data.js";
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { readStudyFile } from "./studyFile";
 import "./styles.css";
 import Admin from "./Admin";
 import ProDesk from "./ProDesk";
@@ -2163,37 +2163,10 @@ function Notes({ initialId }: { initialId: string }) {
       notify("Create a note first.");
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      notify("Choose a file under 10 MB.");
-      return;
-    }
     setBusy("upload");
     try {
-      let body = "";
-      if (file.name.toLowerCase().endsWith(".pdf")) {
-        if (!pro) throw Error("PDF and textbook upload requires Pro.");
-        const pdfjs = await import("pdfjs-dist");
-        pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
-        const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() })
-          .promise;
-        if (doc.numPages > 200) throw Error("Choose a PDF of up to 200 pages.");
-        for (let i = 1; i <= doc.numPages; i++) {
-          const page = await doc.getPage(i);
-          const content = await page.getTextContent();
-          body += content.items.map((x: any) => x.str || "").join(" ") + "\n\n";
-        }
-        await doc.destroy();
-        if (!body.trim())
-          throw Error(
-            "This PDF has no selectable text. For a single page, use Scan a page with a photo instead.",
-          );
-      } else if (/\.(txt|md)$/i.test(file.name)) {
-        body = await file.text();
-      } else throw Error("Choose a .txt, .md or .pdf file.");
-      if (body.length > 150000)
-        throw Error(
-          "This file is too long. Import a chapter under 150,000 characters.",
-        );
+      if (/\.pdf$/i.test(file.name) && !pro) throw Error("PDF and textbook upload requires Pro.");
+      const body = await readStudyFile(file);
       set((old) => ({
         ...old,
         notes: old.notes.map((n) =>
