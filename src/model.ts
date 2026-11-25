@@ -5,6 +5,7 @@ export type Note = {
   title: string;
   body: string;
   updated: string;
+  editedAt?: number;
 };
 export type Card = {
   id: string;

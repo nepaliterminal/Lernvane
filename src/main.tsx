@@ -64,6 +64,7 @@ import {
 } from "./model";
 import {
   nextReview,
+  recentNotes,
   remaining,
   requiredFinal,
   revisionSchedule,
@@ -95,13 +96,14 @@ type FormSpec = {
   description?: string;
 };
 type Usage = Record<string, Record<string, number>>;
+type StudyDestination = { noteId?: string; subject: string };
 type Context = {
   s: State;
   set: (fn: (s: State) => State) => void;
   pro: boolean;
   preview: boolean;
   setPreview: (v: boolean) => void;
-  go: (p: string) => void;
+  go: (p: string, destination?: StudyDestination) => void;
   subject: string;
   setSubject: (id: string) => void;
   notify: (m: string) => void;
@@ -287,13 +289,17 @@ function App() {
   const [page, setPage] = useState(
     new URLSearchParams(location.search).has("plans") ? "Plans" : "Overview",
   );
-  const go = useCallback((next: string) => {
+  const [subjectFilter, setSubject] = useState("all");
+  const [destination, setDestination] = useState<StudyDestination>();
+  const subject =
+    subjectFilter === "all" ? "all" : (destination?.subject ?? subjectFilter);
+  const go = useCallback((next: string, target?: StudyDestination) => {
+    setDestination(target);
     setPage(next);
     if (window.matchMedia("(max-width: 800px)").matches) {
       window.scrollTo(0, 0);
     }
   }, []);
-  const [subject, setSubject] = useState("all");
   const [mobile, setMobile] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLElement>(null);
@@ -489,6 +495,7 @@ function App() {
           reservations.current = {};
           rawSet(restore(nextKey));
           setSubject("all");
+          setDestination(undefined);
           form(null);
           setPage((p) => (p === "Plans" ? p : "Overview"));
           setMobile(false);
@@ -650,7 +657,9 @@ function App() {
             ? " Notes did not provide enough distinct terms for a quiz."
             : ""),
       );
-      go(questions.length ? "Quizzes" : "Flashcards");
+      go(questions.length ? "Quizzes" : "Flashcards", {
+        subject: sub || "all",
+      });
     } catch (e) {
       if (
         identity === workspace.current &&
@@ -686,7 +695,7 @@ function App() {
   const views: Record<string, React.ReactNode> = {
     Overview: <Overview name={displayName} />,
     Subjects: <Subjects />,
-    Notes: <Notes />,
+    Notes: <Notes initialId={destination?.noteId ?? ""} />,
     Flashcards: <Flashcards />,
     Quizzes: <Quizzes />,
     Planner: <Planner />,
@@ -954,7 +963,10 @@ function App() {
                   <select
                     aria-label="Filter by subject"
                     value={subject}
-                    onChange={(e) => setSubject(e.target.value)}
+                    onChange={(e) => {
+                      setDestination(undefined);
+                      setSubject(e.target.value);
+                    }}
                   >
                     <option value="all">All subjects</option>
                     {s.subjects.map((x) => (
@@ -1154,9 +1166,10 @@ function Overview({ name }: { name: string }) {
     .sort((a, b) => a.due.localeCompare(b.due));
   const due = s.cards.filter((x) => x.due <= today()).length;
   const progress = Math.min(100, (minutes / s.goal) * 100);
+  const recent = recentNotes(s.notes);
   return (
     <>
-      <MobileHome minutes={minutes} due={due} tasks={tasks} />
+      <MobileHome minutes={minutes} due={due} tasks={tasks} recent={recent} />
       <div className="overview-layout desktop-overview">
         <div className="overview-main">
           <section className="welcome-card">
@@ -1262,28 +1275,7 @@ function Overview({ name }: { name: string }) {
               </button>
             }
           >
-            {s.notes
-              .slice(-2)
-              .reverse()
-              .map((n) => (
-                <button
-                  className="note-row"
-                  key={n.id}
-                  onClick={() => go("Notes")}
-                >
-                  <span className="note-icon">
-                    <NotebookPen size={20} />
-                  </span>
-                  <div>
-                    <strong>{n.title}</strong>
-                    <p>
-                      {subjectName(s, n.subject)} <span>·</span> Updated{" "}
-                      {dateLabel(n.updated)}
-                    </p>
-                  </div>
-                  <ArrowUpRight size={17} />
-                </button>
-              ))}
+            <RecentNotes notes={recent} />
             {!s.notes.length && (
               <p className="muted">
                 Add your first note to keep class material here.
@@ -1399,14 +1391,38 @@ function Overview({ name }: { name: string }) {
     </>
   );
 }
+function RecentNotes({ notes }: { notes: Note[] }) {
+  const { s, go } = useApp();
+  return notes.map((n) => (
+    <button
+      className="note-row"
+      key={n.id}
+      onClick={() => go("Notes", { noteId: n.id, subject: "all" })}
+    >
+      <span className="note-icon">
+        <NotebookPen size={20} />
+      </span>
+      <div>
+        <strong>{n.title}</strong>
+        <p>
+          {subjectName(s, n.subject)} <span>·</span> Updated{" "}
+          {dateLabel(n.updated)}
+        </p>
+      </div>
+      <ArrowUpRight size={17} />
+    </button>
+  ));
+}
 function MobileHome({
   minutes,
   due,
   tasks,
+  recent,
 }: {
   minutes: number;
   due: number;
   tasks: State["assignments"];
+  recent: Note[];
 }) {
   const { s, set, go, form } = useApp();
   return (
@@ -1478,6 +1494,14 @@ function MobileHome({
           <span>Ask AI tutor</span>
         </button>
       </nav>
+      {recent.length > 0 && (
+        <section className="phone-section" aria-labelledby="phone-recent-title">
+          <div className="phone-section-head">
+            <h2 id="phone-recent-title">Recent notes</h2>
+          </div>
+          <RecentNotes notes={recent} />
+        </section>
+      )}
       <section className="phone-section" aria-labelledby="phone-work-title">
         <div className="phone-section-head">
           <h2 id="phone-work-title">Up next</h2>
@@ -1665,7 +1689,7 @@ function Subjects() {
     </>
   );
 }
-function Notes() {
+function Notes({ initialId }: { initialId: string }) {
   const {
     s,
     set,
@@ -1678,7 +1702,7 @@ function Notes() {
     runAI,
     settings,
   } = useApp();
-  const [selected, select] = useState("");
+  const [selected, select] = useState(initialId);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState("");
   const notes = s.notes.filter(
@@ -1741,7 +1765,14 @@ function Notes() {
               subjects: existing ? old.subjects : [...old.subjects, home],
               notes: [
                 ...old.notes,
-                { id, title, subject: home.id, body: "", updated: today() },
+                {
+                  id,
+                  title,
+                  subject: home.id,
+                  body: "",
+                  updated: today(),
+                  editedAt: Date.now(),
+                },
               ],
             };
           });
@@ -1829,6 +1860,7 @@ function Notes() {
                 ...n,
                 body: n.body + (n.body ? "\n\n" : "") + body,
                 updated: today(),
+                editedAt: Date.now(),
               }
             : n,
         ),
@@ -1897,7 +1929,12 @@ function Notes() {
                   ...old,
                   notes: old.notes.map((n) =>
                     n.id === note.id
-                      ? { ...n, title: e.target.value, updated: today() }
+                      ? {
+                          ...n,
+                          title: e.target.value,
+                          updated: today(),
+                          editedAt: Date.now(),
+                        }
                       : n,
                   ),
                 }))
@@ -1913,7 +1950,12 @@ function Notes() {
                   ...old,
                   notes: old.notes.map((n) =>
                     n.id === note.id
-                      ? { ...n, body: e.target.value, updated: today() }
+                      ? {
+                          ...n,
+                          body: e.target.value,
+                          updated: today(),
+                          editedAt: Date.now(),
+                        }
                       : n,
                   ),
                 }))
