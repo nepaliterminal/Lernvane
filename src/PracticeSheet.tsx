@@ -28,8 +28,8 @@ export default function PracticeSheet({
   }, []);
   useEffect(() => {
     if (!hasItems) return;
-    document.body.classList.add("practice-sheet-open");
-    return () => document.body.classList.remove("practice-sheet-open");
+    document.documentElement.classList.add("practice-sheet-open");
+    return () => document.documentElement.classList.remove("practice-sheet-open");
   }, [hasItems]);
 
   const page = (

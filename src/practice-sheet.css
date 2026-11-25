@@ -64,13 +64,15 @@
   display: none;
 }
 @media print {
-  body.practice-sheet-open > :not(.sheet-print-copy) {
+  .practice-sheet-open body > :not(.sheet-print-copy) {
     display: none !important;
   }
-  body.practice-sheet-open,
+  :root.practice-sheet-open,
+  .practice-sheet-open body,
   .sheet-print-copy {
     background: white;
     color: black;
+    color-scheme: light;
   }
   .sheet-print-copy {
     display: block;
