@@ -27,21 +27,33 @@ export function nextCardIndex(index, count, ratedCardStays) {
   return ratedCardStays ? (position + 1) % count : position % (count - 1);
 }
 export function appendQuizMistakes(existing, missed) {
-  const key = (m) =>
-    JSON.stringify([
-      m.subject,
-      m.question,
-      m.answer,
-      [...(m.options ?? [])].sort(),
-    ]);
-  const open = new Set(existing.filter((m) => !m.resolved).map(key));
-  const additions = missed.filter((m) => {
-    const k = key(m);
-    if (open.has(k)) return false;
-    open.add(k);
-    return true;
+  if (!missed.length) return existing;
+  const concept = (m) => JSON.stringify([m.subject, m.question, m.answer]);
+  const question = (m) =>
+    JSON.stringify([concept(m), [...(m.options ?? [])].sort()]);
+  const open = new Set();
+  const withoutChoices = new Map();
+  existing.forEach((m, i) => {
+    if (m.resolved) return;
+    open.add(question(m));
+    if (!m.options?.length) withoutChoices.set(concept(m), i);
   });
-  return additions.length ? [...existing, ...additions] : existing;
+  let next = existing;
+  for (const m of missed) {
+    const key = question(m);
+    if (open.has(key)) continue;
+    open.add(key);
+    if (next === existing) next = [...existing];
+    const base = concept(m);
+    const i = withoutChoices.get(base);
+    if (i === undefined) next.push(m);
+    else {
+      // Keep the student's original entry and attach this quiz's recall choices.
+      next[i] = { ...next[i], options: m.options };
+      withoutChoices.delete(base);
+    }
+  }
+  return next;
 }
 export function recentNotes(notes) {
   return [...notes]

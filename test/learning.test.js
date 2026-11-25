@@ -59,6 +59,27 @@ test("distinct distractors are saved while shuffled choices are the same questio
   ]);
   assert.deepEqual(first.options, ["2", "1"]);
 });
+test("an open manual entry gains recall choices without losing the student's explanation", () => {
+  const manual = {
+    id: "manual",
+    subject: "math",
+    question: "Even number?",
+    answer: "2",
+    explanation: "My notes",
+    resolved: false,
+  };
+  const quiz = {
+    ...manual,
+    id: "quiz",
+    explanation: "Quiz notes",
+    options: ["1", "2"],
+  };
+  const other = { ...quiz, id: "other", options: ["3", "2"] };
+  const next = appendQuizMistakes([manual], [quiz, other]);
+  assert.deepEqual(next, [{ ...manual, options: quiz.options }, other]);
+  assert.ok(!("options" in manual));
+  assert.equal(appendQuizMistakes(next, [quiz, other]), next);
+});
 test("due cards use calendar order even when a backed-up card has a five-digit year", () => {
   assert.equal(isCardDue("12346-03-31", "2026-11-25"), false);
   assert.equal(isCardDue("2026-12-31", "2027-01-01"), true);
