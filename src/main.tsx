@@ -74,6 +74,7 @@ import { isPro, exportCSV } from "../docs/study-data.js";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "./styles.css";
 import Admin from "./Admin";
+import RecallPractice from "./RecallPractice";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
@@ -945,7 +946,8 @@ function App() {
                 "Quizzes",
                 "Planner",
                 "Insights",
-              ].includes(page) && (
+              ].includes(page) ||
+              (pro && page === "Mistake bank") ? (
                 <label className="subject-filter">
                   <SlidersHorizontal size={15} />
                   <select
@@ -961,7 +963,7 @@ function App() {
                     ))}
                   </select>
                 </label>
-              )}
+              ) : null}
             </div>
             {preview && (
               <div className="notice">
@@ -2317,6 +2319,7 @@ const proFeatures = [
   "Personalized practice questions",
   "Adaptive quiz difficulty",
   "Advanced spaced repetition",
+  "Recall rounds for missed questions",
   "Exam simulator",
   "Detailed learning analytics",
   "Topic mastery and knowledge maps",
@@ -3983,13 +3986,13 @@ function Focus() {
   );
 }
 function Mistakes() {
-  const { s, set, subject, form } = useApp();
+  const { s, set, subject, form, pro } = useApp();
   const [resolved, showResolved] = useState(false);
   const mistakes = s.mistakes.filter(
     (m) =>
       (subject === "all" || m.subject === subject) && m.resolved === resolved,
   );
-  return (
+  const bank = (
     <>
       <div className="toolbar">
         <div className="segmented">
@@ -4106,6 +4109,25 @@ function Mistakes() {
         />
       )}
     </>
+  );
+  return pro && !resolved ? (
+    <RecallPractice
+      key={subject}
+      items={mistakes}
+      subjectName={(id) => subjectName(s, id)}
+      resolve={(id) =>
+        set((old) => ({
+          ...old,
+          mistakes: old.mistakes.map((m) =>
+            m.id === id ? { ...m, resolved: true } : m,
+          ),
+        }))
+      }
+    >
+      {bank}
+    </RecallPractice>
+  ) : (
+    bank
   );
 }
 function Insights() {
