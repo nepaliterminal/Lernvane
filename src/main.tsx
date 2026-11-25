@@ -16,6 +16,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Compass,
   Flame,
   GraduationCap,
   LayoutDashboard,
@@ -75,6 +76,7 @@ import { isPro, exportCSV } from "../docs/study-data.js";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "./styles.css";
 import Admin from "./Admin";
+import ProDesk from "./ProDesk";
 import RecallPractice from "./RecallPractice";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
@@ -97,7 +99,7 @@ type FormSpec = {
   description?: string;
 };
 type Usage = Record<string, Record<string, number>>;
-type StudyDestination = { noteId?: string; subject: string };
+type StudyDestination = { noteId?: string; day?: string; subject: string };
 type Context = {
   s: State;
   set: (fn: (s: State) => State) => void;
@@ -294,13 +296,6 @@ function App() {
   const [destination, setDestination] = useState<StudyDestination>();
   const subject =
     subjectFilter === "all" ? "all" : (destination?.subject ?? subjectFilter);
-  const go = useCallback((next: string, target?: StudyDestination) => {
-    setDestination(target);
-    setPage(next);
-    if (window.matchMedia("(max-width: 800px)").matches) {
-      window.scrollTo(0, 0);
-    }
-  }, []);
   const [mobile, setMobile] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLElement>(null);
@@ -412,6 +407,16 @@ function App() {
     (isPro(access, now) && (!access?.remote || verifiedRemote)) ||
     (billing?.expiresAt ?? 0) > now ||
     preview;
+  const go = useCallback(
+    (next: string, target?: StudyDestination) => {
+      setDestination(target);
+      setPage(next);
+      if (pro || window.matchMedia("(max-width: 800px)").matches) {
+        window.scrollTo(0, 0);
+      }
+    },
+    [pro],
+  );
   const set = useCallback(
     (fn: (s: State) => State) =>
       rawSet((old) => {
@@ -694,12 +699,18 @@ function App() {
     makeSet,
   };
   const views: Record<string, React.ReactNode> = {
-    Overview: <Overview name={displayName} />,
+    Overview: (
+      <Overview
+        openStep={(page, day) => {
+          go(page, { subject: "all", day });
+        }}
+      />
+    ),
     Subjects: <Subjects />,
     Notes: <Notes initialId={destination?.noteId ?? ""} />,
     Flashcards: <Flashcards />,
     Quizzes: <Quizzes />,
-    Planner: <Planner />,
+    Planner: <Planner initialDay={destination?.day} />,
     Focus: null,
     "Mistake bank": <Mistakes />,
     Insights: <Insights />,
@@ -734,7 +745,7 @@ function App() {
       <a className="skip-link" href="#main">
         Skip to study workspace
       </a>
-      <div className="app-shell">
+      <div className={pro ? "app-shell pro-workspace" : "app-shell"}>
         <aside
           ref={drawer}
           id="workspace-navigation"
@@ -757,6 +768,7 @@ function App() {
               <BookOpen size={22} />
             </span>
             Cramly<span className="brand-dot">.</span>
+            {pro && <span className="pro-brand-seal">Pro</span>}
           </a>
           <div className="mobile-tools-heading">
             <h2 id="mobile-tools-title">Study tools</h2>
@@ -784,15 +796,21 @@ function App() {
           <div className="sidebar-bottom">
             <div className="upgrade-card">
               <span className="tiny-caps">Cramly Pro</span>
-              <h3>Practice for your next exam.</h3>
-              <p>Adaptive quizzes and study plans. $5.99/mo.</p>
+              <h3>
+                {pro ? "Your study desk" : "Practice for your next exam."}
+              </h3>
+              <p>
+                {pro
+                  ? "Your next study step and a week of focus, at a glance."
+                  : "Adaptive quizzes and study plans. $5.99/mo."}
+              </p>
               <button
                 onClick={() => {
-                  go("Plans");
+                  go(pro ? "Overview" : "Plans");
                   setMobile(false);
                 }}
               >
-                Compare plans
+                {pro ? "Open study desk" : "Compare plans"}
               </button>
             </div>
             <button
@@ -892,6 +910,7 @@ function App() {
                 <Sun size={19} />
               </button>
               <button className="plan-pill" onClick={() => go("Plans")}>
+                {pro && <Compass size={15} aria-hidden="true" />}
                 {preview ? "Pro preview" : pro ? "Pro" : "Free plan"}
               </button>
             </div>
@@ -1158,8 +1177,12 @@ function subjectField(s: State, value?: string): Field {
     options: s.subjects.map((x) => ({ value: x.id, label: x.name })),
   };
 }
-function Overview({ name }: { name: string }) {
-  const { s, set, go, form } = useApp();
+function Overview({
+  openStep,
+}: {
+  openStep: (page: string, day?: string) => void;
+}) {
+  const { s, set, go, form, pro } = useApp();
   const minutes = s.sessions
     .filter((x) => x.date === today())
     .reduce((n, x) => n + x.minutes, 0);
@@ -1171,27 +1194,30 @@ function Overview({ name }: { name: string }) {
   const recent = recentNotes(s.notes);
   return (
     <>
+      {pro && <ProDesk state={s} open={openStep} />}
       <MobileHome minutes={minutes} due={due} tasks={tasks} recent={recent} />
       <div className="overview-layout desktop-overview">
         <div className="overview-main">
-          <section className="welcome-card">
-            <div>
-              <span className="tiny-caps">Focus timer</span>
-              <h2>
-                One subject.
-                <br />
-                <em>One study session.</em>
-              </h2>
-              <p>
-                Choose what to work on, set your timer and record the time
-                toward your daily goal.
-              </p>
-              <button className="primary" onClick={() => go("Focus")}>
-                <Play size={16} />
-                Start a focus session
-              </button>
-            </div>
-          </section>
+          {!pro && (
+            <section className="welcome-card">
+              <div>
+                <span className="tiny-caps">Focus timer</span>
+                <h2>
+                  One subject.
+                  <br />
+                  <em>One study session.</em>
+                </h2>
+                <p>
+                  Choose what to work on, set your timer and record the time
+                  toward your daily goal.
+                </p>
+                <button className="primary" onClick={() => go("Focus")}>
+                  <Play size={16} />
+                  Start a focus session
+                </button>
+              </div>
+            </section>
+          )}
           <div className="stat-grid">
             <div className="stat">
               <span className="stat-icon sage">
@@ -3544,12 +3570,13 @@ function QuizRunner({
     </div>
   );
 }
-function Planner() {
+function Planner({ initialDay = today() }: { initialDay?: string }) {
   const { s, set, subject, pro, form, notify } = useApp();
-  const [month, setMonth] = useState(
-    () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-  );
-  const [day, choose] = useState(today());
+  const [month, setMonth] = useState(() => {
+    const start = new Date(initialDay + "T12:00:00");
+    return new Date(start.getFullYear(), start.getMonth(), 1);
+  });
+  const [day, choose] = useState(initialDay);
   const events = s.assignments.filter(
     (a) => subject === "all" || a.subject === subject,
   );
