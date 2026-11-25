@@ -35,9 +35,20 @@ async function request(user: User, body: Action) {
     if (body.action === "spend") return send();
     throw error;
   });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok)
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
     throw Error(result.error || "Your wallet is unavailable. Please retry.");
+  }
+  const result = await response.json();
+  if (
+    !result ||
+    (body.action === "checkout"
+      ? typeof result.url !== "string"
+      : !Number.isSafeInteger(result.balance) ||
+        !Number.isSafeInteger(result.version) ||
+        !Array.isArray(result.themes))
+  )
+    throw Error("Incomplete wallet response. Refresh your balance.");
   return result;
 }
 export function useCrams(enabled: boolean, user: User | null) {
