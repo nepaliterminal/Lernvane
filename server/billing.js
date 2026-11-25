@@ -1,13 +1,15 @@
-import Stripe from "stripe";
+import {
+  billingCustomer,
+  stripeClient,
+  subscriptionState,
+} from "./entitlements.js";
 import { createHash } from "node:crypto";
 import { jwtVerify, createRemoteJWKSet } from "jose";
 import {
   configuration,
   sessions,
   privateHeaders,
-  readCookie,
   signToken,
-  verifyToken,
 } from "./security.js";
 
 const googleKeys = createRemoteJWKSet(
@@ -98,7 +100,18 @@ export async function handleBilling(request, env = process.env, deps = {}) {
       401,
     );
   }
-  const action = new URL(request.url).searchParams.get("action");
+  const params = new URL(request.url).searchParams;
+  const action = params.get("action");
+  const plan = params.get("plan") ?? "pro";
+  if (!["pro", "max"].includes(plan))
+    return json({ error: "Unknown subscription plan." }, 400);
+  const priceId =
+    plan === "max" ? env.STRIPE_MAX_PRICE_ID : env.STRIPE_PRICE_ID;
+  if (
+    action === "checkout" &&
+    (!priceId || (plan === "max" && priceId === env.STRIPE_PRICE_ID))
+  )
+    return json({ error: "This monthly plan is unavailable." }, 503);
   if (!["status", "checkout", "portal"].includes(action))
     return json({ error: "Unknown billing action." }, 400);
   if (!(deps.allowRequest ?? allowRequest)(account))
@@ -106,62 +119,22 @@ export async function handleBilling(request, env = process.env, deps = {}) {
       { error: "Too many billing requests. Try again in a minute." },
       429,
     );
-  const stripe =
-    deps.stripe ??
-    new Stripe(env.STRIPE_SECRET_KEY, { timeout: 8000, maxNetworkRetries: 1 });
+  const stripe = deps.stripe ?? stripeClient(env);
   try {
     // Metadata is written only by this server. Never match customers by an email or ID supplied by the browser.
-    const hint = await verifyToken(
-      "stripe-customer",
-      readCookie(request, "cramly_billing"),
-      env,
-    );
-    let customer =
-      hint?.account === account
-        ? { id: hint.customer }
-        : (
-            await stripe.customers.search({
-              query: "metadata['cramly_account']:'" + account + "'",
-              limit: 1,
-            })
-          ).data[0];
-    if (!customer && action === "checkout" && !auth.pro) {
+    let customer = await billingCustomer(request, account, env, stripe);
+    const codeCoversPlan = auth.pro && plan === "pro";
+    if (!customer && action === "checkout" && !codeCoversPlan) {
       customer = await stripe.customers.create(
         { metadata: { cramly_account: account } },
         { idempotencyKey: "cramly-customer-" + account },
       );
     }
-    const subs = customer
-      ? (
-          await stripe.subscriptions.list({
-            customer: customer.id,
-            status: "all",
-            limit: 100,
-          })
-        ).data
-      : [];
-    const planItems = (s) =>
-      s.items.data.filter(
-        (i) =>
-          i.price.id === s.metadata?.cramly_pro_price ||
-          i.price.id === env.STRIPE_PRICE_ID,
-      );
-    const current = subs.filter(
-      (s) =>
-        !["canceled", "incomplete_expired"].includes(s.status) &&
-        planItems(s).length,
-    );
-    const expiresAt = Math.max(
-      0,
-      ...current
-        .filter((s) => s.status === "active" && !s.pause_collection)
-        .flatMap((s) => planItems(s).map((i) => i.current_period_end * 1000)),
-    );
-    if (action === "status")
-      return json({ expiresAt, managed: !!current.length });
+    const { subs, status } = await subscriptionState(customer, stripe, env);
+    if (action === "status") return json(status);
     const returnUrl = origin + "/billing/return";
     if (action === "portal") {
-      if (!customer || !current.length)
+      if (!customer || !status.managed)
         return json({ error: "No subscription to manage." }, 404);
       const portal = await stripe.billingPortal.sessions.create({
         customer: customer.id,
@@ -170,7 +143,7 @@ export async function handleBilling(request, env = process.env, deps = {}) {
       });
       return json({ url: portal.url });
     }
-    if (current.length || auth.pro)
+    if (status.managed || codeCoversPlan)
       return json(
         {
           error:
@@ -178,17 +151,18 @@ export async function handleBilling(request, env = process.env, deps = {}) {
         },
         409,
       );
-    const price = await stripe.prices.retrieve(env.STRIPE_PRICE_ID);
+    const cents = plan === "max" ? 1199 : 599;
+    const price = await stripe.prices.retrieve(priceId);
     if (
       !price.active ||
       price.currency !== "usd" ||
-      price.unit_amount !== 599 ||
+      price.unit_amount !== cents ||
       price.recurring?.interval !== "month" ||
       price.recurring.interval_count !== 1 ||
       price.recurring.usage_type !== "licensed" ||
       price.transform_quantity
     )
-      return json({ error: "The $5.99 monthly plan is unavailable." }, 503);
+      return json({ error: "The selected monthly price is unavailable." }, 503);
     const [last] = (
       await stripe.checkout.sessions.list({ customer: customer.id, limit: 1 })
     ).data;
@@ -213,7 +187,9 @@ export async function handleBilling(request, env = process.env, deps = {}) {
         payment_method_types: ["card"],
         line_items: [{ price: price.id, quantity: 1 }],
         metadata: { cramly_price: price.id },
-        subscription_data: { metadata: { cramly_pro_price: price.id } },
+        subscription_data: {
+          metadata: { ["cramly_" + plan + "_price"]: price.id },
+        },
         success_url: returnUrl,
         cancel_url: returnUrl,
       },
@@ -221,7 +197,6 @@ export async function handleBilling(request, env = process.env, deps = {}) {
         idempotencyKey: [
           "cramly-checkout",
           customer.id,
-          price.id,
           last?.id ?? "first",
         ].join("-"),
       },
@@ -238,7 +213,7 @@ export async function handleBilling(request, env = process.env, deps = {}) {
       "Set-Cookie",
       "cramly_billing=" +
         token +
-        "; Path=/api/billing; Max-Age=86400; HttpOnly; SameSite=Strict" +
+        "; Path=/api; Max-Age=86400; HttpOnly; SameSite=Strict" +
         (origin.startsWith("https:") ? "; Secure" : ""),
     );
     return response;

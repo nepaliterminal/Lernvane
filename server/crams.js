@@ -4,6 +4,7 @@ import { billingLimiter, firebaseAccount } from "./billing.js";
 import { configuration, sessions, privateHeaders } from "./security.js";
 import { walletStore } from "./cram-store.js";
 import { mutateWallet, summary, WalletError } from "./cram-economy.js";
+import { verifiedPlan } from "./entitlements.js";
 
 const allow = billingLimiter();
 const json = (value, status = 200) =>
@@ -202,7 +203,14 @@ export async function handleCrams(request, env = process.env, deps = {}) {
         await stripe.checkout.sessions.retrieve(body.id),
         account,
       );
-    } else wallet = await mutateWallet(store, account, body, now);
+    } else {
+      const earns =
+        body.action === "quiz-finished" || body.action === "focus-finished";
+      const plan = earns
+        ? await verifiedPlan(request, account, env, deps.stripe)
+        : "free";
+      wallet = await mutateWallet(store, account, body, now, plan);
+    }
     return json({
       ...summary(wallet, now),
       topUps: canTopUp(env),
