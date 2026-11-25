@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  aiAllowance,
   isCardDue,
   localDay,
   nextReview,
   nextCardIndex,
   recentNotes,
+  recordAIUse,
   remaining,
   requiredFinal,
   revisionSchedule,
@@ -41,13 +43,54 @@ test("recent notes prefer the newest edit, with a stable fallback for old backup
     ["b", "a"],
   );
 });
-test("daily limits distinguish Free and fair-use Pro and reset by date", () => {
-  const usage = { "2026-11-22": { quiz: 5, tutor: 9 } };
-  assert.equal(remaining(usage, "quiz", false, "2026-11-22"), 0);
-  assert.equal(remaining(usage, "tutor", false, "2026-11-22"), 1);
-  assert.equal(remaining(usage, "quiz", true, "2026-11-22"), 95);
-  assert.equal(remaining(usage, "tutor", true, "2026-11-22"), 291);
-  assert.equal(remaining(usage, "quiz", false, "2026-11-23"), 5);
+test("an upgrade gives full Pro credit without erasing exhausted Free usage", () => {
+  const day = "2026-11-22";
+  let usage = { [day]: { quiz: 5, tutor: 10 } };
+  for (const [kind, freeLimit, proLimit] of [
+    ["quiz", 5, 100],
+    ["tutor", 10, 300],
+  ]) {
+    const free = aiAllowance(kind, false, "student");
+    const pro = aiAllowance(kind, true, "student");
+    assert.equal(remaining(usage, free, day), 0);
+    assert.equal(remaining(usage, pro, day), proLimit);
+    for (let i = 0; i < proLimit; i++) usage = recordAIUse(usage, pro, day);
+    const restored = JSON.parse(JSON.stringify(usage));
+    assert.equal(remaining(restored, free, day), 0);
+    assert.equal(
+      remaining(restored, aiAllowance(kind, true, "student"), day),
+      0,
+    );
+    assert.equal(remaining(restored, pro, "2026-11-23"), proLimit);
+    assert.equal(remaining(restored, free, "2026-11-23"), freeLimit);
+  }
+});
+test("a Free request finishing after activation charges only Free credit", () => {
+  const freeRequest = aiAllowance("tutor", false, "student");
+  const proRequest = aiAllowance("tutor", true, "student");
+  const day = "2026-11-22";
+  const usage = recordAIUse(recordAIUse({}, proRequest, day), freeRequest, day);
+  assert.equal(remaining(usage, proRequest, day), 299);
+  assert.equal(remaining(usage, freeRequest, day), 9);
+});
+test("Pro usage stays with its account and tool on a shared device", () => {
+  const day = "2026-11-22";
+  const quiz = aiAllowance("quiz", true, "first");
+  const usage = recordAIUse({}, quiz, day);
+  assert.equal(remaining(usage, quiz, day), 99);
+  assert.equal(remaining(usage, aiAllowance("guide", true, "first"), day), 100);
+  assert.equal(remaining(usage, aiAllowance("quiz", true, "second"), day), 100);
+  assert.equal(remaining(usage, aiAllowance("quiz", true, null), day), 100);
+});
+test("a stale tab preserves newer daily counts when recording a request", () => {
+  const day = "2026-11-22";
+  const first = aiAllowance("quiz", true, "first");
+  const second = aiAllowance("quiz", true, "second");
+  const stale = recordAIUse({}, second, day);
+  const newer = recordAIUse(recordAIUse(stale, second, day), first, day);
+  const updated = recordAIUse(stale, second, day, newer);
+  assert.equal(remaining(updated, first, day), 99);
+  assert.equal(remaining(updated, second, day), 97);
 });
 test("review intervals preserve daily Free review and expand with Pro ratings", () => {
   assert.equal(nextReview(10, "again", true), 0);
