@@ -96,13 +96,14 @@ type FormSpec = {
   description?: string;
 };
 type Usage = Record<string, Record<string, number>>;
+type StudyDestination = { noteId?: string; subject: string };
 type Context = {
   s: State;
   set: (fn: (s: State) => State) => void;
   pro: boolean;
   preview: boolean;
   setPreview: (v: boolean) => void;
-  go: (p: string, note?: Note) => void;
+  go: (p: string, destination?: StudyDestination) => void;
   subject: string;
   notify: (m: string) => void;
   form: (f: FormSpec) => void;
@@ -288,10 +289,11 @@ function App() {
     new URLSearchParams(location.search).has("plans") ? "Plans" : "Overview",
   );
   const [subjectFilter, setSubject] = useState("all");
-  const [openNoteId, setOpenNoteId] = useState("");
-  const subject = page === "Notes" && openNoteId ? "all" : subjectFilter;
-  const go = useCallback((next: string, note?: Note) => {
-    setOpenNoteId(note?.id ?? "");
+  const [destination, setDestination] = useState<StudyDestination>();
+  const subject =
+    subjectFilter === "all" ? "all" : (destination?.subject ?? subjectFilter);
+  const go = useCallback((next: string, target?: StudyDestination) => {
+    setDestination(target);
     setPage(next);
     if (window.matchMedia("(max-width: 800px)").matches) {
       window.scrollTo(0, 0);
@@ -491,7 +493,7 @@ function App() {
           reservations.current = {};
           rawSet(restore(nextKey));
           setSubject("all");
-          setOpenNoteId("");
+          setDestination(undefined);
           form(null);
           setPage((p) => (p === "Plans" ? p : "Overview"));
           setMobile(false);
@@ -653,7 +655,9 @@ function App() {
             ? " Notes did not provide enough distinct terms for a quiz."
             : ""),
       );
-      go(questions.length ? "Quizzes" : "Flashcards");
+      go(questions.length ? "Quizzes" : "Flashcards", {
+        subject: sub || "all",
+      });
     } catch (e) {
       if (
         identity === workspace.current &&
@@ -688,7 +692,7 @@ function App() {
   const views: Record<string, React.ReactNode> = {
     Overview: <Overview name={displayName} />,
     Subjects: <Subjects />,
-    Notes: <Notes initialId={openNoteId} />,
+    Notes: <Notes initialId={destination?.noteId ?? ""} />,
     Flashcards: <Flashcards />,
     Quizzes: <Quizzes />,
     Planner: <Planner />,
@@ -957,7 +961,7 @@ function App() {
                     aria-label="Filter by subject"
                     value={subject}
                     onChange={(e) => {
-                      setOpenNoteId("");
+                      setDestination(undefined);
                       setSubject(e.target.value);
                     }}
                   >
@@ -1384,7 +1388,11 @@ function Overview({ name }: { name: string }) {
 function RecentNotes({ notes }: { notes: Note[] }) {
   const { s, go } = useApp();
   return notes.map((n) => (
-    <button className="note-row" key={n.id} onClick={() => go("Notes", n)}>
+    <button
+      className="note-row"
+      key={n.id}
+      onClick={() => go("Notes", { noteId: n.id, subject: "all" })}
+    >
       <span className="note-icon">
         <NotebookPen size={20} />
       </span>
