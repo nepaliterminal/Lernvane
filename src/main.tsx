@@ -111,6 +111,7 @@ type Usage = Record<string, Record<string, number>>;
 type StudyDestination = { noteId?: string; day?: string; subject: string };
 type Context = {
   s: State;
+  saveLabel: string;
   set: (fn: (s: State) => State) => void;
   onFocusElapsed: (deadline: number, time: number) => void;
   pro: boolean;
@@ -714,6 +715,10 @@ function App() {
   const displayName = account?.name.split(" ")[0] || s.name.trim() || "friend";
   const ctx = {
     s,
+    saveLabel:
+      "unsavedBase" in identity
+        ? "Changes not saved. Back up in Settings before leaving."
+        : "Saved on this device",
     set,
     onFocusElapsed,
     pro,
@@ -1060,7 +1065,7 @@ function App() {
           </main>
           <footer>
             Cramly study workspace.
-            <span>Saved on this device</span>
+            <span>{ctx.saveLabel}</span>
           </footer>
           <nav className="mobile-nav" aria-label="Main navigation">
             {phoneNav.map(([destination, label, Icon]) => (
@@ -1755,6 +1760,7 @@ function Subjects() {
 function Notes({ initialId }: { initialId: string }) {
   const {
     s,
+    saveLabel,
     set,
     subject,
     setSubject,
@@ -1981,7 +1987,9 @@ function Notes({ initialId }: { initialId: string }) {
               <Tag color={s.subjects.find((x) => x.id === note.subject)?.color}>
                 {subjectName(s, note.subject)}
               </Tag>
-              <span className="muted small">Saved on this device</span>
+              <span className="muted small" role="status">
+                {saveLabel}
+              </span>
             </div>
             <input
               className="note-title"
