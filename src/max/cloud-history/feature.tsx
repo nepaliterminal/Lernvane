@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Archive, CloudUpload, History } from "lucide-react";
 import type { MaxToolProps } from "../../maxTools";
 import { studySnapshot } from "./snapshot";
+import { scheduleExpiry } from "./expiry.js";
 import {
   backupBody,
   cloud,
@@ -28,32 +29,43 @@ export function Background({ s, user, notify }: MaxToolProps) {
       window.removeEventListener("focus", refresh);
     };
   }, []);
+  const lifetime = useRef<AbortController | null>(null);
   useEffect(() => {
-    if (!automatic) {
-      last.current = { body: "", at: 0 };
-      return;
-    }
-    const abort = new AbortController();
-    const timer = window.setTimeout(
-      async () => {
-        try {
-          const body = backupBody(s, user.uid);
-          if (body === last.current.body) return;
-          await upload(user, body, abort.signal);
-          if (!abort.signal.aborted) {
-            last.current = { body, at: Date.now() };
-            window.dispatchEvent(new Event(saved));
-          }
-        } catch (e) {
-          if (!abort.signal.aborted)
-            notify("Automatic backup didn’t finish: " + problem(e));
+    last.current = { body: "", at: 0 };
+    if (!automatic) return;
+    const controller = new AbortController();
+    lifetime.current = controller;
+    return () => {
+      controller.abort();
+      lifetime.current = null;
+    };
+  }, [automatic, user]);
+  useEffect(() => {
+    const signal = lifetime.current?.signal;
+    if (!automatic || !signal) return;
+    async function save() {
+      if (!signal || signal.aborted) return;
+      try {
+        const body = backupBody(s, user.uid);
+        if (body === last.current.body) return;
+        await upload(user, body, signal);
+        if (!signal.aborted) {
+          last.current = { body, at: Date.now() };
+          window.dispatchEvent(new Event(saved));
         }
-      },
+      } catch (e) {
+        if (!signal.aborted)
+          notify("Automatic backup didn’t finish: " + problem(e));
+      }
+    }
+    const timer = window.setTimeout(
+      save,
       Math.max(8000, last.current.at + 60000 - Date.now()),
     );
+    const cancelExpiry = scheduleExpiry(s.mockExam, save);
     return () => {
       clearTimeout(timer);
-      abort.abort();
+      cancelExpiry();
     };
   }, [automatic, s, user, notify, retry]);
   return null;

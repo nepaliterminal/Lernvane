@@ -12,6 +12,7 @@ import {
 import { handleCloudHistory } from "../server/cloud-history.js";
 import { studyEvents, postgresCloudStore } from "../server/cloud-store.js";
 
+import { scheduleExpiry } from "../src/max/cloud-history/expiry.js";
 import { withSessionIds } from "../src/session-history.js";
 import { withoutTimer } from "../src/focus-timer.js";
 
@@ -69,6 +70,33 @@ const submittedExam = {
   ],
   answers: [1, null],
 };
+
+test("an untouched mock paper gets an automatic backup at expiry", () => {
+  let now = 100,
+    pending,
+    saves = 0;
+  const timers = {
+    setTimeout(fn, ms) {
+      pending = { fn, ms };
+      return 1;
+    },
+    clearTimeout() {
+      pending = undefined;
+    },
+  };
+  const cancel = scheduleExpiry(
+    { submitted: false, deadline: 110 },
+    () => saves++,
+    () => now,
+    timers,
+  );
+  assert.equal(pending.ms, 10);
+  now = 110;
+  pending.fn();
+  assert.equal(saves, 1);
+  cancel();
+  assert.equal(pending, undefined);
+});
 
 test("cloud snapshots preserve completed mock papers but not a running exam or unknown fields", () => {
   const s = state();
