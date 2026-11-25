@@ -144,6 +144,79 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+.pro-report {
+  margin-top: 18px;
+  border-top: 1px solid #ffffff40;
+}
+.pro-report summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 0 2px;
+  color: var(--pro-gold);
+  font-weight: 650;
+  cursor: pointer;
+}
+.pro-report summary::-webkit-details-marker {
+  display: none;
+}
+.pro-report summary small {
+  display: block;
+  margin-top: 2px;
+  color: #d8e2e7;
+  font-size: 12px;
+  font-weight: 400;
+}
+.pro-report summary:focus-visible {
+  outline: 2px solid var(--pro-gold);
+  outline-offset: 3px;
+}
+.pro-report[open] summary svg {
+  transform: rotate(180deg);
+}
+.pro-report-head {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+}
+.pro-report-head p,
+.pro-report-note {
+  color: #d8e2e7;
+  font-size: 13px;
+}
+.pro-report-head label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 12px;
+}
+.pro-report-head select {
+  min-width: 0;
+  max-width: 100%;
+}
+.pro-report table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  margin: 14px 0 8px;
+}
+.pro-report th,
+.pro-report td {
+  padding: 7px 4px;
+  text-align: start;
+  border-top: 1px solid #ffffff40;
+  font-size: 13px;
+}
+.pro-report th small {
+  display: block;
+  font-size: 11px;
+  color: #d8e2e7;
+  font-weight: 400;
+}
 @media (max-width: 540px) {
   .pro-desk-grid {
     grid-template-columns: minmax(0, 1fr);
