@@ -9,6 +9,7 @@ const money = (cents: number) =>
 
 export default function Crams({
   crams,
+  max,
   enabled,
   signedIn,
   signIn,
@@ -16,6 +17,7 @@ export default function Crams({
   applyTheme,
 }: {
   crams: ReturnType<typeof useCrams>;
+  max: boolean;
   enabled: boolean;
   signedIn: boolean;
   signIn: () => void;
@@ -86,16 +88,17 @@ export default function Crams({
         <h2>Earn by studying</h2>
         <ul>
           <li>
-            After a quiz, solve the bonus question: {REWARDS.quiz} crams per
-            distinct quiz, up to {REWARDS.quizzesPerDay} quizzes a day.
+            After a quiz, solve the bonus question:{" "}
+            {REWARDS.quiz * (max ? 2 : 1)} crams per distinct quiz, up to{" "}
+            {REWARDS.quizzesPerDay} quizzes a day.
           </li>
           <li>
-            Finish a focus timer: 1 cram per minute, up to {REWARDS.focusPerDay}{" "}
-            minutes a day.
+            Finish a focus timer: {max ? "2 crams" : "1 cram"} per minute, up to{" "}
+            {REWARDS.focusPerDay} minutes a day.
           </li>
           <li>
-            Keep a study streak: {REWARDS.streak} bonus crams each day after the
-            first. Days reset at midnight UTC.
+            Keep a study streak: {REWARDS.streak * (max ? 2 : 1)} bonus crams
+            each day after the first. Days reset at midnight UTC.
           </li>
         </ul>
       </section>
@@ -141,9 +144,15 @@ export default function Crams({
           );
         })}
         <p>
-          Used your daily AI allowance? An extra tutor message costs{" "}
-          {SHOP.tutor.cost} crams; an extra AI quiz costs {SHOP.quiz.cost}.
-          You’ll be asked before spending.
+          {max ? (
+            "Unlimited tutor messages and AI quizzes are included with Max."
+          ) : (
+            <>
+              Used your daily AI allowance? An extra tutor message costs{" "}
+              {SHOP.tutor.cost} crams; an extra AI quiz costs {SHOP.quiz.cost}.
+              You’ll be asked before spending.
+            </>
+          )}
         </p>
       </section>
       <section className="panel">

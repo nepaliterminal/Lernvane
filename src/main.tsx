@@ -87,6 +87,7 @@ import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "./styles.css";
 import Admin from "./Admin";
 import ProDesk from "./ProDesk";
+import MaxDesk, { MaxBackground } from "./MaxDesk";
 import { plannerCalendar } from "./plannerCalendar";
 import RecallPractice from "./RecallPractice";
 import { importClassicDecks } from "./classicImport";
@@ -156,6 +157,7 @@ type Context = {
   set: (fn: (s: State) => State) => void;
   onFocusElapsed: (deadline: number, time: number) => void;
   pro: boolean;
+  max: boolean;
   preview: boolean;
   setPreview: (v: boolean) => void;
   go: (p: string, destination?: StudyDestination) => void;
@@ -422,6 +424,7 @@ function App() {
   );
   const [verifiedRemote, setVerifiedRemote] = useState(false);
   const [billingEnabled, setBillingEnabled] = useState(false);
+  const [maxCheckout, setMaxCheckout] = useState(false);
   const [cramsEnabled, setCramsEnabled] = useState(false);
   const billingUser =
     account && account.uid === authSDK?.instance.currentUser?.uid
@@ -454,6 +457,7 @@ function App() {
         const result = await response.json();
         if (!live || !result.configured) return;
         setBillingEnabled(!!result.billingEnabled);
+        setMaxCheckout(!!result.maxCheckoutEnabled);
         setCramsEnabled(!!result.cramsEnabled);
         if (!result.site) {
           location.reload();
@@ -481,6 +485,7 @@ function App() {
       import.meta.env.VITE_ENABLE_PRO_PREVIEW === "true",
   );
   const [now, setNow] = useState(Date.now());
+  const max = billing?.plan === "max" && billing.expiresAt > now;
   const pro =
     (isPro(access, now) && (!access?.remote || verifiedRemote)) ||
     (billing?.expiresAt ?? 0) > now ||
@@ -679,10 +684,11 @@ function App() {
     }
   }
   function remainingAI(kind: string) {
-    return remaining(usage, aiAllowance(kind, pro, account?.uid));
+    return remaining(usage, aiAllowance(kind, pro, account?.uid, max));
   }
   function reserve(kind: string) {
-    const allowance = aiAllowance(kind, pro, account?.uid);
+    const allowance = aiAllowance(kind, pro, account?.uid, max);
+    if (!Number.isFinite(allowance.limit)) return async () => {};
     const { counter } = allowance;
     const pending = reservations.current;
     const left = remaining(latestUsage.current, allowance);
@@ -899,6 +905,7 @@ function App() {
     set,
     onFocusElapsed,
     pro,
+    max,
     preview,
     setPreview: (v: boolean) => {
       setPreview(v);
@@ -915,7 +922,24 @@ function App() {
     runAI,
     makeSet,
   };
+  function restoreBackup(next: State) {
+    if (workspace.current !== identity || !confirm("Replace this account’s workspace on this device with the backup?")) return;
+    const outcome = replaceWorkspace(workspace, identity, next);
+    if (outcome === "stale") return;
+    if (outcome !== "saved") {
+      notify(outcome === "conflict"
+        ? "Backup not restored: another tab changed this workspace. Export your current work before reloading."
+        : "Backup not restored: storage is full or unavailable. Your current workspace is unchanged.");
+      return;
+    }
+    rawSet(next);
+    setSubject("all");
+    setDestination(undefined);
+    notify("Backup restored.");
+  }
+  const maxProps = max && billingUser ? {s, set, restoreBackup, subject, settings, runAI, makeSet, notify, go, user: billingUser} : null;
   const views: Record<string, React.ReactNode> = {
+    "Max desk": maxProps ? <MaxDesk {...maxProps} /> : <button onClick={() => go("Plans")}>Explore Cramly Max</button>,
     Overview: (
       <Overview
         openStep={(page, day) => {
@@ -936,6 +960,7 @@ function App() {
       <>
         <Crams
           crams={crams}
+          max={max}
           enabled={cramsEnabled}
           signedIn={!!billingUser}
           signIn={signIn}
@@ -956,15 +981,17 @@ function App() {
       <Plans
         access={isPro(billing, now) ? billing : access}
         billingEnabled={billingEnabled}
+        maxCheckout={maxCheckout}
         managed={!!billing?.managed}
         billingLoading={!!billingUser && !billing}
         billingError={billing?.error}
         signedIn={!!billingUser}
-        startBilling={async () => {
+        startBilling={async (plan) => {
           if (!billingUser) return signIn();
           const { url } = await billingRequest(
             billing?.managed ? "portal" : "checkout",
             billingUser,
+            plan,
           );
           if (authSDK.instance.currentUser?.uid === billingUser.uid)
             location.assign(url);
@@ -977,26 +1004,7 @@ function App() {
     ),
     Settings: (
       <Preferences
-        restoreBackup={(next) => {
-          if (
-            workspace.current !== identity ||
-            !confirm("Replace this account’s workspace on this device with the backup?")
-          ) return;
-          const outcome = replaceWorkspace(workspace, identity, next);
-          if (outcome === "stale") return;
-          if (outcome !== "saved") {
-            notify(
-              outcome === "conflict"
-                ? "Backup not restored: another tab changed this workspace. Export your current work before reloading."
-                : "Backup not restored: storage is full or unavailable. Your current workspace is unchanged.",
-            );
-            return;
-          }
-          rawSet(next);
-          setSubject("all");
-          setDestination(undefined);
-          notify("Backup restored.");
-        }}
+        restoreBackup={restoreBackup}
         clearWorkspace={async () => {
           const clear = () => {
             if (workspace.current !== identity) return;
@@ -1024,10 +1032,11 @@ function App() {
   };
   return (
     <Ctx.Provider key={key} value={ctx}>
+      {maxProps && <MaxBackground {...maxProps} />}
       <a className="skip-link" href="#main">
         Skip to study workspace
       </a>
-      <div className={pro ? "app-shell pro-workspace" : "app-shell"}>
+      <div className={max ? "app-shell pro-workspace max-workspace" : pro ? "app-shell pro-workspace" : "app-shell"}>
         <aside
           ref={drawer}
           id="workspace-navigation"
@@ -1050,7 +1059,7 @@ function App() {
               <BookOpen size={22} />
             </span>
             Cramly<span className="brand-dot">.</span>
-            {pro && <span className="pro-brand-seal">Pro</span>}
+            {pro && <span className="pro-brand-seal">{max ? "Max" : "Pro"}</span>}
           </a>
           <div className="mobile-tools-heading">
             <h2 id="mobile-tools-title">Study tools</h2>
@@ -1060,6 +1069,9 @@ function App() {
           </button>
           <div className="workspace-label">YOUR WORKSPACE</div>
           <nav aria-label="Study tools">
+            {max && <button className={"nav-item" + (page === "Max desk" ? " active" : "")}
+              aria-current={page === "Max desk" ? "page" : undefined}
+              onClick={() => {go("Max desk"); setMobile(false);}}><Star size={19}/>Max desk</button>}
             {nav.map(([label, Icon]) => (
               <button
                 key={label}
@@ -1082,7 +1094,7 @@ function App() {
           </nav>
           <div className="sidebar-bottom">
             <div className="upgrade-card">
-              <span className="tiny-caps">Cramly Pro</span>
+              <span className="tiny-caps">{max ? "Cramly Max" : "Cramly Pro"}</span>
               <h3>
                 {pro ? "Your study desk" : "Practice for your next exam."}
               </h3>
@@ -1093,7 +1105,7 @@ function App() {
               </p>
               <button
                 onClick={() => {
-                  go(pro ? "Overview" : "Plans");
+                  go(max ? "Max desk" : pro ? "Overview" : "Plans");
                   setMobile(false);
                 }}
               >
@@ -1115,7 +1127,7 @@ function App() {
               <div>
                 <strong>{account ? displayName : "Your workspace"}</strong>
                 <span>
-                  {preview ? "Pro preview" : pro ? "Pro plan" : "Free plan"} ·
+                  {max ? "Max plan" : preview ? "Pro preview" : pro ? "Pro plan" : "Free plan"} ·
                   on this device
                 </span>
               </div>
@@ -1199,7 +1211,7 @@ function App() {
               </button>
               <button className="plan-pill" onClick={() => go("Plans")}>
                 {pro && <Compass size={15} aria-hidden="true" />}
-                {preview ? "Pro preview" : pro ? "Pro" : "Free plan"}
+                {max ? "Max" : preview ? "Pro preview" : pro ? "Pro" : "Free plan"}
               </button>
             </div>
           </header>
@@ -1251,7 +1263,8 @@ function App() {
                           "Ask a question, review a draft or work from your notes.",
                         "Mistake bank":
                           "Revisit missed questions and check your understanding.",
-                        Plans: "Compare Free and Pro study tools.",
+                        Plans: "Compare Free, Pro and Max study tools.",
+                        "Max desk": "Open your Max tools and early-access releases.",
                         Crams:
                           "Earn by studying, spend on your workspace or top up.",
                         Settings:
@@ -1267,6 +1280,7 @@ function App() {
                 "Quizzes",
                 "Planner",
                 "Insights",
+                "Max desk",
               ].includes(page) ||
               (pro && page === "Mistake bank") ? (
                 <label className="subject-filter">
@@ -1289,7 +1303,7 @@ function App() {
                 </label>
               ) : null}
             </div>
-            {preview && (
+            {preview && !max && (
               <div className="notice">
                 You’re trying Pro tools for free in this preview. This is not a
                 paid subscription.
@@ -2369,6 +2383,7 @@ function Studio() {
     set,
     subject,
     pro,
+    max,
     notify,
     runAI,
     makeSet,
@@ -2596,8 +2611,7 @@ function Studio() {
               )}
               <div className="toolbar">
                 <span className="muted small">
-                  {remainingAI(tool === "practice" ? "quiz" : tool)}{" "}
-                  {tool === "tutor" ? "messages" : "requests"} left today
+                  {max ? "Unlimited with Max" : `${remainingAI(tool === "practice" ? "quiz" : tool)} ${tool === "tutor" ? "messages" : "requests"} left today`}
                 </span>
                 <button className="primary" disabled={busy} onClick={run}>
                   <MessageCircle size={16} />
@@ -2652,7 +2666,7 @@ function Studio() {
             </div>
           </Section>
           <div className="notice small">
-            {pro
+            {max ? "Max has no daily Cramly AI cap. Provider limits still apply." : pro
               ? `Pro fair use: 100 quiz generations, ${TUTOR_MESSAGES_PER_DAY.pro} tutor messages and 100 requests per other tool daily. Pro requests go first in this browser’s processing queue.`
               : `Free: 5 AI study sets and ${TUTOR_MESSAGES_PER_DAY.free} tutor messages daily. Local generation does not use your AI allowance.`}
           </div>
@@ -2744,6 +2758,7 @@ function Plans({
   access,
   setAccess,
   billingEnabled,
+  maxCheckout,
   managed,
   billingLoading,
   billingError,
@@ -2753,15 +2768,22 @@ function Plans({
   access: any;
   setAccess: (v: any) => void;
   billingEnabled: boolean;
+  maxCheckout: boolean;
   managed: boolean;
   signedIn: boolean;
   billingLoading: boolean;
   billingError?: string;
-  startBilling: () => Promise<void>;
+  startBilling: (plan: "max" | "pro") => Promise<void>;
 }) {
-  const { pro, preview, setPreview, notify } = useApp();
+  const { pro, max, preview, setPreview, notify } = useApp();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  async function bill(plan: "max" | "pro") {
+    setBusy(true);
+    try { await startBilling(plan); }
+    catch (e) { notify((e as Error).message); }
+    finally { setBusy(false); }
+  }
   async function unlock(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -2788,15 +2810,15 @@ function Plans({
   return (
     <>
       <div className="pricing-intro">
-        <span className="tiny-caps">Free and Pro</span>
+        <span className="tiny-caps">Free · Pro · Max</span>
         <h2>
           Your study tools,
           <br />
-          <em>with or without Pro.</em>
+          <em>at your own pace.</em>
         </h2>
-        <p>Keep the essentials free or compare the additional Pro tools.</p>
+        <p>Start with the essentials, add guided practice, or study without daily AI caps.</p>
       </div>
-      <div className="pricing-grid">
+      <div className="pricing-grid max-plans">
         <section className="pricing-card">
           <Tag>Free forever</Tag>
           <h2>Free</h2>
@@ -2831,16 +2853,7 @@ function Plans({
             disabled={
               !billingEnabled || busy || billingLoading || (!managed && pro)
             }
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await startBilling();
-              } catch (e) {
-                notify((e as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
+            onClick={() => bill("pro")}
           >
             {managed
               ? "Manage subscription"
@@ -2871,6 +2884,19 @@ function Plans({
               </li>
             ))}
           </ul>
+        </section>
+        <section className="pricing-card max-price">
+          <span className="tiny-caps">Black &amp; gold edition</span>
+          <h2>Cramly Max</h2>
+          <div className="price">$11.99<span>/ month</span></div>
+          <p>Keep asking, keep practicing. Your tutor and quizzes have no daily Cramly cap.</p>
+          <button className="primary wide" onClick={() => bill("max")}
+            disabled={busy || billingLoading || !billingEnabled || (!maxCheckout && !max)}>
+            {!billingEnabled || (!maxCheckout && !max) ? "Max checkout unavailable" : billingLoading ? "Checking subscription…" : managed ? max ? "Manage Max subscription" : "Change plan in Stripe" : signedIn ? "Subscribe to Max" : "Sign in for Max"}
+          </button>
+          <p className="small">Billed monthly until canceled. Provider availability and limits still apply.</p>
+          <strong>Everything in Pro, plus:</strong>
+          <ul>{["Unlimited tutor messages and AI quiz generations", "Double crams on study rewards", "Black and gold Max desk and badge", "Early access to new Max tools"].map(f => <li key={f}><Check size={15}/>{f}</li>)}</ul>
         </section>
       </div>
       <div className="grid-two">

@@ -160,6 +160,7 @@ export async function handleSecurity(request, env = process.env) {
       configured: true,
       site: auth.site,
       cramsEnabled: !!(auth.site && env.CRAMLY_DATABASE_URL && env.VITE_FIREBASE_PROJECT_ID),
+      maxCheckoutEnabled: !!(auth.site && env.STRIPE_MAX_PRICE_ID && env.STRIPE_MAX_PRICE_ID !== env.STRIPE_PRICE_ID),
       billingEnabled: !!(
         auth.site &&
         env.STRIPE_SECRET_KEY &&
