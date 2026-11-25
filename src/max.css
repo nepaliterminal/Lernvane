@@ -41,8 +41,9 @@
 .max-intro p {
   color: var(--text-muted);
 }
-.max-workspace .sidebar .nav-item.active {
+.max-workspace .sidebar .nav-item:is(:hover, :focus-visible, .active) {
   background: #403522;
+  color: #fff8e6;
 }
 .max-workspace .sidebar .upgrade-card button {
   color: #211c12;
