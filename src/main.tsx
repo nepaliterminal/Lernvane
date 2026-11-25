@@ -45,6 +45,7 @@ import {
   Upload,
   Lock,
   Play,
+  Printer,
   Pause,
   RotateCcw,
   LogOut,
@@ -86,6 +87,7 @@ import ProDesk from "./ProDesk";
 import { plannerCalendar } from "./plannerCalendar";
 import RecallPractice from "./RecallPractice";
 import WrittenRecall from "./WrittenRecall";
+import PracticeSheet from "./PracticeSheet";
 import QuizDebrief from "./QuizDebrief";
 import PhotoStudy from "./PhotoStudy";
 import { securityRequest, lockWebsite } from "./security";
@@ -3123,6 +3125,8 @@ function Flashcards() {
   const [index, setIndex] = useState(0);
   const [all, setAll] = useState(false);
   const [written, setWritten] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const sheetTrigger = useRef<HTMLButtonElement>(null);
   const cards = s.cards.filter(
     (c) =>
       (subject === "all" || c.subject === subject) && (all || c.due <= today()),
@@ -3195,6 +3199,22 @@ function Flashcards() {
     setIndex(nextCardIndex(index, cards.length, all || interval === 0));
     flip(false);
   }
+  if (pro && sheet)
+    return (
+      <PracticeSheet
+        key={subject}
+        cards={cards}
+        scope={
+          (subject === "all" ? "All subjects" : subjectName(s, subject)) +
+          " · " +
+          (all ? "All cards" : "Due now")
+        }
+        close={() => {
+          setSheet(false);
+          requestAnimationFrame(() => sheetTrigger.current?.focus());
+        }}
+      />
+    );
   const ratings = card && (
     <div className="rating-row">
       {["again", "hard", "good", "easy"].map((r) => (
@@ -3279,6 +3299,15 @@ function Flashcards() {
               >
                 <NotebookPen size={16} aria-hidden="true" /> Pro · Written recall
                 {written && <Check size={16} aria-hidden="true" />}
+              </button>
+            )}
+            {pro && (
+              <button
+                className="sheet-entry"
+                ref={sheetTrigger}
+                onClick={() => setSheet(true)}
+              >
+                <Printer size={16} aria-hidden="true" /> Practice sheet
               </button>
             )}
             {pro && written ? (
