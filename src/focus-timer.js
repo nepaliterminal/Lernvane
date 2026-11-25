@@ -42,7 +42,11 @@ export function finishTimer(state, deadline, now) {
       timer.mode === "focus"
         ? [
             ...state.sessions,
-            { date: localDay(new Date(deadline)), minutes: timer.duration },
+            {
+              id: "timer:" + deadline,
+              date: localDay(new Date(deadline)),
+              minutes: timer.duration,
+            },
           ]
         : state.sessions,
   };
