@@ -128,6 +128,12 @@ const nav = [
   ["Insights", ChartNoAxesCombined],
   ["AI studio", Brain],
 ] as const;
+const phoneNav = [
+  ["Overview", "Home", LayoutDashboard],
+  ["Notes", "Notes", NotebookPen],
+  ["Flashcards", "Cards", Layers],
+  ["Planner", "Planner", CalendarDays],
+] as const;
 const colors = ["sage", "lavender", "peach", "blue", "yellow"];
 function readJSON(key: string, fallback: any) {
   try {
@@ -275,7 +281,13 @@ function App() {
   const workspace = useRef({ key });
   const identity = workspace.current;
   const [s, rawSet] = useState<State>(() => restore("cramly:workspace:guest"));
-  const [page, go] = useState("Overview");
+  const [page, setPage] = useState("Overview");
+  const go = useCallback((next: string) => {
+    setPage(next);
+    if (window.matchMedia("(max-width: 800px)").matches) {
+      window.scrollTo(0, 0);
+    }
+  }, []);
   const [subject, setSubject] = useState("all");
   const [mobile, setMobile] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -289,7 +301,10 @@ function App() {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     content.inert = true;
-    panel.querySelector<HTMLElement>(".nav-item.active")?.focus();
+    (
+      panel.querySelector<HTMLElement>(".nav-item.active") ||
+      panel.querySelector<HTMLElement>(".menu-close")
+    )?.focus();
     const narrow = window.matchMedia("(max-width: 800px)");
     const resize = () => {
       if (!narrow.matches) setMobile(false);
@@ -303,7 +318,7 @@ function App() {
           panel.querySelectorAll<HTMLElement>(
             'a[href], button:not(:disabled), [tabindex="0"]',
           ),
-        );
+        ).filter((element) => element.getClientRects().length > 0);
         const first = targets[0];
         const last = targets[targets.length - 1];
         if (event.shiftKey && document.activeElement === first) {
@@ -687,6 +702,7 @@ function App() {
           role={mobile ? "dialog" : undefined}
           aria-modal={mobile ? true : undefined}
           aria-label="Workspace navigation"
+          aria-labelledby={mobile ? "mobile-tools-title" : undefined}
         >
           <a
             href="#"
@@ -702,6 +718,9 @@ function App() {
             </span>
             Cramly<span className="brand-dot">.</span>
           </a>
+          <div className="mobile-tools-heading">
+            <h2 id="mobile-tools-title">Study tools</h2>
+          </div>
           <button className="menu-close" onClick={() => setMobile(false)}>
             <X size={18} /> Close menu
           </button>
@@ -711,6 +730,7 @@ function App() {
               <button
                 key={label}
                 className={page === label ? "nav-item active" : "nav-item"}
+                aria-current={page === label ? "page" : undefined}
                 onClick={() => {
                   go(label);
                   setMobile(false);
@@ -784,18 +804,28 @@ function App() {
             onClick={() => setMobile(false)}
           />
         )}
-        <div className="main-shell" ref={mainShell}>
+        <div
+          className={"main-shell" + (page === "Overview" ? " is-home" : "")}
+          ref={mainShell}
+        >
           <header className="topbar">
             <div className="row">
               <button
                 className="icon-button menu-button"
-                ref={menuButton}
                 aria-label="Open menu"
                 aria-expanded={mobile}
                 aria-controls="workspace-navigation"
                 onClick={() => setMobile(true)}
               >
                 <Menu size={22} />
+              </button>
+              <button
+                className="mobile-brand"
+                aria-label="Cramly home"
+                onClick={() => go("Overview")}
+              >
+                <BookOpen size={22} aria-hidden="true" />
+                Cramly<span>.</span>
               </button>
               <span className="crumb">
                 My workspace <span>/</span> <strong>{page}</strong>
@@ -934,10 +964,43 @@ function App() {
             Cramly study workspace.
             <span>Saved on this device</span>
           </footer>
+          <nav className="mobile-nav" aria-label="Main navigation">
+            {phoneNav.map(([destination, label, Icon]) => (
+              <button
+                key={destination}
+                className={page === destination ? "active" : ""}
+                aria-current={page === destination ? "page" : undefined}
+                onClick={() => go(destination)}
+              >
+                <Icon size={22} aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            ))}
+            <button
+              ref={menuButton}
+              className={
+                phoneNav.some(([destination]) => destination === page)
+                  ? ""
+                  : "active"
+              }
+              aria-label="More study tools"
+              aria-expanded={mobile}
+              aria-controls="workspace-navigation"
+              aria-current={
+                phoneNav.some(([destination]) => destination === page)
+                  ? undefined
+                  : "page"
+              }
+              onClick={() => setMobile(true)}
+            >
+              <MoreHorizontal size={22} aria-hidden="true" />
+              <span>More</span>
+            </button>
+          </nav>
         </div>
       </div>
       {toast && (
-        <div className="toast" role="status">
+        <div className="toast workspace-toast" role="status">
           {toast}
           <button aria-label="Dismiss notification" onClick={() => notify("")}>
             <X size={16} />
@@ -1060,7 +1123,8 @@ function Overview({ name }: { name: string }) {
   const progress = Math.min(100, (minutes / s.goal) * 100);
   return (
     <>
-      <div className="overview-layout">
+      <MobileHome minutes={minutes} due={due} tasks={tasks} />
+      <div className="overview-layout desktop-overview">
         <div className="overview-main">
           <section className="welcome-card">
             <div>
@@ -1300,6 +1364,165 @@ function Overview({ name }: { name: string }) {
         </div>
       </div>
     </>
+  );
+}
+function MobileHome({
+  minutes,
+  due,
+  tasks,
+}: {
+  minutes: number;
+  due: number;
+  tasks: State["assignments"];
+}) {
+  const { s, set, go, form } = useApp();
+  return (
+    <div className="mobile-home">
+      <section className="phone-goal" aria-labelledby="phone-goal-title">
+        <div className="phone-section-head">
+          <h2 id="phone-goal-title">Today’s study goal</h2>
+          <button
+            className="text-link"
+            onClick={() =>
+              form({
+                title: "Set your daily goal",
+                fields: [
+                  {
+                    name: "goal",
+                    label: "Study minutes per day",
+                    type: "number",
+                    value: s.goal,
+                    min: 1,
+                    max: 1440,
+                  },
+                ],
+                save: (data) =>
+                  set((old) => ({ ...old, goal: Number(data.goal) })),
+              })
+            }
+          >
+            Edit goal
+          </button>
+        </div>
+        <p className="phone-goal-total">
+          <strong>{minutes}</strong>
+          <span> / {s.goal} min</span>
+        </p>
+        <progress
+          aria-label="Daily study goal"
+          value={Math.min(minutes, s.goal)}
+          max={s.goal}
+        />
+        <p>
+          {minutes >= s.goal
+            ? "Daily goal reached."
+            : `${s.goal - minutes} minutes to go.`}
+        </p>
+        <button className="primary wide" onClick={() => go("Focus")}>
+          <Play size={18} aria-hidden="true" />
+          Start a focus session
+        </button>
+      </section>
+      <nav className="phone-shortcuts" aria-label="Study shortcuts">
+        <button onClick={() => go("Notes")}>
+          <NotebookPen size={21} aria-hidden="true" />
+          <span>Write a note</span>
+        </button>
+        <button onClick={() => go("Flashcards")}>
+          <Layers size={21} aria-hidden="true" />
+          <span>
+            {due
+              ? `Review ${due} ${due === 1 ? "card" : "cards"}`
+              : "Flashcards"}
+          </span>
+        </button>
+        <button onClick={() => go("Quizzes")}>
+          <Brain size={21} aria-hidden="true" />
+          <span>Practice a quiz</span>
+        </button>
+        <button onClick={() => go("AI studio")}>
+          <MessageCircle size={21} aria-hidden="true" />
+          <span>Ask AI tutor</span>
+        </button>
+      </nav>
+      <section className="phone-section" aria-labelledby="phone-work-title">
+        <div className="phone-section-head">
+          <h2 id="phone-work-title">Up next</h2>
+          <button className="text-link" onClick={() => go("Planner")}>
+            Planner <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+        {tasks.length ? (
+          tasks.slice(0, 3).map((task) => (
+            <div className="phone-task" key={task.id}>
+              <button
+                className="icon-button"
+                aria-label={`Complete ${task.title}`}
+                onClick={() =>
+                  set((old) => ({
+                    ...old,
+                    assignments: old.assignments.map((item) =>
+                      item.id === task.id ? { ...item, done: true } : item,
+                    ),
+                  }))
+                }
+              >
+                <span className="phone-check" aria-hidden="true" />
+              </button>
+              <div>
+                <strong>{task.title}</strong>
+                <p>
+                  {subjectName(s, task.subject)} ·{" "}
+                  <span className={task.due < today() ? "danger" : ""}>
+                    {dateLabel(task.due)}
+                  </span>
+                </p>
+              </div>
+            </div>
+          ))
+        ) : (
+          <p className="phone-empty">
+            No assignments waiting. Add your next deadline in Planner.
+          </p>
+        )}
+      </section>
+      <section className="phone-section" aria-labelledby="phone-subjects-title">
+        <div className="phone-section-head">
+          <h2 id="phone-subjects-title">Your subjects</h2>
+          <button className="text-link" onClick={() => go("Subjects")}>
+            View all <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+        {s.subjects.length ? (
+          s.subjects.slice(0, 3).map((subject) => (
+            <button
+              className="phone-subject"
+              key={subject.id}
+              onClick={() => go("Subjects")}
+            >
+              <span className={"phone-subject-icon " + subject.color}>
+                <BookOpen size={20} aria-hidden="true" />
+              </span>
+              <span>
+                <strong>{subject.name}</strong>
+                <small>
+                  {s.notes.filter((note) => note.subject === subject.id).length}{" "}
+                  notes ·{" "}
+                  {s.cards.filter((card) => card.subject === subject.id).length}{" "}
+                  cards
+                </small>
+              </span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+          ))
+        ) : (
+          <button className="wide" onClick={() => go("Subjects")}>
+            <Plus size={18} aria-hidden="true" />
+            Add your first subject
+          </button>
+        )}
+      </section>
+    </div>
   );
 }
 function Subjects() {
