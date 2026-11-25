@@ -1,6 +1,25 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { photoError, fitPage } from "../src/photo.ts";
+import { photoError, fitPage, unwrapPage } from "../src/photo.ts";
+import { generateOffline } from "../docs/generator.js";
+
+test("wrapped worksheet definitions remain distinct in local questions", () => {
+  const page =
+    "Mitosis: Cell division that produces\ntwo daughter cells.\nMeiosis: Cell division that produces\nfour daughter cells.";
+  const set = generateOffline(unwrapPage(page), 8);
+  assert.deepEqual(
+    set.flashcards.map((c) => c.back),
+    [
+      "Cell division that produces two daughter cells.",
+      "Cell division that produces four daughter cells.",
+    ],
+  );
+  assert.equal(new Set(set.quiz.map((q) => q.question)).size, 2);
+  assert.equal(
+    unwrapPage("Section\n\n1. Item one\n2. Item two"),
+    "Section\n\n1. Item one\n2. Item two",
+  );
+});
 
 test("scan accepts bounded JPEG, PNG and WebP photos only", () => {
   for (const type of ["image/jpeg", "image/png", "image/webp"])

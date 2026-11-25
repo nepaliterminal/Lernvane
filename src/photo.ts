@@ -1,6 +1,26 @@
 const formats = new Set(["image/jpeg", "image/png", "image/webp"]);
 export const photoLimit = 60000;
 
+// OCR wraps printed definitions at the page margin; preserve intentional new entries.
+export function unwrapPage(text: string) {
+  const lines: string[] = [];
+  const entry =
+    /^(?:[-*•#]+\s+|\d+[.)]\s+)|^[^:–—.!?]{2,70}?(?:\s*[:–—]\s*|\s+(?:is|are|means|refers to)\s+)/iu;
+  for (const raw of text.trim().split(/\r?\n/)) {
+    const line = raw.trim(),
+      last = lines.length - 1;
+    if (
+      line &&
+      lines[last] &&
+      !/[.!?:]$/u.test(lines[last]) &&
+      !entry.test(line)
+    )
+      lines[last] += " " + line;
+    else lines.push(line);
+  }
+  return lines.join("\n");
+}
+
 export function photoError(file: Pick<File, "type" | "size">) {
   if (!formats.has(file.type))
     return "Choose a JPEG, PNG or WebP photo. Convert HEIC photos to JPEG first.";

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera } from "lucide-react";
-import { photoError, photoLimit, preparePage } from "./photo";
+import { photoError, photoLimit, preparePage, unwrapPage } from "./photo";
 
 export default function PhotoStudy({
   generate,
@@ -52,7 +52,7 @@ export default function PhotoStudy({
           setStatus("Reading page: " + data.percent + "%");
           return;
         }
-        const result = data.text.trim();
+        const result = unwrapPage(data.text);
         if (!result)
           return fail(
             "No printed English text found. Retake the photo in brighter light.",
