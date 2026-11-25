@@ -68,6 +68,7 @@ import {
 } from "./model";
 import {
   aiAllowance,
+  isCardDue,
   TUTOR_MESSAGES_PER_DAY,
   nextCardIndex,
   nextReview,
@@ -86,6 +87,7 @@ import Admin from "./Admin";
 import ProDesk from "./ProDesk";
 import { plannerCalendar } from "./plannerCalendar";
 import RecallPractice from "./RecallPractice";
+import { invalidBackupSection } from "./backup";
 import { moveAssignment } from "./planner.js";
 import WrittenRecall from "./WrittenRecall";
 import QuizDebrief from "./QuizDebrief";
@@ -1445,7 +1447,7 @@ function Overview({
   const tasks = s.assignments
     .filter((x) => !x.done)
     .sort((a, b) => a.due.localeCompare(b.due));
-  const due = s.cards.filter((x) => x.due <= today()).length;
+  const due = s.cards.filter((x) => isCardDue(x.due, today())).length;
   const progress = Math.min(100, (minutes / s.goal) * 100);
   const recent = recentNotes(s.notes);
   return (
@@ -2980,6 +2982,11 @@ function Preferences({ clearWorkspace }: { clearWorkspace: () => void }) {
       const parsed = JSON.parse(await file.text());
       if (!validState(parsed))
         throw Error("This is not a Cramly workspace backup.");
+      const invalid = invalidBackupSection(parsed);
+      if (invalid)
+        throw Error(
+          `Cannot restore this backup: invalid ${invalid}. Your workspace is unchanged.`,
+        );
       if (!pro && (parsed.subjects.length > 5 || parsed.cards.length > 100))
         throw Error(
           "This backup exceeds Free limits. Unlock Pro to restore it.",
@@ -3196,7 +3203,8 @@ function Flashcards() {
   const [written, setWritten] = useState(false);
   const cards = s.cards.filter(
     (c) =>
-      (subject === "all" || c.subject === subject) && (all || c.due <= today()),
+      (subject === "all" || c.subject === subject) &&
+      (all || isCardDue(c.due, today())),
   );
   const card = cards[index % Math.max(1, cards.length)];
   useEffect(() => {
