@@ -93,6 +93,7 @@ import RecallPractice from "./RecallPractice";
 import { importClassicDecks } from "./classicImport";
 import { noteSearch } from "./noteSearch";
 import { createQuizExitGuard } from "./quizExit";
+import { appendNoteFile } from "./noteImport";
 import { invalidBackupSection } from "./backup";
 import { moveAssignment } from "./planner.js";
 import WrittenRecall from "./WrittenRecall";
@@ -145,6 +146,7 @@ const AI_USAGE_KEY = "cramly:ai-usage";
 type StudyDestination = { noteId?: string; day?: string; subject: string };
 type Context = {
   quizExit: ReturnType<typeof createQuizExitGuard>;
+  addNoteFile: (id: string, text: string) => void;
   wallet: ReturnType<typeof useCrams>["wallet"];
   walletAction: ReturnType<typeof useCrams>["act"];
   reward: (
@@ -894,6 +896,16 @@ function App() {
   const displayName = account?.name.split(" ")[0] || s.name.trim() || "friend";
   const ctx = {
     quizExit,
+    addNoteFile: (id: string, text: string) => {
+      rawSet((current) => {
+        if (workspace.current !== identity) return current;
+        const result = appendNoteFile(
+          current, id, text, today(), Date.now(), persist,
+        );
+        if (result.message) notify(result.message);
+        return result.state;
+      });
+    },
     wallet: crams.wallet,
     reward,
     walletAction: crams.act,
@@ -2023,6 +2035,7 @@ function Subjects() {
 }
 function Notes({ initialId }: { initialId: string }) {
   const {
+    addNoteFile,
     s,
     saveLabel,
     set,
@@ -2167,20 +2180,7 @@ function Notes({ initialId }: { initialId: string }) {
     try {
       if (/\.pdf$/i.test(file.name) && !pro) throw Error("PDF and textbook upload requires Pro.");
       const body = await readStudyFile(file);
-      set((old) => ({
-        ...old,
-        notes: old.notes.map((n) =>
-          n.id === note.id
-            ? {
-                ...n,
-                body: n.body + (n.body ? "\n\n" : "") + body,
-                updated: today(),
-                editedAt: Date.now(),
-              }
-            : n,
-        ),
-      }));
-      notify("File added to your note.");
+      addNoteFile(note.id, body);
     } catch (e) {
       notify((e as Error).message);
     } finally {
