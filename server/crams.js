@@ -11,8 +11,11 @@ const json = (value, status = 200) =>
 const stripeClient = (env) =>
   new Stripe(env.STRIPE_SECRET_KEY, { timeout: 8000, maxNetworkRetries: 1 });
 export const sessionId = /^cs_(?:test_|live_)?[A-Za-z0-9]{1,220}$/;
-export function canTopUp(env) {
+function stripeConfigured(env) {
   return !!(env.STRIPE_SECRET_KEY && env.STRIPE_CRAMS_WEBHOOK_SECRET);
+}
+export function canTopUp(env) {
+  return env.CRAMLY_TOPUPS_ENABLED === "true" && stripeConfigured(env);
 }
 
 // Both the authenticated return and signed webhook run this same transaction.
@@ -54,7 +57,7 @@ export async function handleCramsWebhook(
   deps = {},
 ) {
   if (request.method !== "POST") return json({ error: "POST required." }, 405);
-  if (!env.CRAMLY_DATABASE_URL || !canTopUp(env))
+  if (!env.CRAMLY_DATABASE_URL || !stripeConfigured(env))
     return json({ error: "Not configured." }, 503);
   const stripe = deps.stripe ?? stripeClient(env);
   let event;
