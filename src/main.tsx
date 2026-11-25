@@ -87,6 +87,7 @@ import ProDesk from "./ProDesk";
 import { plannerCalendar } from "./plannerCalendar";
 import RecallPractice from "./RecallPractice";
 import { moveAssignment } from "./planner.js";
+import WrittenRecall from "./WrittenRecall";
 import QuizDebrief from "./QuizDebrief";
 import PhotoStudy from "./PhotoStudy";
 import { securityRequest, lockWebsite } from "./security";
@@ -3123,6 +3124,7 @@ function Flashcards() {
   const [flipped, flip] = useState(false);
   const [index, setIndex] = useState(0);
   const [all, setAll] = useState(false);
+  const [written, setWritten] = useState(false);
   const cards = s.cards.filter(
     (c) =>
       (subject === "all" || c.subject === subject) && (all || c.due <= today()),
@@ -3195,6 +3197,24 @@ function Flashcards() {
     setIndex(nextCardIndex(index, cards.length, all || interval === 0));
     flip(false);
   }
+  const ratings = card && (
+    <div className="rating-row">
+      {["again", "hard", "good", "easy"].map((r) => (
+        <button
+          key={r}
+          className={r === "good" ? "primary" : ""}
+          onClick={() => rate(r)}
+        >
+          {r[0].toUpperCase() + r.slice(1)}
+          <small>
+            {nextReview(card.interval, r, pro) === 0
+              ? "Today"
+              : nextReview(card.interval, r, pro) + "d"}
+          </small>
+        </button>
+      ))}
+    </div>
+  );
   return (
     <>
       <div className="toolbar">
@@ -3250,48 +3270,64 @@ function Flashcards() {
         </div>
         {card ? (
           <>
-            <button
-              className={"flashcard " + (flipped ? "flipped" : "")}
-              onClick={() => flip(!flipped)}
-              aria-label={
-                flipped
-                  ? `Answer: ${card.back}. Show question`
-                  : `Question: ${card.front}. Reveal answer`
-              }
-            >
-              <span className="tiny-caps">
-                {subjectName(s, card.subject)} ·{" "}
-                {flipped ? "THE ANSWER" : "A LITTLE RETRIEVAL PRACTICE"}
-              </span>
-              <h2>{flipped ? card.back : card.front}</h2>
-              <p>
-                {flipped
-                  ? "How well did you remember?"
-                  : "Think it through, then tap to reveal."}
-              </p>
-              <RotateCcw size={18} />
-            </button>
-            {flipped ? (
-              <div className="rating-row">
-                {["again", "hard", "good", "easy"].map((r) => (
-                  <button
-                    key={r}
-                    className={r === "good" ? "primary" : ""}
-                    onClick={() => rate(r)}
-                  >
-                    {r[0].toUpperCase() + r.slice(1)}
-                    <small>
-                      {nextReview(card.interval, r, pro) === 0
-                        ? "Today"
-                        : nextReview(card.interval, r, pro) + "d"}
-                    </small>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <button className="primary wide" onClick={() => flip(true)}>
-                Reveal answer
+            {pro && (
+              <button
+                className="written-toggle"
+                aria-pressed={written}
+                onClick={() => {
+                  setWritten(!written);
+                  flip(false);
+                }}
+              >
+                <NotebookPen size={16} aria-hidden="true" /> Pro · Written recall
+                {written && <Check size={16} aria-hidden="true" />}
               </button>
+            )}
+            {pro && written ? (
+              <WrittenRecall
+                key={JSON.stringify([
+                  subject,
+                  all,
+                  card.id,
+                  card.front,
+                  card.back,
+                  card.reviews,
+                ])}
+                card={card}
+                subject={subjectName(s, card.subject)}
+                ratings={ratings}
+              />
+            ) : (
+              <>
+                <button
+                  className={"flashcard " + (flipped ? "flipped" : "")}
+                  onClick={() => flip(!flipped)}
+                  aria-label={
+                    flipped
+                      ? `Answer: ${card.back}. Show question`
+                      : `Question: ${card.front}. Reveal answer`
+                  }
+                >
+                  <span className="tiny-caps">
+                    {subjectName(s, card.subject)} ·{" "}
+                    {flipped ? "THE ANSWER" : "A LITTLE RETRIEVAL PRACTICE"}
+                  </span>
+                  <h2>{flipped ? card.back : card.front}</h2>
+                  <p>
+                    {flipped
+                      ? "How well did you remember?"
+                      : "Think it through, then tap to reveal."}
+                  </p>
+                  <RotateCcw size={18} />
+                </button>
+                {flipped ? (
+                  ratings
+                ) : (
+                  <button className="primary wide" onClick={() => flip(true)}>
+                    Reveal answer
+                  </button>
+                )}
+              </>
             )}
             <div className="toolbar">
               <button
