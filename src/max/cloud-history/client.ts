@@ -49,6 +49,7 @@ export async function cloud<T>(
   body: string,
   signal?: AbortSignal,
   epoch?: string,
+  capturedAt?: number,
 ): Promise<T> {
   const token = await user.getIdToken();
   const timeout = AbortSignal.timeout(30000);
@@ -60,6 +61,9 @@ export async function cloud<T>(
     headers: {
       "Content-Type": "application/json",
       ...(epoch ? { "X-Archive-Epoch": epoch } : {}),
+      ...(capturedAt !== undefined
+        ? { "X-Archive-Captured-At": String(capturedAt) }
+        : {}),
       Authorization: "Bearer " + token,
     },
     body,
@@ -111,14 +115,19 @@ export async function upload(
   signal: AbortSignal,
   waitForExpiry = false,
 ) {
-  const { epoch } = await cloud<{ epoch: string }>(
-    user,
-    JSON.stringify({ action: "epoch" }),
-    signal,
-  );
+  const { epoch, capturedAt } = await cloud<{
+    epoch: string;
+    capturedAt: number;
+  }>(user, JSON.stringify({ action: "epoch" }), signal);
   for (;;) {
     try {
-      return await cloud<{ created: boolean }>(user, body, signal, epoch);
+      return await cloud<{ created: boolean }>(
+        user,
+        body,
+        signal,
+        epoch,
+        capturedAt,
+      );
     } catch (e) {
       if (!(waitForExpiry && e instanceof ExpiryPending)) throw e;
       // Retry this exact result in its original archive generation.

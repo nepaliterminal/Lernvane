@@ -46,7 +46,10 @@ export async function handleCloudHistory(
   try {
     const store = deps.store ?? cloudStore(env);
     if (body.action === "epoch")
-      return json({ epoch: await store.epoch(account) });
+      return json({
+        epoch: await store.epoch(account),
+        capturedAt: Date.now(),
+      });
     if (body.action === "save") {
       const epoch = request.headers.get("x-archive-epoch");
       if (epoch !== "0" && !validId(epoch))
@@ -77,7 +80,14 @@ export async function handleCloudHistory(
       }
       if (Buffer.byteLength(JSON.stringify(data)) > MAX_BACKUP_BYTES)
         return large();
-      const result = await store.save(account, data, epoch);
+      const timestamp = request.headers.get("x-archive-captured-at");
+      if (timestamp !== null && !/^\d{1,13}$/.test(timestamp))
+        return json({ error: "Invalid backup capture time." }, 400);
+      const capturedAt =
+        timestamp === null
+          ? null
+          : new Date(Math.min(Number(timestamp), Date.now()));
+      const result = await store.save(account, data, epoch, capturedAt);
       return result.stale
         ? json(
             {

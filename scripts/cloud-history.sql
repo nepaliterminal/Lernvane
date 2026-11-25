@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS max_backups (
   workspace jsonb NOT NULL,
   UNIQUE (account, digest)
 );
-CREATE INDEX IF NOT EXISTS max_backups_page ON max_backups (account, id DESC);
+CREATE INDEX IF NOT EXISTS max_backups_capture_page ON max_backups (account, created_at DESC, id DESC);
 
 CREATE TABLE IF NOT EXISTS max_study_history (
   account text NOT NULL,

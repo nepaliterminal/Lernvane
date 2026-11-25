@@ -369,6 +369,22 @@ test(
         percent: 50,
         letter: "F",
       });
+      // The older capture finishes last after waiting for the server's exam clock.
+      const delayed = { ...deviceA, name: "before newer edits" };
+      const epoch = await (await call({ action: "epoch" }, deps)).json();
+      const earlierCapture = String(epoch.capturedAt - 60_000);
+      const late = await call({ action: "save", workspace: delayed }, deps, {
+        "x-archive-captured-at": earlierCapture,
+      });
+      assert.equal(late.status, 200);
+      const ordered = await store.backups("exam-owner", null);
+      assert.equal(ordered.rows[0].id, versions.rows[0].id);
+      const previous = await store.backups("exam-owner", ordered.rows[0].id);
+      assert.equal(previous.rows.length, 1);
+      assert.deepEqual(
+        await store.read("exam-owner", previous.rows[0].id),
+        delayed,
+      );
       const original = { ...state(), classicCardOffsets: { larger: 4, x: 8 } };
       assert.deepEqual(await store.save("reordered", original, "0"), {
         created: true,
