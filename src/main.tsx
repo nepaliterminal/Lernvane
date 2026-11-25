@@ -289,13 +289,6 @@ function App() {
     new URLSearchParams(location.search).has("plans") ? "Plans" : "Overview",
   );
   const [plannerDay, setPlannerDay] = useState<string>();
-  const go = useCallback((next: string, day?: string) => {
-    setPlannerDay(next === "Planner" ? day : undefined);
-    setPage(next);
-    if (window.matchMedia("(max-width: 800px)").matches) {
-      window.scrollTo(0, 0);
-    }
-  }, []);
   const [subject, setSubject] = useState("all");
   const [mobile, setMobile] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -408,6 +401,16 @@ function App() {
     (isPro(access, now) && (!access?.remote || verifiedRemote)) ||
     (billing?.expiresAt ?? 0) > now ||
     preview;
+  const go = useCallback(
+    (next: string, day?: string) => {
+      setPlannerDay(next === "Planner" ? day : undefined);
+      setPage(next);
+      if (pro || window.matchMedia("(max-width: 800px)").matches) {
+        window.scrollTo(0, 0);
+      }
+    },
+    [pro],
+  );
   const set = useCallback(
     (fn: (s: State) => State) =>
       rawSet((old) => {
