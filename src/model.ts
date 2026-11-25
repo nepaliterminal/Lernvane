@@ -72,6 +72,7 @@ export type StudyPlan = {
   done: boolean;
 };
 export type State = {
+  dailyStudyReminder?: { time: string; startsOn: string };
   classicCardOffsets?: Record<string, number>;
   focusTimer?: {
     mode: "focus" | "break";

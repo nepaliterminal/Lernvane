@@ -145,6 +145,16 @@ const collections: Record<string, Check> = {
 
 export function invalidBackupSection(workspace: Row) {
   if (!string(workspace.theme)) return "theme";
+  if (
+    !optional(
+      fields({
+        time: (v) =>
+          typeof v === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v),
+        startsOn: day,
+      }),
+    )(workspace.dailyStudyReminder)
+  )
+    return "dailyStudyReminder";
   return Object.keys(collections).find((key) => {
     const rows = workspace[key];
     return (
