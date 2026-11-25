@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   aiAllowance,
+  appendQuizMistakes,
   isCardDue,
   localDay,
   nextReview,
@@ -13,6 +14,72 @@ import {
   revisionSchedule,
   weightedAverage,
 } from "../src/learning.js";
+test("a repeated quiz prompt keeps each subject and correct answer in the mistake bank", () => {
+  const old = {
+    id: "1",
+    subject: "art",
+    question: "Primary color?",
+    answer: "Yellow",
+    resolved: false,
+  };
+  const otherSubject = { ...old, subject: "physics", id: "2" };
+  const otherAnswer = { ...old, answer: "Red", id: "3" };
+  assert.deepEqual(
+    appendQuizMistakes([old], [otherSubject, otherAnswer, old, otherSubject]),
+    [old, otherSubject, otherAnswer],
+  );
+});
+test("missing an understood concept again adds one entry without erasing history", () => {
+  const missed = {
+    id: "new",
+    subject: "math",
+    question: "1+1?",
+    answer: "2",
+    resolved: false,
+  };
+  const understood = { ...missed, id: "old", resolved: true };
+  const next = appendQuizMistakes([understood], [missed, missed]);
+  assert.deepEqual(next, [understood, missed]);
+  assert.equal(appendQuizMistakes(next, [missed]), next);
+});
+test("distinct distractors are saved while shuffled choices are the same question", () => {
+  const first = {
+    id: "1",
+    subject: "math",
+    question: "Even number?",
+    answer: "2",
+    options: ["2", "1"],
+    resolved: false,
+  };
+  const second = { ...first, id: "2", options: ["2", "3"] };
+  const shuffled = { ...first, id: "3", options: ["1", "2"] };
+  assert.deepEqual(appendQuizMistakes([], [first, second, shuffled]), [
+    first,
+    second,
+  ]);
+  assert.deepEqual(first.options, ["2", "1"]);
+});
+test("an open manual entry gains recall choices without losing the student's explanation", () => {
+  const manual = {
+    id: "manual",
+    subject: "math",
+    question: "Even number?",
+    answer: "2",
+    explanation: "My notes",
+    resolved: false,
+  };
+  const quiz = {
+    ...manual,
+    id: "quiz",
+    explanation: "Quiz notes",
+    options: ["1", "2"],
+  };
+  const other = { ...quiz, id: "other", options: ["3", "2"] };
+  const next = appendQuizMistakes([manual], [quiz, other]);
+  assert.deepEqual(next, [{ ...manual, options: quiz.options }, other]);
+  assert.ok(!("options" in manual));
+  assert.equal(appendQuizMistakes(next, [quiz, other]), next);
+});
 test("due cards use calendar order even when a backed-up card has a five-digit year", () => {
   assert.equal(isCardDue("12346-03-31", "2026-11-25"), false);
   assert.equal(isCardDue("2026-12-31", "2027-01-01"), true);
