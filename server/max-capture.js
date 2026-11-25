@@ -111,7 +111,7 @@ export async function handleCapture(request, env = process.env, deps = {}) {
         429,
       );
     const contents = [{ parts: [media, { text: prompt }] }];
-    const signal = AbortSignal.timeout(100000);
+    const signal = AbortSignal.timeout(deps.timeoutMs ?? 100000);
     const post = (method, body) =>
       (deps.fetcher ?? fetch)(model + method, {
         method: "POST",

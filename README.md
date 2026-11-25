@@ -17,7 +17,11 @@ npm run preview -- --port 4173
 
 Development and production preview serve the app at `/workspace/`. Vite builds into `docs/workspace/` without overwriting the classic `docs/` files. Vercel serves `docs/` and rewrites `/` to the new workspace. Opening a PR does not change a production deployment.
 
-## Shipping on Vercel
+## Shipping on Netlify Free
+
+Use the [Netlify deployment checklist](NETLIFY.md). Do **not** upload `docs/` to Netlify Drop: a static-only deploy would omit both the password gates and the payment handlers. The Netlify build places private assets inside a Node Function; the public directory contains only a fallback 404.
+
+## Existing Vercel deployment (before cutover)
 
 Only pushes to `main` trigger a Git deployment. Test feature branches locally or in GitHub Actions; don't start manual Vercel previews for routine PR checks.
 
@@ -33,7 +37,7 @@ If Vercel rate-limits a release, leave the current deployment serving and wait f
 
 The hosted site is password protected **on the server**, including classic pages and application assets. Only the app manifest and its three icon files are publicly readable so browsers can install Cramly before sign-in. `/admin` requires a separate owner password. Missing or invalid server configuration fails closed with HTTP 503; there are no default deployment passwords. Plain `npm start` / `npm run preview` are unprotected development tools, not the protected deployment server.
 
-Set these server-only variables in Vercel for each environment you deploy; never prefix them with `VITE_`, commit them, or paste them into chat:
+Set these server-only variables on your host for each environment you deploy; never prefix them with `VITE_`, commit them, or paste them into chat:
 
 | Variable | Purpose |
 | --- | --- |

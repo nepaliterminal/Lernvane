@@ -6,6 +6,7 @@ public/photo-ocr/
 .env*
 !.env.example
 .vercel/
+.netlify/
 *.pem
 *.key
 *.p12
