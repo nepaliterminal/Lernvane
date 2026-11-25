@@ -32,21 +32,37 @@ function withDefinitions(section: string, other: string) {
 }
 
 export function splitWorksheet(text: string) {
-  const candidates = text.matchAll(
-    /^[ \t]*(?:#{1,6}[ \t]+)?(?:\*\*)?answer key\b[ \t:*#]*\r?$/gim,
+  let tree = markdown.parse(text);
+  const [wrapper] = tree.children;
+  if (
+    tree.children.length === 1 &&
+    wrapper.type === "code" &&
+    /^(?:md|markdown|text)?$/i.test(wrapper.lang || "")
+  ) {
+    text = wrapper.value;
+    tree = markdown.parse(text);
+  }
+  const candidates = Array.from(
+    text.matchAll(
+      /^[ \t]*(?:#{1,6}[ \t]+)?(?:\*\*)?answer key\b[ \t:*#]*\r?$/gim,
+    ),
   );
   const code: [number, number][] = [];
-  visit(markdown.parse(text), "code", ({ position }) => {
+  visit(tree, "code", ({ position }) => {
     if (
       position?.start.offset !== undefined &&
       position.end.offset !== undefined
     )
       code.push([position.start.offset, position.end.offset]);
   });
-  const key = Array.from(candidates).find(
-    (match) =>
-      !code.some(([start, end]) => match.index! >= start && match.index! < end),
-  );
+  // If the model forgot a closing fence, hide the possible key rather than spoil it.
+  const key =
+    candidates.find(
+      (match) =>
+        !code.some(
+          ([start, end]) => match.index! >= start && match.index! < end,
+        ),
+    ) ?? candidates[0];
   if (!key) return { paper: text.trim(), key: "" };
   const paper = text.slice(0, key.index).trim();
   const answers = text.slice(key.index + key[0].length).trim();

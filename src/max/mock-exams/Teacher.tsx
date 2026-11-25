@@ -149,11 +149,18 @@ export default function Teacher({
             <span className="eyebrow">Practice paper</span>
             <h3>Your teacher-style practice</h3>
           </div>
-          <AnswerMarkdown>{sheet.paper}</AnswerMarkdown>
-          {sheet.key && (
+          {sheet.key ? (
+            <>
+              <AnswerMarkdown>{sheet.paper}</AnswerMarkdown>
+              <details key={output} className="mock-review">
+                <summary>Show answer key</summary>
+                <AnswerMarkdown>{sheet.key}</AnswerMarkdown>
+              </details>
+            </>
+          ) : (
             <details key={output} className="mock-review">
-              <summary>Show answer key</summary>
-              <AnswerMarkdown>{sheet.key}</AnswerMarkdown>
+              <summary>Show full worksheet (may include answers)</summary>
+              <AnswerMarkdown>{sheet.paper}</AnswerMarkdown>
             </details>
           )}
           <p className="small muted">
