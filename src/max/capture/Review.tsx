@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { MaxToolProps } from "../../maxTools";
 import { today, uid } from "../../model";
 import { photoLimit } from "../../photo";
@@ -14,10 +14,12 @@ export function CaptureReview({
   initialTitle,
   initialBody,
   onReset,
+  protectDraft,
 }: MaxToolProps & {
   initialTitle: string;
   initialBody: string;
   onReset: () => void;
+  protectDraft?: MaxToolProps["toolExit"];
 }) {
   const [title, setTitle] = useState(initialTitle);
   const [body, setBody] = useState(initialBody);
@@ -29,6 +31,23 @@ export function CaptureReview({
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [noteId] = useState(uid);
+  const saved = s.notes.find((n) => n.id === noteId);
+  const dirty =
+    !saved ||
+    saved.title !== title.trim() ||
+    saved.body !== body.trim() ||
+    saved.subject !== chosen;
+  const release = useRef<() => void>();
+  useLayoutEffect(() => {
+    if (!protectDraft || !dirty) return;
+    release.current = protectDraft.protect(
+      "Leave this lecture and discard your unsaved note edits?",
+    );
+    return () => {
+      release.current?.();
+      release.current = undefined;
+    };
+  }, [protectDraft, dirty]);
   const tooLong = body.length > photoLimit;
   const ready =
     title.trim() &&
@@ -62,6 +81,9 @@ export function CaptureReview({
         : [...old.notes, note],
     }));
     if (created) choose(created.id);
+    // The save action can navigate before React commits the updated workspace.
+    release.current?.();
+    release.current = undefined;
     try {
       if (practice) await makeSet(note.body, sub, note.title);
       else {
@@ -146,7 +168,13 @@ export function CaptureReview({
           <button disabled={!ready} onClick={() => save(false)}>
             Save notes only
           </button>
-          <button onClick={onReset}>Back to capture</button>
+          <button
+            onClick={() => {
+              if (!protectDraft || protectDraft.canLeave()) onReset();
+            }}
+          >
+            Back to capture
+          </button>
         </div>
       </fieldset>
       {error && <p role="alert">{error}</p>}

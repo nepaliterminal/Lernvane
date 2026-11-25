@@ -39,6 +39,7 @@ export default function Lecture(props: MaxToolProps) {
     return (
       <CaptureReview
         {...props}
+        protectDraft={props.toolExit}
         initialTitle="Lecture notes"
         initialBody={notes}
         onReset={() => setNotes("")}

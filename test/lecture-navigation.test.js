@@ -50,9 +50,27 @@ test("canceling a tool switch keeps the microphone and its resulting audio; conf
     delete globalThis.window;
   });
   const guard = createToolExitGuard();
+  const destinations = [];
   let desk;
   renderer.act(() => {
-    desk = renderer.create(React.createElement(MaxDesk, { toolExit: guard }));
+    function Workspace() {
+      const [s, set] = React.useState({
+        subjects: [{ id: "bio", name: "Biology" }],
+        notes: [],
+      });
+      return React.createElement(MaxDesk, {
+        toolExit: guard,
+        s,
+        set,
+        subject: "bio",
+        settings: { provider: "offline" },
+        notify() {},
+        go(page) {
+          if (guard.canLeave()) destinations.push(page);
+        },
+      });
+    }
+    desk = renderer.create(React.createElement(Workspace));
   });
   try {
     const picker = () => desk.root.findAllByType("select")[0];
@@ -91,6 +109,36 @@ test("canceling a tool switch keeps the microphone and its resulting audio; conf
     assert.equal(picker().props.value, "");
     assert.equal(stopped, 2);
     assert.equal(guard.canLeave(), true);
+    assert.deepEqual(prompts, []);
+
+    discard = false;
+    choose(lecture);
+    renderer.act(() =>
+      desk.root
+        .findAllByType("select")[1]
+        .props.onChange({ target: { value: "live" } }),
+    );
+    renderer.act(() =>
+      desk.root
+        .findByType("textarea")
+        .props.onChange({ target: { value: "Original lecture." } }),
+    );
+    renderer.act(() => button("Use transcript as notes").props.onClick());
+    renderer.act(() =>
+      desk.root
+        .findByType("textarea")
+        .props.onChange({ target: { value: "Edited lecture." } }),
+    );
+    choose("");
+    assert.match(prompts.pop(), /unsaved note edits/);
+    assert.equal(
+      desk.root.findByType("textarea").props.value,
+      "Edited lecture.",
+    );
+    await renderer.act(async () => {
+      await button("Save notes only").props.onClick();
+    });
+    assert.deepEqual(destinations, ["Notes"]);
     assert.deepEqual(prompts, []);
   } finally {
     renderer.act(() => desk.unmount());
