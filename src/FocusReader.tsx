@@ -20,13 +20,9 @@ function ReadingView({ note, close }: { note: Note; close: () => void }) {
   const current = Math.max(0, Math.min(index, sections.length - 1));
   const sectionMode = oneSection && sections.length > 1;
   useEffect(() => {
-    const opener = document.activeElement;
     const element = dialog.current;
     element?.showModal();
-    return () => {
-      element?.close();
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-    };
+    return () => element?.close();
   }, []);
   useEffect(() => {
     if (text.current) text.current.scrollTop = 0;
@@ -107,12 +103,25 @@ function ReadingView({ note, close }: { note: Note; close: () => void }) {
 
 export default function FocusReader({ note }: { note: Note }) {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button disabled={!note.body.trim()} onClick={() => setOpen(true)}>
+      <button
+        ref={trigger}
+        disabled={!note.body.trim()}
+        onClick={() => setOpen(true)}
+      >
         <BookOpen size={15} aria-hidden="true" /> Focus reader
       </button>
-      {open && <ReadingView note={note} close={() => setOpen(false)} />}
+      {open && (
+        <ReadingView
+          note={note}
+          close={() => {
+            setOpen(false);
+            requestAnimationFrame(() => trigger.current?.focus());
+          }}
+        />
+      )}
     </>
   );
 }
