@@ -1,0 +1,98 @@
+.room-entry {
+  margin: 0 auto 14px;
+}
+.focus-room {
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: max(18px, env(safe-area-inset-top))
+    max(20px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom))
+    max(20px, env(safe-area-inset-left));
+  overflow: auto;
+  border: none;
+  background:
+    radial-gradient(ellipse at top right, #30495b, transparent 65%), #142334;
+  color: #fffaf0;
+}
+.focus-room .room-frame {
+  margin: auto;
+  min-height: 100%;
+  max-width: 76rem;
+  display: flex;
+  flex-direction: column;
+}
+.focus-room header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #ffffff40;
+}
+.focus-room header span {
+  color: #f2d599;
+  font: 650 11px/1.4 var(--font);
+  letter-spacing: 0.12em;
+}
+.focus-room button {
+  min-height: 44px;
+}
+.focus-room header button {
+  color: #fffaf0;
+  background: transparent;
+  border: 1px solid #97a8af;
+}
+.room-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(14px, 4vh, 48px) 0;
+  gap: 12px;
+  text-align: center;
+}
+.room-center h2 {
+  max-width: 26ch;
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #fffaf0;
+  font: 500 clamp(24px, 4vw, 44px) / 1.16 var(--reading);
+}
+.room-center p {
+  margin: 0;
+  color: #d8e2e7;
+}
+.room-dial {
+  width: min(100%, 40vh, 340px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  padding: 5px;
+  background: conic-gradient(#f2d599 var(--elapsed), #5d7380 0);
+  margin: 8px 0;
+}
+.room-dial span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #172838;
+  font: 500 clamp(28px, min(12vw, 12vh), 80px) / 1 var(--reading);
+  font-variant-numeric: tabular-nums;
+}
+.focus-room .primary {
+  background: #f2d599;
+  border-color: #f2d599;
+  color: #182a3c;
+}
+.focus-room button:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 3px;
+}
+.focus-room .room-hint {
+  font-size: 13px;
+}
