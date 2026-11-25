@@ -46,14 +46,14 @@ For a protected local server using `.env.local`, build first, then run `node --e
 | Area | Free | Pro · $5.99/month offer |
 | --- | --- | --- |
 | Workspace | Overview, notes, 5 subjects | Unlimited subjects |
-| Flashcards | 100 cards, daily review | Unlimited cards, rating-based spaced repetition, CSV export |
+| Flashcards | 100 cards, daily review | Unlimited cards, written recall, rating-based spaced repetition, CSV export |
 | Quizzes | Manual creation, scored practice, 5 cloud study sets/day | 100 cloud generations/day fair use, adaptive practice, timed exams |
 | Tutor | 50 messages/day | 500 messages/day and weak-topic context |
 | AI writing | — | Guides, summaries, essay feedback (100 requests/tool/day) |
 | Files | Text and Markdown | Text-based PDFs (up to 10 MB and 200 pages); single-page worksheet photos |
 | Organization | Goals, streaks, Pomodoro, calendar and assignments | Custom sessions and automatic revision scheduling |
 | Progress | Study overview, weighted grade calculator | Topic mastery, knowledge maps, attempt history and grade scenarios |
-| Portability | Full JSON backup/restore | Markdown note/guide and card CSV exports |
+| Portability | Full JSON backup/restore | Markdown notes/guides, card CSVs and upcoming planner calendar (.ics) exports |
 | Appearance | Responsive light/dark themes, iPhone home-screen icons | Same |
 
 Missed quiz questions enter the mistake bank automatically; entries can also be added manually. Adaptive generation requests foundational, standard or advanced questions according to the last three subject scores, emphasizing topics below 70%. Adaptive ordering separately brings weaker topics first. Generated questions are attributed to their study-set topic rather than individually classified by AI.
@@ -115,7 +115,7 @@ Forest and Lilac themes cost 80 crams each. A 30-cram freeze bridges one missed 
 
 1. Provision a private PostgreSQL database (e.g. [Neon on Vercel](https://vercel.com/marketplace/neon)). Apply `scripts/crams.sql` through the SQL console or `psql "$CRAMLY_DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/crams.sql`. Add the database’s **pooled, TLS-enabled** connection string as server-only `CRAMLY_DATABASE_URL` in Vercel. Use separate databases and Stripe modes for preview and production. For local integration tests, set `CRAMLY_TEST_DATABASE_URL` to a disposable database where the test role can create schemas.
 2. In [Stripe Workbench](https://dashboard.stripe.com/workbench/webhooks), add an event destination for your account at `https://cramly.krynolux.work/api/crams-webhook`. Subscribe to `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Set its signing secret as server-only `STRIPE_CRAMS_WEBHOOK_SECRET` alongside the existing `STRIPE_SECRET_KEY`. Use the test deployment’s own reachable endpoint for test-mode events; do not expose a protected preview or mix production credentials into it. For local testing, Stripe CLI can forward the two event types to the protected Node server’s webhook route.
-3. Redeploy. The wallet is unavailable without the database; missing Stripe configuration disables purchases without disabling earning, Pro subscriptions or admin codes. Pack sizes/prices (500 for $1.99 and 1,500 for $4.99) and shop prices are in `src/cramCatalog.js`. These are one-time USD payments; no additional Stripe price IDs are needed.
-4. In test mode, buy each pack, cancel a Checkout, resend a completed webhook, and sign in from another browser. The signed webhook credits the order even if the student closes Checkout; the return also looks up the session on Stripe. Both verify the original account, amount and currency, and share the same database receipt. Replays cannot mint more crams. Monitor failed webhook deliveries; refunds/disputes require support review and are not automatically deducted.
+3. Redeploy with server-only `CRAMLY_TOPUPS_ENABLED=false` (also the default). Verify wallet earning and spending with a dedicated Google test account. The database is required for the wallet; staging Stripe credentials does **not** enable new top-ups. Signed webhook fulfillment and authenticated returns still work for already-paid orders with checkout disabled. Pro subscriptions and admin codes are unaffected.
+4. On a separate test-mode deployment, set `CRAMLY_TOPUPS_ENABLED=true`, buy each pack, cancel a Checkout, resend a completed webhook, and sign in from another browser. The signed webhook credits the order even if the student closes Checkout; the return also looks up the session on Stripe. Both verify the original account, amount and currency, and share the same database receipt. Replays cannot mint more crams. After launch approval, set the flag to exactly `true` in production and redeploy; to pause new purchases, set it back to `false` and redeploy. Packs are one-time USD payments (500 for $1.99 or 1,500 for $4.99); no Stripe price IDs are needed. Monitor failed webhook deliveries; refunds and disputes require support review.
 
 For preview only, set `VITE_ENABLE_PRO_PREVIEW=true` when building/serving. Plans then offers an explicit free Pro preview, clearly distinguished from a paid subscription. Ordinary production builds disable it.

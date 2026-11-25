@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   aiAllowance,
+  isCardDue,
   localDay,
   nextReview,
   nextCardIndex,
@@ -12,6 +13,11 @@ import {
   revisionSchedule,
   weightedAverage,
 } from "../src/learning.js";
+test("due cards use calendar order even when a backed-up card has a five-digit year", () => {
+  assert.equal(isCardDue("12346-03-31", "2026-11-25"), false);
+  assert.equal(isCardDue("2026-12-31", "2027-01-01"), true);
+  assert.equal(isCardDue("2027-01-01", "2027-01-01"), true);
+});
 test("practice advances when a reviewed card stays and does not skip when it leaves", () => {
   assert.equal(nextCardIndex(0, 3, true), 1);
   assert.equal(nextCardIndex(2, 3, true), 0);

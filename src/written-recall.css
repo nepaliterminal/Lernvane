@@ -1,0 +1,44 @@
+.written-toggle {
+  margin-bottom: 12px;
+  color: var(--pro-ink);
+  background: var(--pro-gold);
+  border-color: #b49a6a;
+}
+.written-toggle[aria-pressed="true"] {
+  color: var(--pro-gold);
+  background: var(--pro-ink);
+}
+.written-recall {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.written-recall header,
+.written-body {
+  padding: clamp(16px, 4vw, 28px);
+}
+.written-recall header {
+  background: var(--pro-ink);
+  color: #fffaf0;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.written-recall header .tiny-caps {
+  color: var(--pro-gold);
+}
+.written-recall h2 {
+  margin-top: 8px;
+}
+.written-recall :is(h2, dd) {
+  white-space: pre-wrap;
+}
+.written-recall dt {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.written-recall dd {
+  margin: 4px 0 14px;
+}
+.written-body p {
+  margin: 12px 0;
+}
