@@ -51,6 +51,7 @@ import {
 } from "lucide-react";
 import {
   State,
+  Assignment,
   Attempt,
   Subject,
   Note,
@@ -85,6 +86,7 @@ import Admin from "./Admin";
 import ProDesk from "./ProDesk";
 import { plannerCalendar } from "./plannerCalendar";
 import RecallPractice from "./RecallPractice";
+import { moveAssignment } from "./planner.js";
 import WrittenRecall from "./WrittenRecall";
 import QuizDebrief from "./QuizDebrief";
 import PhotoStudy from "./PhotoStudy";
@@ -3857,6 +3859,38 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
   );
   const first = month.getDay();
   const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  function reschedule(assignment: Assignment) {
+    form({
+      title: "Reschedule assignment",
+      description: assignment.title,
+      fields: [
+        { name: "due", label: "Due date", type: "date", value: assignment.due },
+      ],
+      save: async ({ due }) => {
+        const error = await new Promise<string | void>((resolve) => {
+          set((old) => {
+            const assignments = moveAssignment(
+              old.assignments,
+              assignment,
+              due,
+            );
+            if (typeof assignments === "string") {
+              resolve(assignments);
+              return old;
+            }
+            resolve();
+            return assignments === old.assignments
+              ? old
+              : { ...old, assignments };
+          });
+        });
+        if (error) return error;
+        const date = new Date(due + "T12:00:00");
+        setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+        choose(due);
+      },
+    });
+  }
   function add(plan = false) {
     if (!s.subjects.length) {
       notify("Create a subject first.");
@@ -4064,6 +4098,13 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                   </Tag>
                   <strong>{a.title}</strong>
                   <p>{subjectName(s, a.subject)}</p>
+                  <button
+                    className="text-link"
+                    aria-label={"Reschedule " + a.title}
+                    onClick={() => reschedule(a)}
+                  >
+                    Reschedule
+                  </button>
                 </div>
                 <button
                   className="icon-button"
