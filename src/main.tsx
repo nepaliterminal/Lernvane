@@ -7,6 +7,7 @@ import React, {
   useState,
 } from "react";
 import { createRoot } from "react-dom/client";
+import AnswerMarkdown from "./AnswerMarkdown";
 import {
   ArrowUpRight,
   ArrowRight,
@@ -99,11 +100,12 @@ import { createQuizExitGuard } from "./quizExit";
 import { appendNoteFile } from "./noteImport";
 import { withSessionIds } from "./session-history.js";
 import { invalidBackupSection } from "./backup";
-import { moveAssignment } from "./planner.js";
+import { moveAssignment, shiftPlannerMonth } from "./planner.js";
 import WrittenRecall from "./WrittenRecall";
 import PracticeSheet from "./PracticeSheet";
 import QuizDebrief from "./QuizDebrief";
 import PhotoStudy from "./PhotoStudy";
+import FocusReader from "./FocusReader";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
@@ -2306,6 +2308,7 @@ function Notes({ initialId }: { initialId: string }) {
               onChange={(e) => edit("body", e.target.value)}
             />
             <div className="note-tools">
+              {pro && <FocusReader key={note.id} note={note} />}
               <label className="button">
                 <Upload size={15} />
                 {busy === "upload" ? "Reading…" : "Import file"}
@@ -2583,7 +2586,11 @@ function Studio() {
                       }
                     >
                       <strong>{c.role}</strong>
-                      <p>{c.text}</p>
+                      {c.role === "You" ? (
+                        <p>{c.text}</p>
+                      ) : (
+                        <AnswerMarkdown>{c.text}</AnswerMarkdown>
+                      )}
                     </div>
                   ))}
                   {busy && <TypingIndicator />}
@@ -2640,7 +2647,7 @@ function Studio() {
               </div>
               {output && (
                 <div className="ai-output" aria-live="polite">
-                  {output}
+                  <AnswerMarkdown>{output}</AnswerMarkdown>
                 </div>
               )}
               {busy && tool !== "tutor" && (
@@ -2699,7 +2706,9 @@ function Studio() {
                     {subjectName(s, g.subject)} · {dateLabel(g.updated)}
                   </span>
                 </summary>
-                <div className="ai-output">{g.body}</div>
+                <div className="ai-output">
+                  <AnswerMarkdown>{g.body}</AnswerMarkdown>
+                </div>
                 <div className="row">
                   <button onClick={() => downloadNote(g)}>
                     <Download size={15} />
@@ -2908,7 +2917,7 @@ function Plans({
           </button>
           <p className="small">Billed monthly until canceled. Provider availability and limits still apply.</p>
           <strong>Everything in Pro, plus:</strong>
-          <ul>{["Unlimited tutor messages and AI quiz generations", "Double crams on study rewards", "Black and gold Max desk and badge", "Early access to new Max tools"].map(f => <li key={f}><Check size={15}/>{f}</li>)}</ul>
+          <ul>{["Unlimited tutor messages and AI quiz generations", "Double crams on study rewards", "Black and gold Max desk and badge", "Early access to new Max tools", "Priority support from the Cramly owner"].map(f => <li key={f}><Check size={15}/>{f}</li>)}</ul>
         </section>
       </div>
       <div className="grid-two">
@@ -3966,11 +3975,9 @@ function QuizRunner({
 }
 function Planner({ initialDay = today() }: { initialDay?: string }) {
   const { s, set, subject, pro, form, notify, go } = useApp();
-  const [month, setMonth] = useState(() => {
-    const start = new Date(initialDay + "T12:00:00");
-    return new Date(start.getFullYear(), start.getMonth(), 1);
-  });
   const [day, choose] = useState(initialDay);
+  const month = new Date(day + "T12:00:00");
+  month.setDate(1);
   const events = s.assignments.filter(
     (a) => subject === "all" || a.subject === subject,
   );
@@ -4005,8 +4012,6 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
           });
         });
         if (error) return error;
-        const date = new Date(due + "T12:00:00");
-        setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
         choose(due);
       },
     });
@@ -4099,6 +4104,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                 ],
               },
         );
+        choose(d.date);
       },
     });
   }
@@ -4134,34 +4140,17 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                 className="icon-button"
                 aria-label="Previous month"
                 onClick={() =>
-                  setMonth(
-                    new Date(month.getFullYear(), month.getMonth() - 1, 1),
-                  )
+                  choose((current) => shiftPlannerMonth(current, -1))
                 }
               >
                 <ChevronLeft size={18} />
               </button>
-              <button
-                onClick={() => {
-                  setMonth(
-                    new Date(
-                      new Date().getFullYear(),
-                      new Date().getMonth(),
-                      1,
-                    ),
-                  );
-                  choose(today());
-                }}
-              >
-                Today
-              </button>
+              <button onClick={() => choose(today())}>Today</button>
               <button
                 className="icon-button"
                 aria-label="Next month"
                 onClick={() =>
-                  setMonth(
-                    new Date(month.getFullYear(), month.getMonth() + 1, 1),
-                  )
+                  choose((current) => shiftPlannerMonth(current, 1))
                 }
               >
                 <ChevronRight size={18} />
@@ -4197,6 +4186,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                     (date === today() ? "today" : "")
                   }
                   onClick={() => choose(date)}
+                  aria-pressed={date === day}
                   aria-label={date + ", " + items.length + " events"}
                 >
                   <strong>{i + 1}</strong>

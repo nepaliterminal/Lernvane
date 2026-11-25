@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import pg from "pg";
+import { grade, finished, chooseAnswer } from "../src/max/mock-exams/exam.ts";
 import { initialState } from "../src/model.ts";
 import {
   studySnapshot,
@@ -11,6 +12,10 @@ import {
 import { handleCloudHistory } from "../server/cloud-history.js";
 import { studyEvents, postgresCloudStore } from "../server/cloud-store.js";
 
+import {
+  scheduleBackup,
+  scheduleExpiry,
+} from "../src/max/cloud-history/expiry.js";
 import { withSessionIds } from "../src/session-history.js";
 import { withoutTimer } from "../src/focus-timer.js";
 
@@ -50,6 +55,159 @@ const state = () => ({
     { id: "one", date: "2026-11-24", minutes: 25 },
     { id: "two", date: "2026-11-24", minutes: 25 },
   ],
+});
+
+const submittedExam = {
+  id: "paper",
+  label: "Biology",
+  deadline: 4102444800000,
+  submitted: true,
+  questions: [
+    {
+      prompt: "First?",
+      options: ["A", "B"],
+      answer: 1,
+      explanation: "Because B.",
+    },
+    { prompt: "Second?", options: ["A", "B"], answer: 0 },
+  ],
+  answers: [1, null],
+};
+
+test("submitting then immediately clearing archives the result only with automatic backup on", () => {
+  for (const enabled of [true, false]) {
+    const saves = [],
+      timers = new Map();
+    const clock = {
+      setTimeout(fn) {
+        const id = Symbol();
+        timers.set(id, fn);
+        return id;
+      },
+      clearTimeout(id) {
+        timers.delete(id);
+      },
+    };
+    const active = { ...submittedExam, submitted: false };
+    const render = (previous, exam) =>
+      scheduleBackup(
+        enabled,
+        previous,
+        exam,
+        () =>
+          saves.push(studySnapshot({ ...state(), mockExam: exam }).mockExam),
+        8000,
+        clock,
+      );
+    const stopActive = render(undefined, active);
+    stopActive?.();
+    const stopSubmitted = render(active, submittedExam);
+    stopSubmitted?.();
+    render(submittedExam, undefined);
+    assert.deepEqual(saves, enabled ? [submittedExam] : []);
+    for (const fn of timers.values()) fn();
+    assert.deepEqual(saves, enabled ? [submittedExam, undefined] : []);
+  }
+});
+
+test("an untouched mock paper gets an automatic backup at expiry", () => {
+  let now = 100,
+    pending,
+    saves = 0;
+  const timers = {
+    setTimeout(fn, ms) {
+      pending = { fn, ms };
+      return 1;
+    },
+    clearTimeout() {
+      pending = undefined;
+    },
+  };
+  const cancel = scheduleExpiry(
+    { submitted: false, deadline: 110 },
+    () => saves++,
+    () => now,
+    timers,
+  );
+  assert.equal(pending.ms, 10);
+  now = 110;
+  pending.fn();
+  assert.equal(saves, 1);
+  cancel();
+  assert.equal(pending, undefined);
+});
+
+test("cloud snapshots preserve completed mock papers but not a running exam or unknown fields", () => {
+  const s = state();
+  const paper = {
+    ...submittedExam,
+    privateValue: "omit",
+    questions: submittedExam.questions.map((q) => ({
+      ...q,
+      internalNote: "omit",
+    })),
+  };
+  assert.deepEqual(
+    studySnapshot({ ...s, mockExam: paper }).mockExam,
+    submittedExam,
+  );
+  assert.deepEqual(
+    studySnapshot({ ...s, mockExam: { ...paper, submitted: false } }),
+    s,
+  );
+  const premature = { ...paper, submitted: false, expired: true };
+  assert.deepEqual(studySnapshot({ ...s, mockExam: premature }), s);
+  const expired = { ...submittedExam, submitted: false, deadline: 1 };
+  assert.deepEqual(studySnapshot({ ...s, mockExam: expired }).mockExam, {
+    ...expired,
+    expired: true,
+  });
+  const archived = studySnapshot({ ...s, mockExam: expired }).mockExam;
+  assert.equal(finished(archived, 0), true);
+  assert.equal(chooseAnswer(archived, 1, 1, 0), archived);
+  assert.equal(
+    studySnapshot({ ...s, mockExam: premature }, { trustArchivedExpiry: true })
+      .mockExam.submitted,
+    false,
+  );
+  assert.throws(
+    () => studySnapshot({ ...s, mockExam: { ...paper, answers: [2, null] } }),
+    /Invalid workspace/,
+  );
+});
+
+test("a fast device cannot silently save a backup missing its expired result", async () => {
+  const paper = { ...submittedExam, submitted: false, expired: true };
+  const deps = {
+    requireMax: async () => ({ account: "owner" }),
+    store: {
+      save() {
+        assert.fail("partial backup written");
+      },
+    },
+  };
+  const response = await call(
+    { action: "save", workspace: { ...state(), mockExam: paper } },
+    deps,
+  );
+  assert.equal(response.status, 409);
+  assert.ok((await response.json()).retryAfterMs > 0);
+  const stored = [];
+  deps.store.save = (_account, s) => {
+    stored.push(s);
+    return { created: true };
+  };
+  const elapsed = { ...paper, deadline: 1 };
+  assert.equal(
+    (
+      await call(
+        { action: "save", workspace: { ...state(), mockExam: elapsed } },
+        deps,
+      )
+    ).status,
+    200,
+  );
+  assert.deepEqual(stored[0].mockExam, elapsed);
 });
 
 test("cloud snapshots are allowlisted and reject invalid imports before writing", async () => {
@@ -227,6 +385,45 @@ test(
       await db.query(sql);
       await db.query(sql);
       const store = postgresCloudStore(db);
+      const deps = {
+        requireMax: async () => ({ account: "exam-owner" }),
+        store,
+      };
+      const deviceA = { ...state(), mockExam: submittedExam };
+      assert.equal(
+        (await call({ action: "save", workspace: deviceA }, deps)).status,
+        200,
+      );
+      const versions = await (await call({ action: "backups" }, deps)).json();
+      const response = await call(
+        { action: "restore", id: versions.rows[0].id },
+        deps,
+      );
+      assert.equal(response.status, 200);
+      const deviceB = studySnapshot((await response.json()).workspace);
+      assert.deepEqual(deviceB.mockExam, deviceA.mockExam);
+      assert.deepEqual(grade(deviceB.mockExam), {
+        correct: 1,
+        skipped: 1,
+        percent: 50,
+        letter: "F",
+      });
+      // The older capture finishes last after waiting for the server's exam clock.
+      const delayed = { ...deviceA, name: "before newer edits" };
+      const epoch = await (await call({ action: "epoch" }, deps)).json();
+      const earlierCapture = String(epoch.capturedAt - 60_000);
+      const late = await call({ action: "save", workspace: delayed }, deps, {
+        "x-archive-captured-at": earlierCapture,
+      });
+      assert.equal(late.status, 200);
+      const ordered = await store.backups("exam-owner", null);
+      assert.equal(ordered.rows[0].id, versions.rows[0].id);
+      const previous = await store.backups("exam-owner", ordered.rows[0].id);
+      assert.equal(previous.rows.length, 1);
+      assert.deepEqual(
+        await store.read("exam-owner", previous.rows[0].id),
+        delayed,
+      );
       const original = { ...state(), classicCardOffsets: { larger: 4, x: 8 } };
       assert.deepEqual(await store.save("reordered", original, "0"), {
         created: true,

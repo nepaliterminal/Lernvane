@@ -128,8 +128,8 @@ function json(value, status = 200, extra = {}) {
   return Response.json(value, { status, headers: privateHeaders(extra) });
 }
 
-function throttle(request) {
-  const ip =
+function throttle(request, clientIp) {
+  const ip = clientIp ||
     request.headers.get("x-vercel-forwarded-for") ||
     request.headers.get("x-real-ip") ||
     "local";
@@ -143,13 +143,13 @@ function throttle(request) {
   return previous.count <= 10;
 }
 
-export async function handleSecurity(request, env = process.env) {
+export async function handleSecurity(request, env = process.env, clientIp) {
   const setup = configuration(env);
   if (!setup.ready)
     return json(
       {
         error:
-          "Website protection is not configured. The owner must set the three server-only Cramly secrets in Vercel.",
+          "Website protection is not configured. The owner must set the three server-only Cramly secrets on the host.",
         configured: false,
       },
       503,
@@ -205,7 +205,7 @@ export async function handleSecurity(request, env = process.env) {
   }
   const { action } = body;
   if (action === "site-login" || action === "admin-login") {
-    if (!throttle(request))
+    if (!throttle(request, clientIp))
       return json(
         { error: "Too many sign-in attempts. Try again in 10 minutes." },
         429,

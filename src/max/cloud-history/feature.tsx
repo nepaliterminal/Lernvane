@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Archive, CloudUpload, History } from "lucide-react";
 import type { MaxToolProps } from "../../maxTools";
 import { studySnapshot } from "./snapshot";
+import { scheduleBackup } from "./expiry.js";
 import {
   backupBody,
   cloud,
@@ -17,6 +18,7 @@ const problem = (e: unknown) =>
 
 export function Background({ s, user, notify }: MaxToolProps) {
   const automatic = useAutomatic(user.uid);
+  const previousExam = useRef(s.mockExam);
   const last = useRef({ body: "", at: 0 });
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -28,33 +30,43 @@ export function Background({ s, user, notify }: MaxToolProps) {
       window.removeEventListener("focus", refresh);
     };
   }, []);
+  const lifetime = useRef<AbortController | null>(null);
   useEffect(() => {
-    if (!automatic) {
-      last.current = { body: "", at: 0 };
-      return;
-    }
-    const abort = new AbortController();
-    const timer = window.setTimeout(
-      async () => {
-        try {
-          const body = backupBody(s, user.uid);
-          if (body === last.current.body) return;
-          await upload(user, body, abort.signal);
-          if (!abort.signal.aborted) {
-            last.current = { body, at: Date.now() };
-            window.dispatchEvent(new Event(saved));
-          }
-        } catch (e) {
-          if (!abort.signal.aborted)
-            notify("Automatic backup didn’t finish: " + problem(e));
+    last.current = { body: "", at: 0 };
+    if (!automatic) return;
+    const controller = new AbortController();
+    lifetime.current = controller;
+    return () => {
+      controller.abort();
+      lifetime.current = null;
+    };
+  }, [automatic, user]);
+  useEffect(() => {
+    const signal = lifetime.current?.signal;
+    const previous = previousExam.current;
+    previousExam.current = s.mockExam;
+    async function save() {
+      if (!signal || signal.aborted) return;
+      try {
+        const body = backupBody(s, user.uid);
+        if (body === last.current.body) return;
+        await upload(user, body, signal, true);
+        if (!signal.aborted) {
+          last.current = { body, at: Date.now() };
+          window.dispatchEvent(new Event(saved));
         }
-      },
+      } catch (e) {
+        if (!signal.aborted)
+          notify("Automatic backup didn’t finish: " + problem(e));
+      }
+    }
+    return scheduleBackup(
+      automatic && !!signal,
+      previous,
+      s.mockExam,
+      save,
       Math.max(8000, last.current.at + 60000 - Date.now()),
     );
-    return () => {
-      clearTimeout(timer);
-      abort.abort();
-    };
   }, [automatic, s, user, notify, retry]);
   return null;
 }
@@ -279,7 +291,11 @@ function ArchivePanel({ s, user, restoreBackup }: MaxToolProps) {
                           signal,
                         );
                         if (!signal.aborted)
-                          restoreBackup(studySnapshot(data.workspace));
+                          restoreBackup(
+                            studySnapshot(data.workspace, {
+                              trustArchivedExpiry: true,
+                            }),
+                          );
                       })
                     }
                   >

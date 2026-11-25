@@ -1,29 +1,12 @@
 import { createServer } from "node:http";
-import { readFile, stat } from "node:fs/promises";
-import { resolve, relative, extname, dirname } from "node:path";
+import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { handleSecurity, privateHeaders } from "./security.js";
-import { protect } from "./gate.js";
-import { handleBilling } from "./billing.js";
-import { handleCapture } from "./max-capture.js";
-import { handleCrams, handleCramsWebhook } from "./crams.js";
-import { handleCloudHistory } from "./cloud-history.js";
-import { BACKUP_REQUEST_BYTES } from "../src/max/cloud-history/snapshot.js";
-import { handleStudyGroups, groupBodyLimit } from "./study-groups.js";
+import { privateHeaders } from "./security.js";
+import { serveApplication } from "./application.js";
+import { readRequestBody } from "./request-body.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../docs");
 const port = Number(process.env.PORT || 4186);
-const types = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".json": "application/json",
-  ".webmanifest": "application/manifest+json",
-};
-
 const server = createServer(async (incoming, outgoing) => {
   try {
     const origin =
@@ -45,64 +28,19 @@ const server = createServer(async (incoming, outgoing) => {
       if (incoming.method === "POST")
         Object.assign(init, { body: incoming, duplex: "half" });
     } else {
-      const chunks = [];
-      const limit =
-        {
-          "/api/crams-webhook": 256 * 1024,
-          "/api/study-groups": groupBodyLimit,
-          "/api/cloud-history": BACKUP_REQUEST_BYTES,
-        }[url.pathname] ?? 8192;
-      let bytes = 0;
-      for await (const chunk of incoming) {
-        bytes += chunk.length;
-        if (bytes > limit) {
-          outgoing.writeHead(413, privateHeaders());
-          outgoing.end("Request too large.");
-          return;
-        }
-        chunks.push(chunk);
+      const body = await readRequestBody(url.pathname, incoming);
+      if (!body) {
+        outgoing.writeHead(413, privateHeaders());
+        outgoing.end("Request too large.");
+        return;
       }
-      if (!["GET", "HEAD"].includes(incoming.method))
-        init.body = Buffer.concat(chunks);
+      if (!["GET", "HEAD"].includes(incoming.method)) init.body = body;
     }
     const request = new Request(url, init);
-    let response = await protect(request);
-    if (!response && url.pathname === "/api/security")
-      response = await handleSecurity(request);
-    if (!response && url.pathname === "/api/billing")
-      response = await handleBilling(request);
-    if (!response && url.pathname === "/api/max-capture")
-      response = await handleCapture(request);
-    if (!response && url.pathname === "/api/crams")
-      response = await handleCrams(request);
-    if (!response && url.pathname === "/api/cloud-history")
-      response = await handleCloudHistory(request);
-    if (!response && url.pathname === "/api/crams-webhook")
-      response = await handleCramsWebhook(request);
-    if (!response && url.pathname === "/api/study-groups")
-      response = await handleStudyGroups(request);
-    if (!response) {
-      let pathname = decodeURIComponent(url.pathname);
-      if (["/", "/admin", "/admin/"].includes(pathname))
-        pathname = "/workspace/index.html";
-      if (pathname.endsWith("/")) pathname += "index.html";
-      const file = resolve(root, "." + pathname);
-      if (relative(root, file).startsWith(".."))
-        response = new Response("Not found.", { status: 404 });
-      else {
-        try {
-          if (!(await stat(file)).isFile()) throw Error();
-          response = new Response(await readFile(file), {
-            headers: privateHeaders({
-              "Content-Type":
-                types[extname(file)] || "application/octet-stream",
-            }),
-          });
-        } catch {
-          response = new Response("Not found.", { status: 404 });
-        }
-      }
-    }
+    const response = await serveApplication(request, {
+      root,
+      clientIp: incoming.socket.remoteAddress || "local",
+    });
     const resultHeaders = Object.fromEntries(response.headers);
     const setCookies = response.headers.getSetCookie();
     if (setCookies.length) resultHeaders["set-cookie"] = setCookies;

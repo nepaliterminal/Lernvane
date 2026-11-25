@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, Volume2 } from "lucide-react";
+import AnswerMarkdown from "../../AnswerMarkdown";
 import type { Note } from "../../model";
 import { askVoiceTutor, type Turn, type TutorAI } from "./requests";
 import { dictate, readAloud, recognitionAPI } from "./speech";
@@ -191,7 +192,7 @@ export default function VoiceTutor({
       {turns.map(({ question, answer }, index) => (
         <div className="answer-block" key={index}>
           <h4 className="max-tutor-text">{question}</h4>
-          <p className="max-tutor-text">{answer}</p>
+          <AnswerMarkdown>{answer}</AnswerMarkdown>
           {canRead && (
             <button
               type="button"

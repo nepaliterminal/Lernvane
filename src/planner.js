@@ -1,3 +1,13 @@
+import { localDay } from "./learning.js";
+
+export function shiftPlannerMonth(day, offset) {
+  const selected = new Date(day + "T12:00:00");
+  const last = new Date(selected);
+  last.setMonth(last.getMonth() + offset + 1, 0);
+  last.setDate(Math.min(selected.getDate(), last.getDate()));
+  return localDay(last);
+}
+
 export function moveAssignment(assignments, original, due) {
   const current = assignments.find((a) => a.id === original.id);
   if (!current)

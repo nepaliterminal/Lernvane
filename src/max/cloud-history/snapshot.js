@@ -8,7 +8,7 @@ const rows = (items, keys) =>
       keys.filter((k) => item[k] !== undefined).map((k) => [k, item[k]]),
     ),
   );
-export function studySnapshot(value) {
+export function studySnapshot(value, { trustArchivedExpiry = false } = {}) {
   const s = value;
   if (
     !s ||
@@ -27,7 +27,31 @@ export function studySnapshot(value) {
       !Object.values(offsets).every((n) => Number.isSafeInteger(n) && n >= 0))
   )
     throw Error("Invalid classic import progress.");
+  const exam = s.mockExam;
+  const expired =
+    exam &&
+    !exam.submitted &&
+    (exam.deadline <= Date.now() ||
+      (trustArchivedExpiry && exam.expired === true));
   return {
+    ...(exam && (exam.submitted || expired)
+      ? {
+          mockExam: {
+            id: exam.id,
+            label: exam.label,
+            submitted: exam.submitted,
+            ...(expired ? { expired: true } : {}),
+            deadline: exam.deadline,
+            answers: exam.answers,
+            questions: rows(exam.questions, [
+              "prompt",
+              "options",
+              "answer",
+              "explanation",
+            ]),
+          },
+        }
+      : {}),
     name: s.name,
     theme: s.theme,
     goal: s.goal,

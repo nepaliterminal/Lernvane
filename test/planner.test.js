@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { moveAssignment } from "../src/planner.js";
+import { moveAssignment, shiftPlannerMonth } from "../src/planner.js";
+
+test("month navigation keeps the selected day within the displayed month", () => {
+  assert.equal(shiftPlannerMonth("2026-12-12", 1), "2027-01-12");
+  assert.equal(shiftPlannerMonth("2027-01-12", -1), "2026-12-12");
+  assert.equal(shiftPlannerMonth("2027-01-31", 1), "2027-02-28");
+  assert.equal(shiftPlannerMonth("2028-03-31", -1), "2028-02-29");
+  assert.equal(shiftPlannerMonth("2026-03-08", 1), "2026-04-08");
+});
 
 const assignment = {
   id: "essay",

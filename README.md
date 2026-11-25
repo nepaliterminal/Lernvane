@@ -17,7 +17,11 @@ npm run preview -- --port 4173
 
 Development and production preview serve the app at `/workspace/`. Vite builds into `docs/workspace/` without overwriting the classic `docs/` files. Vercel serves `docs/` and rewrites `/` to the new workspace. Opening a PR does not change a production deployment.
 
-## Shipping on Vercel
+## Shipping on Netlify Free
+
+Use the [Netlify deployment checklist](NETLIFY.md). Do **not** upload `docs/` to Netlify Drop: a static-only deploy would omit both the password gates and the payment handlers. The Netlify build places private assets inside a Node Function; the public directory contains only a fallback 404.
+
+## Existing Vercel deployment (before cutover)
 
 Only pushes to `main` trigger a Git deployment. Test feature branches locally or in GitHub Actions; don't start manual Vercel previews for routine PR checks.
 
@@ -33,7 +37,7 @@ If Vercel rate-limits a release, leave the current deployment serving and wait f
 
 The hosted site is password protected **on the server**, including classic pages and application assets. Only the app manifest and its three icon files are publicly readable so browsers can install Cramly before sign-in. `/admin` requires a separate owner password. Missing or invalid server configuration fails closed with HTTP 503; there are no default deployment passwords. Plain `npm start` / `npm run preview` are unprotected development tools, not the protected deployment server.
 
-Set these server-only variables in Vercel for each environment you deploy; never prefix them with `VITE_`, commit them, or paste them into chat:
+Set these server-only variables on your host for each environment you deploy; never prefix them with `VITE_`, commit them, or paste them into chat:
 
 | Variable | Purpose |
 | --- | --- |
@@ -57,7 +61,7 @@ For a protected local server using `.env.local`, build first, then run `node --e
 
 | Area | Free | Pro · $5.99/month offer |
 | --- | --- | --- |
-| Workspace | Overview, notes, 5 subjects | Unlimited subjects |
+| Workspace | Overview, notes, 5 subjects | Unlimited subjects, distraction-free note reader with text sizing and section-by-section reading |
 | Flashcards | 100 cards, daily review | Unlimited cards, written recall, printable practice sheets, rating-based spaced repetition, CSV export |
 | Quizzes | Manual creation, scored practice, 5 cloud study sets/day | 100 cloud generations/day fair use, adaptive practice, timed exams |
 | Tutor | 50 messages/day | 500 messages/day and weak-topic context |
@@ -124,6 +128,8 @@ For Max, create a second product with a fixed, licensed US $11.99 monthly price.
 The server verifies Firebase ID tokens and matches a project-scoped account hash in Stripe customer metadata. Stripe is the source of truth: on sign-in, focus and periodic refresh, the server reads the subscription directly; no webhook endpoint or separate billing database is needed. Active subscriptions unlock through the paid period; overdue, paused and canceled subscriptions do not. The return URL itself never grants access.
 
 Billing is limited to 20 Stripe-backed requests per signed-in account per minute per server instance. For a distributed limit, configure a hosting firewall rule for `/api/billing`.
+
+Max members can send one priority support request at a time and read the owner's reply in their Max desk. Owners can answer pending requests under **Max priority support** in the admin dashboard. Apply `scripts/max-support.sql` to the same database as the crams wallet. Each account retains only its latest request and response.
 
 ### Max study groups
 
