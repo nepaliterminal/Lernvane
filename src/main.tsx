@@ -103,6 +103,7 @@ type Context = {
   setPreview: (v: boolean) => void;
   go: (p: string) => void;
   subject: string;
+  setSubject: (id: string) => void;
   notify: (m: string) => void;
   form: (f: FormSpec) => void;
   settings: AISettings;
@@ -672,6 +673,7 @@ function App() {
     },
     go,
     subject,
+    setSubject,
     notify,
     form: (f: FormSpec) => form(f),
     settings,
@@ -1660,8 +1662,18 @@ function Subjects() {
   );
 }
 function Notes() {
-  const { s, set, subject, form, pro, notify, makeSet, runAI, settings } =
-    useApp();
+  const {
+    s,
+    set,
+    subject,
+    setSubject,
+    form,
+    pro,
+    notify,
+    makeSet,
+    runAI,
+    settings,
+  } = useApp();
   const [selected, select] = useState("");
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState("");
@@ -1672,31 +1684,49 @@ function Notes() {
   );
   const note = notes.find((n) => n.id === selected) || notes[0];
   function create() {
-    if (!s.subjects.length) {
-      notify("Create a subject first.");
-      return;
-    }
+    const needsSubject = !s.subjects.length;
     form({
       title: "A fresh page",
+      description: needsSubject
+        ? "Name your first subject here, or keep General study. Both are saved together."
+        : undefined,
       fields: [
         { name: "title", label: "Note title" },
-        subjectField(s, subject === "all" ? undefined : subject),
+        needsSubject
+          ? {
+              name: "firstSubject",
+              label: "First subject",
+              value: "General study",
+            }
+          : subjectField(s, subject === "all" ? undefined : subject),
       ],
       save: (d) => {
+        const title = d.title.trim();
+        if (!title) {
+          notify("Give your note a title.");
+          return;
+        }
         const id = uid();
-        set((old) => ({
-          ...old,
-          notes: [
-            ...old.notes,
-            {
-              id,
-              title: d.title,
-              subject: d.subject,
-              body: "",
-              updated: today(),
-            },
-          ],
-        }));
+        const firstSubject: Subject = {
+          id: uid(),
+          name: d.firstSubject?.trim() || "General study",
+          color: colors[0],
+          exam: "",
+        };
+        set((old) => {
+          const subjects = old.subjects.length ? old.subjects : [firstSubject];
+          const home = subjects.find((x) => x.id === d.subject) || subjects[0];
+          return {
+            ...old,
+            subjects,
+            notes: [
+              ...old.notes,
+              { id, title, subject: home.id, body: "", updated: today() },
+            ],
+          };
+        });
+        if (subject !== "all" && subject !== d.subject) setSubject("all");
+        setSearch("");
         select(id);
       },
     });
