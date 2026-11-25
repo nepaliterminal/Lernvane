@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { MaxToolProps } from "../../maxTools";
 import { readStudyFile } from "../../studyFile";
 import { today, uid } from "../../model";
-import { splitWorksheet, teacherLimits, worksheetRequest } from "./teacher";
+import { splitWorksheet, teacherLimits, worksheetRequest } from "./worksheet";
 
 type Props = Pick<
   MaxToolProps,

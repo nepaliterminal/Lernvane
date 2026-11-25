@@ -12,7 +12,7 @@ import {
   splitWorksheet,
   teacherLimits,
   worksheetRequest,
-} from "../src/max/mock-exams/teacher.ts";
+} from "../src/max/mock-exams/worksheet.ts";
 import { readStudyFile } from "../src/studyFile.ts";
 import { invalidBackupSection } from "../src/backup.ts";
 import { initialState } from "../src/model.ts";
