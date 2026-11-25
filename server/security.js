@@ -159,6 +159,7 @@ export async function handleSecurity(request, env = process.env) {
     return json({
       configured: true,
       site: auth.site,
+      cramsEnabled: !!(auth.site && env.CRAMLY_DATABASE_URL && env.VITE_FIREBASE_PROJECT_ID),
       billingEnabled: !!(
         auth.site &&
         env.STRIPE_SECRET_KEY &&
