@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { practiceWeek } from "../src/practiceWeek.ts";
+import { compareAccuracy, practiceWeek } from "../src/practiceWeek.ts";
+
+test("rounds half-tenth changes consistently in either direction", () => {
+  const a = { correct: 1, questions: 5 };
+  const b = { correct: 5, questions: 16 };
+  assert.match(compareAccuracy(a, b), /11\.3 percentage points lower/);
+  assert.match(compareAccuracy(b, a), /11\.3 percentage points higher/);
+});
 
 const attempt = (date, correct, total, subject = "a") => ({
   date,

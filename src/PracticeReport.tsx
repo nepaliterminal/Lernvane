@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import type { State } from "./model";
-import { practiceWeek } from "./practiceWeek";
+import { compareAccuracy, practiceWeek } from "./practiceWeek";
 
 function dateLabel(iso: string) {
   return new Date(iso + "T12:00:00").toLocaleDateString(undefined, {
@@ -25,12 +25,6 @@ export default function PracticeReport({
     () => practiceWeek(state.attempts, today, subject),
     [state.attempts, today, subject],
   );
-  const delta =
-    current.questions && previous.questions
-      ? 100 *
-        (current.correct / current.questions -
-          previous.correct / previous.questions)
-      : null;
   return (
     <details className="pro-report">
       <summary>
@@ -110,20 +104,7 @@ export default function PracticeReport({
         </tbody>
       </table>
       <p className="pro-report-note">
-        {delta === null
-          ? !current.quizzes
-            ? "No quiz attempts in the latest period. Finish a quiz to add a result here."
-            : "No quiz attempts in the previous period to compare with."
-          : delta === 0
-            ? "Your accuracy is unchanged across these periods."
-            : "Quiz accuracy is " +
-              (Math.abs(delta) < 0.1
-                ? "less than 0.1"
-                : Number(Math.abs(delta).toFixed(1))) +
-              " percentage point" +
-              (Number(Math.abs(delta).toFixed(1)) === 1 ? "" : "s") +
-              (delta > 0 ? " higher" : " lower") +
-              " than in the previous period."}
+        {compareAccuracy(current, previous)}
       </p>
     </details>
   );
