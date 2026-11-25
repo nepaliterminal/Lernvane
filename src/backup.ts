@@ -3,13 +3,22 @@ type Check = (value: unknown) => boolean;
 const string: Check = (value) => typeof value === "string";
 const bool: Check = (value) => typeof value === "boolean";
 const finite: Check = Number.isFinite;
-const day: Check = (value) => {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))
-    return false;
-  const date = new Date(value + "T00:00:00Z");
+const calendarDate = (iso: string) => {
+  const date = new Date(iso + "T00:00:00Z");
   return (
-    Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+    Number.isFinite(date.getTime()) && date.toISOString().split("T")[0] === iso
   );
+};
+const day: Check = (value) =>
+  typeof value === "string" &&
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  calendarDate(value);
+const cardDue: Check = (value) => {
+  if (day(value)) return true;
+  // Long review intervals can produce five- or six-digit years in dateIn().
+  if (typeof value !== "string" || !/^[1-9]\d{4,5}-\d{2}-\d{2}$/.test(value))
+    return false;
+  return calendarDate("+" + value.padStart(12, "0"));
 };
 const optional =
   (check: Check): Check =>
@@ -85,7 +94,7 @@ const collections: Record<string, Check> = {
     ...studyItem,
     front: string,
     back: string,
-    due: day,
+    due: cardDue,
     interval: finite,
     reviews: finite,
   }),

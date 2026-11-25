@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { initialState } from "../src/model.ts";
+import { initialState, dateIn } from "../src/model.ts";
+import { nextReview } from "../src/learning.js";
 import { invalidBackupSection } from "../src/backup.ts";
 
 const item = { id: "1", subject: "math" };
@@ -68,6 +69,21 @@ const full = {
 test("empty and populated workspaces support historical optional fields", () => {
   assert.equal(invalidBackupSection(initialState()), undefined);
   assert.equal(invalidBackupSection(full), undefined);
+});
+test("a long Pro review interval still produces a restorable card", () => {
+  let interval = 0;
+  for (let i = 0; i < 16; i++) interval = nextReview(interval, "easy", true);
+  const card = {
+    ...full.cards[0],
+    due: dateIn(interval),
+    interval,
+    reviews: 16,
+  };
+  assert.equal(invalidBackupSection({ ...full, cards: [card] }), undefined);
+  assert.equal(
+    invalidBackupSection({ ...full, cards: [{ ...card, due: "12345-02-30" }] }),
+    "cards",
+  );
 });
 test("attempts require a nonempty quiz and a possible score", () => {
   for (const [correct, total] of [
