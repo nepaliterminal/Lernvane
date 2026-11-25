@@ -1,0 +1,73 @@
+.focus-reader {
+  width: min(50rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: 90dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+.focus-reader::backdrop {
+  background: rgb(12 21 30 / 72%);
+}
+.reader-shell {
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(14px, 3vw, 30px);
+}
+.reader-header,
+.reader-options,
+.reader-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.reader-header,
+.reader-nav {
+  justify-content: space-between;
+}
+.reader-header > div {
+  min-width: 0;
+}
+.reader-header h2 {
+  margin: 3px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reader-header p {
+  margin: 0;
+}
+.reader-options {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.reader-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.reader-options input {
+  width: auto;
+}
+.reader-text {
+  overflow: auto;
+  overscroll-behavior: contain;
+  font: 1.2rem/1.75 var(--reading);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 14px 3px;
+}
+.reader-text.reader-large {
+  font-size: 1.55rem;
+}
+.reader-nav {
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
