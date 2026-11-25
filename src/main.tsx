@@ -93,7 +93,7 @@ type Field = {
 type FormSpec = {
   title: string;
   fields: Field[];
-  save: (data: Record<string, string>) => void;
+  save: (data: Record<string, string>) => void | Promise<string | void>;
   description?: string;
 };
 type Usage = Record<string, Record<string, number>>;
@@ -106,6 +106,7 @@ type Context = {
   setPreview: (v: boolean) => void;
   go: (p: string, destination?: StudyDestination) => void;
   subject: string;
+  setSubject: (id: string) => void;
   notify: (m: string) => void;
   form: (f: FormSpec) => void;
   settings: AISettings;
@@ -416,6 +417,7 @@ function App() {
       rawSet((old) => {
         if (identity !== workspace.current) return old;
         const next = fn(old);
+        if (next === old) return old;
         try {
           localStorage.setItem(key, JSON.stringify(next));
         } catch {
@@ -682,6 +684,7 @@ function App() {
     },
     go,
     subject,
+    setSubject,
     notify,
     form: (f: FormSpec) => form(f),
     settings,
@@ -1053,6 +1056,7 @@ function App() {
   );
 }
 function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
+  const [error, setError] = useState("");
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const opener = document.activeElement;
@@ -1071,15 +1075,16 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
       aria-labelledby="form-dialog-title"
     >
       <form
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          spec.save(
+          const message = await spec.save(
             Object.fromEntries(new FormData(e.currentTarget)) as Record<
               string,
               string
             >,
           );
-          close();
+          if (message) setError(message);
+          else close();
         }}
       >
         <div className="section-head">
@@ -1132,6 +1137,7 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
             )}
           </label>
         ))}
+        {error && <p role="alert">{error}</p>}
         <div className="dialog-actions">
           <button type="button" onClick={close}>
             Cancel
@@ -1686,8 +1692,18 @@ function Subjects() {
   );
 }
 function Notes({ initialId }: { initialId: string }) {
-  const { s, set, subject, form, pro, notify, makeSet, runAI, settings } =
-    useApp();
+  const {
+    s,
+    set,
+    subject,
+    setSubject,
+    form,
+    pro,
+    notify,
+    makeSet,
+    runAI,
+    settings,
+  } = useApp();
   const [selected, select] = useState(initialId);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState("");
@@ -1698,32 +1714,74 @@ function Notes({ initialId }: { initialId: string }) {
   );
   const note = notes.find((n) => n.id === selected) || notes[0];
   function create() {
-    if (!s.subjects.length) {
-      notify("Create a subject first.");
-      return;
-    }
+    const needsSubject = !s.subjects.length;
     form({
       title: "A fresh page",
+      description: needsSubject
+        ? "Name your first subject here, or keep General study. Both are saved together."
+        : undefined,
       fields: [
         { name: "title", label: "Note title" },
-        subjectField(s, subject === "all" ? undefined : subject),
+        needsSubject
+          ? {
+              name: "firstSubject",
+              label: "First subject",
+              value: "General study",
+            }
+          : subjectField(s, subject === "all" ? undefined : subject),
       ],
-      save: (d) => {
+      save: async (d) => {
+        const title = d.title.trim();
+        if (!title) return "Give your note a title.";
+        const name = d.firstSubject?.trim() || "General study";
+        const firstSubject = {
+          id: uid(),
+          name,
+          color: colors[0],
+          exam: "",
+        };
         const id = uid();
-        set((old) => ({
-          ...old,
-          notes: [
-            ...old.notes,
-            {
-              id,
-              title: d.title,
-              subject: d.subject,
-              body: "",
-              updated: today(),
-              editedAt: Date.now(),
-            },
-          ],
-        }));
+        const error = await new Promise<string | void>((resolve) => {
+          set((old) => {
+            const existing = old.subjects.find((x) =>
+              needsSubject
+                ? x.name.toLowerCase() === name.toLowerCase()
+                : x.id === d.subject,
+            );
+            if (!existing && !needsSubject) {
+              resolve(
+                "This subject was removed. Reopen New note to choose another.",
+              );
+              return old;
+            }
+            if (!existing && !pro && old.subjects.length >= 5) {
+              resolve(
+                "Free includes 5 subjects. Enter the name of an existing subject.",
+              );
+              return old;
+            }
+            const home = existing ?? firstSubject;
+            resolve();
+            return {
+              ...old,
+              subjects: existing ? old.subjects : [...old.subjects, home],
+              notes: [
+                ...old.notes,
+                {
+                  id,
+                  title,
+                  subject: home.id,
+                  body: "",
+                  updated: today(),
+                  editedAt: Date.now(),
+                },
+              ],
+            };
+          });
+        });
+        if (error) return error;
+        if (subject !== "all" && subject !== d.subject) setSubject("all");
+        setSearch("");
         select(id);
       },
     });
