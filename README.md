@@ -107,7 +107,7 @@ Billing is limited to 20 Stripe-backed requests per signed-in account per minute
 
 ### Crams wallet and one-time top-ups
 
-In the workspace, open **Crams** and sign in with Google. Completing a distinct quiz earns 5 crams (first 3 per UTC day); finishing a focus timer earns 1 per minute (up to 60/day). Continuing a streak earns another 5 once per day. Quizzes are reported by the local study UI, not independently graded by the server; the server enforces daily caps and elapsed focus time. Rewards aren’t backfilled from local backups or guest activity. Free and Pro earn at the same rate; Max is not enabled.
+In the workspace, open **Crams** and sign in with Google. After answering every practice question, solve an optional bonus question to earn 5 crams (once per distinct quiz, first 3 per UTC day). Practice scores stay on your device: a local score alone never earns currency. The server issues and grades the single-use bonus question, enforces daily caps, and checks elapsed focus time. Finishing a focus timer earns 1 cram per minute (up to 60/day). Continuing a streak earns another 5 once per day. Rewards aren’t backfilled from local backups or guest activity. Free and Pro earn at the same rate; Max is not enabled.
 
 Forest and Lilac themes cost 80 crams each. A 30-cram freeze bridges one missed study day; only one can be equipped. After the normal daily allowance, students can confirm 5 crams per successful tutor message or 10 per successful cloud-generated quiz. Local/fallback generation and failed AI requests do not spend crams.
 

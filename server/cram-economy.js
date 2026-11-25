@@ -1,4 +1,5 @@
 import { SHOP, REWARDS } from "../src/cramCatalog.js";
+import { randomInt, randomUUID } from "node:crypto";
 
 export class WalletError extends Error {
   constructor(message, status = 400) {
@@ -13,6 +14,7 @@ export const emptyWallet = () => ({
   streak: 0,
   lastDay: null,
   quizzes: [],
+  attempt: null,
   focusMinutes: 0,
   focus: null,
 });
@@ -47,21 +49,67 @@ function studyDay(s, now, multiplier) {
   s.focusMinutes = 0;
 }
 
+// The practice quiz is local; only the server-issued bonus question can mint currency.
+async function quizBonus(store, account, body, now, multiplier) {
+  validId(body.id);
+  let bonus;
+  const wallet = await store.change(account, null, (s) => {
+    if (
+      s.lastDay === dayOf(now) &&
+      (s.quizzes.includes(body.id) || s.quizzes.length >= REWARDS.quizzesPerDay)
+    ) {
+      bonus = { status: "limit" };
+      return false;
+    }
+    if (body.action === "quiz-start") {
+      const sessions = randomInt(2, 9),
+        minutes = randomInt(5, 41);
+      const token = randomUUID();
+      s.attempt = {
+        token,
+        quiz: body.id,
+        answer: sessions * minutes,
+        expires: now + 600000,
+      };
+      bonus = {
+        status: "question",
+        token,
+        prompt: `If you study for ${sessions} sessions of ${minutes} minutes each, how many minutes do you study in total?`,
+      };
+      return true;
+    }
+    const attempt = s.attempt;
+    if (
+      !attempt ||
+      attempt.quiz !== body.id ||
+      attempt.token !== body.token ||
+      now >= attempt.expires
+    )
+      throw new WalletError(
+        "This bonus question has expired. Start a new one.",
+        409,
+      );
+    s.attempt = null;
+    if (body.answer !== attempt.answer) {
+      bonus = { status: "incorrect" };
+      return true;
+    }
+    studyDay(s, now, multiplier);
+    s.quizzes.push(body.id);
+    const earned = REWARDS.quiz * multiplier;
+    s.balance += earned;
+    bonus = { status: "earned", earned };
+    return true;
+  });
+  return { ...wallet, bonus };
+}
+
 // A future Max entitlement must come from the server, never the request body.
 export function mutateWallet(store, account, body, now, verifiedPlan = "free") {
   const multiplier = verifiedPlan === "max" ? 2 : 1;
   const { action, id, item, minutes } = body;
-  if (action === "quiz-finished") {
-    validId(id);
-    return store.change(account, null, (s) => {
-      studyDay(s, now, multiplier);
-      if (s.quizzes.includes(id) || s.quizzes.length >= REWARDS.quizzesPerDay)
-        return false;
-      s.quizzes.push(id);
-      s.balance += REWARDS.quiz * multiplier;
-      return true;
-    });
-  }
+  if (action === "quiz-start" || action === "quiz-finished")
+    return quizBonus(store, account, body, now, multiplier);
   if (action === "focus-start" || action === "focus-finished") {
     validId(id);
     return store.change(account, null, (s) => {

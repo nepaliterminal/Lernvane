@@ -88,9 +88,13 @@ import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
 import Crams from "./Crams";
 import { useCrams } from "./useCrams";
+import QuizBonus from "./QuizBonus";
 import { extraAI } from "./cramUsage.js";
 import { chargeStudyResult } from "./paidStudy.js";
-import PaidResults, { paidResultsChanged, type PaidOutput } from "./PaidResults";
+import PaidResults, {
+  paidResultsChanged,
+  type PaidOutput,
+} from "./PaidResults";
 
 type Field = {
   name: string;
@@ -113,8 +117,9 @@ const AI_USAGE_KEY = "cramly:ai-usage";
 type StudyDestination = { noteId?: string; day?: string; subject: string };
 type Context = {
   wallet: ReturnType<typeof useCrams>["wallet"];
+  walletAction: ReturnType<typeof useCrams>["act"];
   reward: (
-    action: "quiz-finished" | "focus-start" | "focus-finished",
+    action: "focus-start" | "focus-finished",
     id: string,
     minutes?: number,
   ) => Promise<void>;
@@ -376,9 +381,7 @@ function App() {
     ...legacy().settings,
     ...readJSON("cramly:ai", {}),
   }));
-  const [usage, setUsage] = useState<Usage>(() =>
-    readJSON(AI_USAGE_KEY, {}),
-  );
+  const [usage, setUsage] = useState<Usage>(() => readJSON(AI_USAGE_KEY, {}));
   const latestUsage = useRef(usage);
   const reservations = useRef<Record<string, number>>({});
   const [access, setAccess] = useState<any>(() =>
@@ -604,11 +607,25 @@ function App() {
         kind,
         crams.wallet.balance,
         (question: string) => window.confirm(question),
-        (body: {action: string; id: string; item: string}, output: PaidOutput) =>
-          chargeStudyResult(localStorage, account!.uid, body.id, output, () => crams.act(body), paidResultsChanged),
+        (
+          body: { action: string; id: string; item: string },
+          output: PaidOutput,
+        ) =>
+          chargeStudyResult(
+            localStorage,
+            account!.uid,
+            body.id,
+            output,
+            () => crams.act(body),
+            paidResultsChanged,
+          ),
       );
       if (settle)
-        return settle as (success: boolean, hasQuiz?: boolean, output?: PaidOutput) => Promise<void>;
+        return settle as (
+          success: boolean,
+          hasQuiz?: boolean,
+          output?: PaidOutput,
+        ) => Promise<void>;
     }
     if (left <= (pending[counter] || 0))
       throw Error(
@@ -655,10 +672,10 @@ function App() {
         throw Error(
           "The workspace changed. Run the request again in this workspace.",
         );
-      output = {kind:"tutor",question:message,reply:result};
+      output = { kind: "tutor", question: message, reply: result };
       return result;
     } finally {
-      await release(!!output,true,output);
+      await release(!!output, true, output);
     }
   }
   async function makeSet(
@@ -715,7 +732,7 @@ function App() {
       }));
       released = true;
       const quiz = { id: uid(), title, subject: sub, questions };
-      await release?.(cloud, questions.length > 0, {kind:"quiz",quiz});
+      await release?.(cloud, questions.length > 0, { kind: "quiz", quiz });
       if (identity !== workspace.current) return;
       set((old) => ({
         ...old,
@@ -725,9 +742,7 @@ function App() {
             ? cards
             : cards.slice(0, Math.max(0, 100 - old.cards.length))),
         ],
-        quizzes: questions.length
-          ? [...old.quizzes, quiz]
-          : old.quizzes,
+        quizzes: questions.length ? [...old.quizzes, quiz] : old.quizzes,
       }));
       notify(
         (cloud
@@ -749,6 +764,7 @@ function App() {
   const ctx = {
     wallet: crams.wallet,
     reward,
+    walletAction: crams.act,
     s,
     set,
     pro,
@@ -787,18 +803,29 @@ function App() {
     "AI studio": <Studio />,
     Crams: (
       <>
-      <Crams
-        crams={crams}
-        enabled={cramsEnabled}
-        signedIn={!!billingUser}
-        signIn={signIn}
-        theme={s.theme}
-        applyTheme={(theme) => set((old) => ({ ...old, theme }))}
-      />
-      {billingUser && <PaidResults key={billingUser.uid} uid={billingUser.uid} act={crams.act} restoreQuiz={quiz => {
-        set(old => old.quizzes.some(q => q.id === quiz.id) ? old : {...old,quizzes:[...old.quizzes,quiz]});
-        go("Quizzes",{subject:quiz.subject || "all"});
-      }} />}
+        <Crams
+          crams={crams}
+          enabled={cramsEnabled}
+          signedIn={!!billingUser}
+          signIn={signIn}
+          theme={s.theme}
+          applyTheme={(theme) => set((old) => ({ ...old, theme }))}
+        />
+        {billingUser && (
+          <PaidResults
+            key={billingUser.uid}
+            uid={billingUser.uid}
+            act={crams.act}
+            restoreQuiz={(quiz) => {
+              set((old) =>
+                old.quizzes.some((q) => q.id === quiz.id)
+                  ? old
+                  : { ...old, quizzes: [...old.quizzes, quiz] },
+              );
+              go("Quizzes", { subject: quiz.subject || "all" });
+            }}
+          />
+        )}
       </>
     ),
     Plans: (
@@ -2173,8 +2200,17 @@ function TypingIndicator({ label = "Cramly is typing" }: { label?: string }) {
   );
 }
 function Studio() {
-  const { s, set, subject, pro, notify, runAI, makeSet, remainingAI, settings } =
-    useApp();
+  const {
+    s,
+    set,
+    subject,
+    pro,
+    notify,
+    runAI,
+    makeSet,
+    remainingAI,
+    settings,
+  } = useApp();
   const [tool, setTool] = useState("tutor");
   const [noteId, setNoteId] = useState("");
   const [message, setMessage] = useState("");
@@ -3254,15 +3290,17 @@ function Flashcards() {
   );
 }
 function Quizzes() {
-  const { s, set, subject, pro, form, notify, reward } = useApp();
+  const { s, set, subject, pro, form, notify, wallet, walletAction } = useApp();
   const [active, setActive] = useState<{
     quiz: Quiz;
     exam: boolean;
     minutes: number;
   } | null>(null);
-  const [result, setResult] = useState<{ right: number; total: number } | null>(
-    null,
-  );
+  const [result, setResult] = useState<{
+    right: number;
+    total: number;
+    bonusId?: string;
+  } | null>(null);
   const [adaptive, setAdaptive] = useState(false);
   const quizzes = s.quizzes.filter(
     (x) => subject === "all" || x.subject === subject,
@@ -3383,9 +3421,14 @@ function Quizzes() {
         ),
       ],
     }));
-    setResult({ right, total: quiz.questions.length });
-    if (answers.length && answers.every((answer) => answer !== null))
-      void reward("quiz-finished", quiz.id);
+    setResult({
+      right,
+      total: quiz.questions.length,
+      bonusId:
+        answers.length && answers.every((answer) => answer !== null)
+          ? quiz.id
+          : undefined,
+    });
     setActive(null);
   }
   if (active)
@@ -3476,6 +3519,13 @@ function Quizzes() {
               Progress, not perfection. Missed questions are saved in your
               mistake bank.
             </p>
+            {wallet && result.bonusId && (
+              <QuizBonus
+                key={result.bonusId}
+                id={result.bonusId}
+                act={walletAction}
+              />
+            )}
           </div>
           <button
             className="icon-button"

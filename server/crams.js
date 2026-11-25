@@ -200,7 +200,11 @@ export async function handleCrams(request, env = process.env, deps = {}) {
         account,
       );
     } else wallet = await mutateWallet(store, account, body, now);
-    return json({ ...summary(wallet, now), topUps: canTopUp(env) });
+    return json({
+      ...summary(wallet, now),
+      topUps: canTopUp(env),
+      ...(wallet.bonus && { bonus: wallet.bonus }),
+    });
   } catch (e) {
     if (e instanceof WalletError) return json({ error: e.message }, e.status);
     return json(

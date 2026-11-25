@@ -86,8 +86,8 @@ export default function Crams({
         <h2>Earn by studying</h2>
         <ul>
           <li>
-            Finish a quiz: {REWARDS.quiz} crams per distinct quiz, up to{" "}
-            {REWARDS.quizzesPerDay} quizzes a day.
+            After a quiz, solve the bonus question: {REWARDS.quiz} crams per
+            distinct quiz, up to {REWARDS.quizzesPerDay} quizzes a day.
           </li>
           <li>
             Finish a focus timer: 1 cram per minute, up to {REWARDS.focusPerDay}{" "}

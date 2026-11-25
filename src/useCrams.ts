@@ -15,6 +15,8 @@ type Action = {
   minutes?: number;
   item?: string;
   pack?: string;
+  token?: string;
+  answer?: number;
 };
 
 async function request(user: User, body: Action) {

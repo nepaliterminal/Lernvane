@@ -300,12 +300,54 @@ test("Stripe return is public and allows only opaque session IDs, never direct c
   assert.match(await html(session.id), /\/\?crams=cs_test_example/);
   assert.doesNotMatch(await html("https://evil.example"), /evil.example/);
 });
+async function completeQuiz(act, id, now = DAY) {
+  const start = await act({ action: "quiz-start", id }, now);
+  if (!start.attempt || start.bonus.status !== "question") return start;
+  return act(
+    {
+      action: "quiz-finished",
+      id,
+      token: start.bonus.token,
+      answer: start.attempt.answer,
+    },
+    now,
+  );
+}
+
+test("quiz credit requires a live account-bound bonus question and a correct answer", async () => {
+  const { act, store, call } = fixture();
+  const id = "q";
+  await assert.rejects(act({ action: "quiz-finished", id }));
+  const start = await act({ action: "quiz-start", id });
+  const finish = {
+    action: "quiz-finished",
+    id,
+    token: start.bonus.token,
+    answer: start.attempt.answer,
+  };
+  await assert.rejects(mutateWallet(store, other, finish, DAY));
+  await assert.rejects(act({ ...finish, id: "different" }));
+  await assert.rejects(act(finish, DAY + 600000));
+  assert.equal((await act({ ...finish, answer: -1 })).balance, 0);
+  await assert.rejects(act(finish));
+  assert.equal((await store.read(account)).lastDay, null);
+  const issued = await (await call({ action: "quiz-start", id })).json();
+  assert.deepEqual(Object.keys(issued.bonus).sort(), [
+    "prompt",
+    "status",
+    "token",
+  ]);
+  assert.equal(issued.attempt, undefined);
+  assert.equal(
+    (await (await call({ action: "status" })).json()).bonus,
+    undefined,
+  );
+});
 test("quiz rewards are bounded by account and UTC day; consecutive study earns one bonus", async () => {
   const { act, store } = fixture();
-  for (const id of ["q1", "q1", "q2", "q3", "q4"])
-    await act({ action: "quiz-finished", id, balance: 9999 });
+  for (const id of ["q1", "q1", "q2", "q3", "q4"]) await completeQuiz(act, id);
   assert.equal((await store.read(account)).balance, 15);
-  await act({ action: "quiz-finished", id: "q1" }, 2 * DAY);
+  await completeQuiz(act, "q1", 2 * DAY);
   assert.equal((await store.read(account)).balance, 25);
   assert.equal((await store.read(account)).streak, 2);
   assert.equal((await store.read(other)).balance, 0);
@@ -332,17 +374,16 @@ test("focus rewards require elapsed server time, only the active timer, and cap 
 
 test("only a server-verified future Max plan doubles study rewards", async () => {
   const { store } = fixture();
-  const action = {
-    action: "quiz-finished",
-    id: "quiz",
-    plan: "max",
-    multiplier: 999,
-  };
-  assert.equal((await mutateWallet(store, account, action, DAY)).balance, 5);
-  assert.equal(
-    (await mutateWallet(store, account, action, 2 * DAY, "max")).balance,
-    25,
-  );
+  const act = (plan) => (body, time) =>
+    mutateWallet(
+      store,
+      account,
+      { ...body, plan: "max", multiplier: 999 },
+      time,
+      plan,
+    );
+  assert.equal((await completeQuiz(act("free"), "quiz")).balance, 5);
+  assert.equal((await completeQuiz(act("max"), "quiz", 2 * DAY)).balance, 25);
 });
 test("purchases reject overdrafts and replays; freeze bridges one day only", async () => {
   const { act, store } = fixture();
@@ -362,13 +403,10 @@ test("purchases reject overdrafts and replays; freeze bridges one day only", asy
   await spend("freeze", "6");
   assert.equal((await store.read(account)).balance, 5);
   assert.deepEqual((await store.read(account)).themes, ["forest"]);
-  await act({ action: "quiz-finished", id: "quiz" }, DAY);
-  const next = await act({ action: "quiz-finished", id: "quiz" }, 3 * DAY);
+  await completeQuiz(act, "quiz", DAY);
+  const next = await completeQuiz(act, "quiz", 3 * DAY);
   assert.equal(next.freeze, false);
   assert.equal(next.streak, 2);
   assert.equal(summary(next, 5 * DAY).streak, 0);
-  assert.equal(
-    (await act({ action: "quiz-finished", id: "quiz" }, 5 * DAY)).streak,
-    1,
-  );
+  assert.equal((await completeQuiz(act, "quiz", 5 * DAY)).streak, 1);
 });
