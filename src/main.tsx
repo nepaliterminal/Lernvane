@@ -69,6 +69,7 @@ import {
 } from "./model";
 import {
   aiAllowance,
+  appendQuizMistakes,
   isCardDue,
   TUTOR_MESSAGES_PER_DAY,
   nextCardIndex,
@@ -3579,13 +3580,7 @@ function Quizzes() {
     set((old) => ({
       ...old,
       attempts: [...old.attempts, attempt],
-      mistakes: [
-        ...old.mistakes,
-        ...wrong.filter(
-          (w) =>
-            !old.mistakes.some((x) => x.question === w.question && !x.resolved),
-        ),
-      ],
+      mistakes: appendQuizMistakes(old.mistakes, wrong),
     }));
     setResult({
       ...attempt,
