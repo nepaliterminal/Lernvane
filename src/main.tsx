@@ -64,9 +64,11 @@ import {
   mastery,
 } from "./model";
 import {
+  aiAllowance,
   nextCardIndex,
   nextReview,
   recentNotes,
+  recordAIUse,
   remaining,
   requiredFinal,
   revisionSchedule,
@@ -114,7 +116,7 @@ type Context = {
   form: (f: FormSpec) => void;
   settings: AISettings;
   setSettings: (s: AISettings) => void;
-  usage: Usage;
+  remainingAI: (kind: string) => number;
   runAI: (kind: string, context: string, message: string) => Promise<string>;
   makeSet: (
     context: string,
@@ -544,27 +546,25 @@ function App() {
       setAuthBusy(false);
     }
   }
+  function remainingAI(kind: string) {
+    return remaining(usage, aiAllowance(kind, pro, account?.uid));
+  }
   function reserve(kind: string) {
-    const left = remaining(usage, kind, pro);
-    if (left - (reservations.current[kind] || 0) <= 0)
+    const allowance = aiAllowance(kind, pro, account?.uid);
+    const { counter } = allowance;
+    const pending = reservations.current;
+    if (remaining(usage, allowance) <= (pending[counter] || 0))
       throw Error(
         "Daily " +
           kind +
           " limit reached. It resets at midnight on this device.",
       );
-    reservations.current[kind] = (reservations.current[kind] || 0) + 1;
-  }
-  function release(kind: string, consume: boolean) {
-    reservations.current[kind] = Math.max(
-      0,
-      (reservations.current[kind] || 1) - 1,
-    );
-    if (consume)
+    pending[counter] = (pending[counter] || 0) + 1;
+    return (consume: boolean) => {
+      pending[counter]--;
+      if (!consume || identity !== workspace.current) return;
       setUsage((old) => {
-        const d = today();
-        const next = {
-          [d]: { ...(old[d] || {}), [kind]: (old[d]?.[kind] || 0) + 1 },
-        };
+        const next = recordAIUse(old, allowance);
         try {
           localStorage.setItem("cramly:ai-usage", JSON.stringify(next));
         } catch {
@@ -572,11 +572,13 @@ function App() {
         }
         return next;
       });
+    };
   }
   async function runAI(kind: string, context: string, message: string) {
     if (!pro && !["tutor"].includes(kind))
       throw Error("This tool requires Cramly Pro.");
-    reserve(kind);
+    const release = reserve(kind);
+    let consume = false;
     try {
       const result = await priority(pro, () =>
         textAI(kind, context, message, settings),
@@ -585,11 +587,10 @@ function App() {
         throw Error(
           "The workspace changed. Run the request again in this workspace.",
         );
-      release(kind, true);
+      consume = true;
       return result;
-    } catch (e) {
-      if (identity === workspace.current) release(kind, false);
-      throw e;
+    } finally {
+      release(consume);
     }
   }
   async function makeSet(
@@ -600,7 +601,8 @@ function App() {
   ) {
     if (!context.trim()) throw Error("Add study notes first.");
     const cloudRequested = settings.provider !== "offline";
-    if (cloudRequested) reserve("quiz");
+    const release = cloudRequested ? reserve("quiz") : null;
+    let cloud = false;
     try {
       const recent = s.attempts.filter((a) => a.subject === sub).slice(-3);
       const ratio = recent.length
@@ -625,8 +627,7 @@ function App() {
         weak,
       );
       if (identity !== workspace.current) return;
-      const cloud = !["offline", "fallback"].includes(result.source);
-      if (cloudRequested) release("quiz", cloud);
+      cloud = !["offline", "fallback"].includes(result.source);
       const questions: Question[] = result.quiz.map((q: any) => ({
         id: uid(),
         prompt: q.question,
@@ -667,14 +668,8 @@ function App() {
       go(questions.length ? "Quizzes" : "Flashcards", {
         subject: sub || "all",
       });
-    } catch (e) {
-      if (
-        identity === workspace.current &&
-        cloudRequested &&
-        reservations.current.quiz
-      )
-        release("quiz", false);
-      throw e;
+    } finally {
+      release?.(cloud);
     }
   }
   const selected = s.subjects.find((x) => x.id === subject);
@@ -695,7 +690,7 @@ function App() {
     form: (f: FormSpec) => form(f),
     settings,
     setSettings,
-    usage,
+    remainingAI,
     runAI,
     makeSet,
   };
@@ -2081,7 +2076,7 @@ function TypingIndicator({ label = "Cramly is typing" }: { label?: string }) {
   );
 }
 function Studio() {
-  const { s, set, subject, pro, notify, runAI, makeSet, usage, settings } =
+  const { s, set, subject, pro, notify, runAI, makeSet, remainingAI, settings } =
     useApp();
   const [tool, setTool] = useState("tutor");
   const [noteId, setNoteId] = useState("");
@@ -2307,7 +2302,7 @@ function Studio() {
               )}
               <div className="toolbar">
                 <span className="muted small">
-                  {remaining(usage, tool === "practice" ? "quiz" : tool, pro)}{" "}
+                  {remainingAI(tool === "practice" ? "quiz" : tool)}{" "}
                   {tool === "tutor" ? "messages" : "requests"} left today
                 </span>
                 <button className="primary" disabled={busy} onClick={run}>
@@ -2532,7 +2527,10 @@ function Plans({
           <div className="price">
             $5.99<span>/ month</span>
           </div>
-          <p>For students who want a personalized learning experience.</p>
+          <p>
+            Upgrade for a full daily AI allowance, even if you’ve used all your
+            Free credits today.
+          </p>
           <button
             className="primary wide"
             disabled={
