@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type { MaxToolProps } from "../../maxTools";
-import { studySnapshot, identifySessions, MAX_BACKUP_BYTES } from "./snapshot";
+import { withSessionIds } from "../../session-history.js";
+import { studySnapshot, MAX_BACKUP_BYTES } from "./snapshot";
 import type { State } from "../../model";
 
 export type User = MaxToolProps["user"];
@@ -63,17 +64,7 @@ export async function cloud<T>(
 }
 
 export function backupBody(s: State, uid: string) {
-  let workspace = studySnapshot(s);
-  if (workspace.sessions.some((session) => !session.id)) {
-    const key = "cramly:max:history-device:" + uid;
-    let device = localStorage.getItem(key);
-    if (!device) {
-      device = crypto.randomUUID();
-      localStorage.setItem(key, device);
-    }
-    workspace = identifySessions(workspace, device);
-  }
-  const data = JSON.stringify(workspace);
+  const data = JSON.stringify(withSessionIds(studySnapshot(s), uid));
   if (new Blob([data]).size > MAX_BACKUP_BYTES)
     throw Error(
       "Cloud backups must be 4 MiB or smaller. Use Settings for a file backup.",

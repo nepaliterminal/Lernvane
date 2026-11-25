@@ -93,6 +93,7 @@ import RecallPractice from "./RecallPractice";
 import { importClassicDecks } from "./classicImport";
 import { noteSearch } from "./noteSearch";
 import { createQuizExitGuard } from "./quizExit";
+import { withSessionIds } from "./session-history.js";
 import { invalidBackupSection } from "./backup";
 import { moveAssignment } from "./planner.js";
 import WrittenRecall from "./WrittenRecall";
@@ -1004,6 +1005,7 @@ function App() {
     ),
     Settings: (
       <Preferences
+        uid={account?.uid ?? "guest"}
         restoreBackup={restoreBackup}
         clearWorkspace={async () => {
           const clear = () => {
@@ -2935,9 +2937,11 @@ function Plans({
   );
 }
 function Preferences({
+  uid,
   clearWorkspace,
   restoreBackup,
 }: {
+  uid: string;
   clearWorkspace: () => void;
   restoreBackup: (next: State) => void;
 }) {
@@ -3104,7 +3108,7 @@ function Preferences({
             onClick={() =>
               saveFile(
                 "cramly-backup-" + today() + ".json",
-                JSON.stringify(withoutTimer(s), null, 2),
+                JSON.stringify(withoutTimer(withSessionIds(s, uid)), null, 2),
                 "application/json",
               )
             }

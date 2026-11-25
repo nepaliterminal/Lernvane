@@ -6,11 +6,13 @@ import pg from "pg";
 import { initialState } from "../src/model.ts";
 import {
   studySnapshot,
-  identifySessions,
   BACKUP_REQUEST_BYTES,
 } from "../src/max/cloud-history/snapshot.js";
 import { handleCloudHistory } from "../server/cloud-history.js";
 import { studyEvents, postgresCloudStore } from "../server/cloud-store.js";
+
+import { withSessionIds } from "../src/session-history.js";
+import { withoutTimer } from "../src/focus-timer.js";
 
 const call = (body, deps, headers) =>
   handleCloudHistory(
@@ -173,14 +175,20 @@ test("a long emoji label still produces PostgreSQL-compatible Unicode", () => {
 test("history identifiers survive restores and distinguish repeated focus sessions", () => {
   const s = state();
   s.sessions.push(...Array(2).fill({ date: "2026-11-24", minutes: 25 }));
-  const a = identifySessions(s, "device-a"),
-    b = identifySessions(s, "device-b");
+  const device = (id) => ({ getItem: () => id, setItem: () => {} });
+  const a = withSessionIds(s, "owner", device("A"));
+  const b = withSessionIds(s, "owner", device("B"));
   const events = studyEvents(a);
   assert.equal(new Set(events.map((e) => e.key)).size, 5);
-  assert.deepEqual(
-    studyEvents(identifySessions(studySnapshot(a), "device-b")),
-    events,
+  const file = JSON.stringify(
+    withoutTimer(withSessionIds(s, "owner", device("A"))),
   );
+  for (const restored of [studySnapshot(a), JSON.parse(file)]) {
+    assert.deepEqual(
+      studyEvents(withSessionIds(restored, "owner", device("B"))),
+      events,
+    );
+  }
   assert.equal(
     new Set([...events, ...studyEvents(b)].map((e) => e.key)).size,
     7,
