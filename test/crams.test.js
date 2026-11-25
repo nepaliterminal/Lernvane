@@ -9,6 +9,7 @@ import { extraAI } from "../src/cramUsage.js";
 import {
   chargeStudyResult,
   clearPaidResults,
+  whenPurchasesIdle,
   resultKey,
 } from "../src/paidStudy.js";
 
@@ -58,7 +59,7 @@ test("paid output is recoverable by the original account after navigation, sign-
   }
 });
 
-test("clearing one workspace removes its paid results even during an in-flight debit", async () => {
+test("workspace reset refuses an in-flight debit and clears only its own results after delivery", async () => {
   const records = new Map([
     [resultKey(other, "keep"), "keep"],
     [resultKey(account, "old"), "old"],
@@ -77,9 +78,20 @@ test("clearing one workspace removes its paid results even during an in-flight d
     account,
     "pending",
     { kind: "tutor" },
-    async () => clearPaidResults(storage, account),
+    async () => {
+      await assert.rejects(
+        async () =>
+          whenPurchasesIdle(account, () => clearPaidResults(storage, account)),
+        /Wait/,
+      );
+    },
     () => {},
   );
+  assert.equal(
+    JSON.parse(storage.getItem(resultKey(account, "pending"))).paid,
+    true,
+  );
+  await whenPurchasesIdle(account, () => clearPaidResults(storage, account));
   assert.deepEqual([...records], [[resultKey(other, "keep"), "keep"]]);
 });
 test("extra AI asks before spending and never debits failed, local, or empty quiz output", async () => {

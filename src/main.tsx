@@ -90,7 +90,11 @@ import Crams from "./Crams";
 import { useCrams } from "./useCrams";
 import QuizBonus from "./QuizBonus";
 import { extraAI } from "./cramUsage.js";
-import { chargeStudyResult, clearPaidResults } from "./paidStudy.js";
+import {
+  chargeStudyResult,
+  clearPaidResults,
+  whenPurchasesIdle,
+} from "./paidStudy.js";
 import PaidResults, {
   paidResultsChanged,
   type PaidOutput,
@@ -882,19 +886,27 @@ function App() {
     ),
     Settings: (
       <Preferences
-        clearWorkspace={() => {
-          const next = { ...initialState(), name: s.name, theme: s.theme };
-          try {
+        clearWorkspace={async () => {
+          const clear = () => {
+            if (workspace.current !== identity) return;
+            const next = { ...initialState(), name: s.name, theme: s.theme };
             if (account) clearPaidResults(localStorage, account.uid);
             localStorage.setItem(key, JSON.stringify(next));
-          } catch {
-            notify("Could not clear local storage. Please try again.");
-            return;
+            workspace.current = { key };
+            rawSet(next);
+            paidResultsChanged();
+            notify("A fresh page. Add a subject to begin.");
+          };
+          try {
+            if (account) await whenPurchasesIdle(account.uid, clear);
+            else clear();
+          } catch (e) {
+            notify(
+              e instanceof Error
+                ? e.message
+                : "Could not clear local storage. Please try again.",
+            );
           }
-          workspace.current = { key };
-          rawSet(next);
-          paidResultsChanged();
-          notify("A fresh page. Add a subject to begin.");
         }}
       />
     ),
