@@ -19,10 +19,12 @@ export function cloudStore(env) {
 
 const hash = (text) => createHash("sha256").update(text).digest("hex");
 const PAGE = 20;
+const label = (value, size) =>
+  value.slice(0, size).replace(/[\uD800-\uDBFF]$/, "");
 
 export function studyEvents(s) {
-  const quizzes = new Map(s.quizzes.map((q) => [q.id, q.title.slice(0, 160)]));
-  const subjects = new Map(s.subjects.map((q) => [q.id, q.name.slice(0, 100)]));
+  const quizzes = new Map(s.quizzes.map((q) => [q.id, label(q.title, 160)]));
+  const subjects = new Map(s.subjects.map((q) => [q.id, label(q.name, 100)]));
   const events = s.attempts.map((a) => ({
     key: hash("quiz:" + a.id),
     day: a.date,

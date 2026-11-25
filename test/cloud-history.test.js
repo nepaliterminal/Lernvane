@@ -160,6 +160,15 @@ test("all actions fail closed or use the authenticated account, never a submitte
   assert.deepEqual(seen, Array(5).fill("actual"));
 });
 
+test("a long emoji label still produces PostgreSQL-compatible Unicode", () => {
+  const s = state();
+  s.quizzes = [{ id: "q", title: "a".repeat(159) + "📚" }];
+  s.subjects = [{ id: "s", name: "b".repeat(99) + "📚" }];
+  const { detail } = studyEvents(s)[0];
+  assert.equal(detail.title, "a".repeat(159));
+  assert.equal(detail.subject, "b".repeat(99));
+});
+
 test("history identifiers survive restores and distinguish repeated focus sessions", () => {
   const s = state();
   s.sessions.push(...Array(2).fill({ date: "2026-11-24", minutes: 25 }));
