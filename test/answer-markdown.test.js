@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import MarkdownBody from "../src/MarkdownBody.ts";
+import AnswerMarkdown from "../src/AnswerMarkdown.ts";
 
 const render = (children) =>
-  renderToStaticMarkup(createElement(MarkdownBody, { children }));
+  renderToStaticMarkup(createElement(AnswerMarkdown, { children }));
 
 test("formats an AI study explanation as semantic Markdown", () => {
   const html = render(
@@ -47,7 +47,7 @@ test("formats an AI study explanation as semantic Markdown", () => {
 test("keeps ordinary multiline answers readable without markup", () => {
   assert.equal(
     render("First line.\nSecond line.\n\nNext paragraph."),
-    "<p>First line.\nSecond line.</p>\n<p>Next paragraph.</p>",
+    '<div class="answer-markdown"><p>First line.\nSecond line.</p>\n<p>Next paragraph.</p></div>',
   );
 });
 

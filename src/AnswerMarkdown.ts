@@ -20,10 +20,10 @@ const components: Components = {
   },
 };
 
-export default memo(function MarkdownBody({ children }: { children: string }) {
-  return createElement(Markdown, {
-    components,
-    remarkPlugins: [remarkGfm],
-    children,
-  });
+export default memo(function AnswerMarkdown({ children }: { children: string }) {
+  return createElement(
+    "div",
+    { className: "answer-markdown" },
+    createElement(Markdown, { components, remarkPlugins: [remarkGfm], children }),
+  );
 });
