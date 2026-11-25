@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { selectablePageText } from "../src/max/chapter-scan/pdfText.ts";
+import { readPageText } from "../src/max/chapter-scan/pdfText.ts";
+
+const skipOCR = () => assert.fail("unexpected OCR");
 
 test("a footer on a scanned chapter page does not suppress OCR", async (t) => {
   const data = new Uint8Array(
@@ -23,8 +25,8 @@ test("a footer on a scanned chapter page does not suppress OCR", async (t) => {
     footer,
   );
   assert.equal(
-    await selectablePageText(mixed, OPS),
-    null,
+    await readPageText(mixed, OPS, async () => "Scanned chapter\n" + footer),
+    "Scanned chapter\n" + footer,
     "OCR the raster body, not just the footer",
   );
 
@@ -33,27 +35,36 @@ test("a footer on a scanned chapter page does not suppress OCR", async (t) => {
     assert.fail("ordinary selectable text must skip image inspection"),
   );
   assert.equal(
-    await selectablePageText(vector, OPS),
+    await readPageText(vector, OPS, skipOCR),
     "Chloroplasts use sunlight to make sugars.",
   );
   assert.equal(
-    await selectablePageText(await pdf.getPage(3), OPS),
+    await readPageText(await pdf.getPage(3), OPS, skipOCR),
     footer,
     "sparse vector-only pages don't need OCR",
   );
   assert.equal(
-    await selectablePageText(await pdf.getPage(4), OPS),
-    null,
+    await readPageText(await pdf.getPage(4), OPS, async () => "Scanning only"),
+    "Scanning only",
     "image-only pages still use OCR",
   );
   assert.equal(
-    await selectablePageText(await pdf.getPage(5), OPS),
+    await readPageText(await pdf.getPage(5), OPS, async () => ""),
     "Exact marginal text",
     "a logo must not replace selectable marginal text with OCR",
+  );
+  assert.equal(
+    await readPageText(
+      await pdf.getPage(5),
+      OPS,
+      async () => "Small scanned excerpt",
+    ),
+    "Small scanned excerpt\n\nExact marginal text",
+    "even small images can contain study text",
   );
   const short = await pdf.getPage(6);
   t.mock.method(short, "getOperatorList", () =>
     assert.fail("short body text should use the fast path"),
   );
-  assert.equal(await selectablePageText(short, OPS), "Exact short body");
+  assert.equal(await readPageText(short, OPS, skipOCR), "Exact short body");
 });
