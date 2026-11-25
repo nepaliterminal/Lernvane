@@ -29,10 +29,16 @@ export function recentNotes(notes) {
     )
     .slice(0, 2);
 }
+export const TUTOR_MESSAGES_PER_DAY = { free: 50, pro: 500 };
 export function aiAllowance(kind, pro, uid) {
   // Unprefixed counters retain the browser's existing Free usage.
   const counter = pro ? `pro:${uid ?? ""}:${kind}` : kind;
-  const limit = kind === "tutor" ? (pro ? 300 : 10) : pro ? 100 : 5;
+  const limit =
+    kind === "tutor"
+      ? TUTOR_MESSAGES_PER_DAY[pro ? "pro" : "free"]
+      : pro
+        ? 100
+        : 5;
   return { counter, limit };
 }
 export function remaining(usage, { counter, limit }, date = localDay()) {

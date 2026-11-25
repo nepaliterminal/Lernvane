@@ -65,6 +65,7 @@ import {
 } from "./model";
 import {
   aiAllowance,
+  TUTOR_MESSAGES_PER_DAY,
   nextCardIndex,
   nextReview,
   recentNotes,
@@ -2218,7 +2219,9 @@ function Studio() {
           title={tools.find((t) => t[0] === tool)?.[1] || "AI tutor"}
           action={
             <Tag color="lavender">
-              {pro ? "Advanced tools" : "10 messages / day"}
+              {pro
+                ? "Advanced tools"
+                : `${TUTOR_MESSAGES_PER_DAY.free} messages / day`}
             </Tag>
           }
         >
@@ -2376,8 +2379,8 @@ function Studio() {
           </Section>
           <div className="notice small">
             {pro
-              ? "Pro fair use: 100 quiz generations, 300 tutor messages and 100 requests per other tool daily. Pro requests go first in this browser’s processing queue."
-              : "Free: 5 AI study sets and 10 tutor messages daily. Local generation does not use your AI allowance."}
+              ? `Pro fair use: 100 quiz generations, ${TUTOR_MESSAGES_PER_DAY.pro} tutor messages and 100 requests per other tool daily. Pro requests go first in this browser’s processing queue.`
+              : `Free: 5 AI study sets and ${TUTOR_MESSAGES_PER_DAY.free} tutor messages daily. Local generation does not use your AI allowance.`}
           </div>
         </div>
       </div>
@@ -2434,7 +2437,7 @@ const freeFeatures = [
   "Basic flashcards (up to 100)",
   "Manual quiz creation",
   "5 AI quiz generations per day",
-  "Basic AI tutor (10 messages/day)",
+  `Basic AI tutor (${TUTOR_MESSAGES_PER_DAY.free} messages/day)`,
   "Pomodoro timer",
   "Daily study goals and streaks",
   "Calendar, planner and assignments",
@@ -2445,7 +2448,7 @@ const freeFeatures = [
 const proFeatures = [
   "Unlimited subjects and flashcards",
   "AI quiz generation (100/day fair use)",
-  "Advanced AI tutor (300 messages/day)",
+  `Advanced AI tutor (${TUTOR_MESSAGES_PER_DAY.pro} messages/day)`,
   "PDF and textbook uploads",
   "AI study guides and note summaries",
   "AI essay reviewer",
