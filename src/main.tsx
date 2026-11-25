@@ -91,6 +91,7 @@ import { plannerCalendar } from "./plannerCalendar";
 import RecallPractice from "./RecallPractice";
 import { importClassicDecks } from "./classicImport";
 import { noteSearch } from "./noteSearch";
+import { removeNote, undoNoteDeletion, type RemovedNote } from "./noteDeletion";
 import { invalidBackupSection } from "./backup";
 import { moveAssignment } from "./planner.js";
 import WrittenRecall from "./WrittenRecall";
@@ -2018,7 +2019,38 @@ function Notes({ initialId }: { initialId: string }) {
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState("");
   const [editing, setEditing] = useState(false);
+  const [removed, setRemoved] = useState<RemovedNote | null>(null);
   const { matches: notes, note } = noteSearch(s.notes, subject, search, selected, editing);
+  async function deleteNote() {
+    if (
+      !note ||
+      !confirm("Delete this note? You can undo your last deletion until you leave Notes.")
+    ) return;
+    const deleted = await new Promise<RemovedNote | null>((resolve) => {
+      set((current) => {
+        const result = removeNote(current, note.id);
+        resolve(result.removed);
+        return result.state;
+      });
+    });
+    if (deleted) setRemoved(deleted);
+  }
+  async function undoDelete() {
+    if (!removed) return;
+    const error = await new Promise<string | null>((resolve) => {
+      set((current) => {
+        const result = undoNoteDeletion(current, removed);
+        resolve(result.error);
+        return result.state;
+      });
+    });
+    setRemoved(null);
+    if (error) return notify(error);
+    if (subject !== "all" && subject !== removed.note.subject) setSubject("all");
+    select(removed.note.id);
+    setSearch("");
+    setEditing(false);
+  }
   function edit(field: "title" | "body", value: string) {
     if (!note) return;
     select(note.id);
@@ -2213,6 +2245,13 @@ function Notes({ initialId }: { initialId: string }) {
           New note
         </button>
       </div>
+      {removed && (
+        <div className="notice row wrap">
+          <span role="status">Note deleted.</span>
+          <button onClick={undoDelete}>Undo delete</button>
+          <button onClick={() => setRemoved(null)}>Dismiss</button>
+        </div>
+      )}
       <div className="notes-layout">
         <div className="note-list">
           {notes.map((n) => (
@@ -2305,13 +2344,7 @@ function Notes({ initialId }: { initialId: string }) {
               <button
                 className="icon-button danger"
                 aria-label="Delete note"
-                onClick={() => {
-                  if (confirm("Delete this note?"))
-                    set((old) => ({
-                      ...old,
-                      notes: old.notes.filter((n) => n.id !== note.id),
-                    }));
-                }}
+                onClick={deleteNote}
               >
                 <Trash2 size={16} />
               </button>
