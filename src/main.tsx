@@ -129,8 +129,8 @@ type Field = {
   value?: string | number;
   options?: { value: string; label: string }[];
   required?: boolean;
-  min?: number;
-  max?: number;
+  min?: number | string;
+  max?: number | string;
 };
 type FormSpec = {
   title: string;
@@ -3973,15 +3973,33 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
       return;
     }
     form({
-      title: plan ? "Plan a study session" : "Add to your planner",
+      title: exam
+        ? "Plan revision for " + exam.name
+        : plan
+          ? "Plan a study session"
+          : "Add to your planner",
+      description: exam
+        ? "Choose a date from today through the subject exam on " +
+          exam.exam +
+          "."
+        : undefined,
       fields: [
         {
           name: "title",
           label: plan ? "Session intention" : "Assignment or event",
           value: exam ? exam.name + " exam revision" : undefined,
         },
-        subjectField(s, exam?.id || (subject === "all" ? undefined : subject)),
-        { name: "date", label: "Date", type: "date", value: exam ? today() : day },
+        ...(exam
+          ? []
+          : [subjectField(s, subject === "all" ? undefined : subject)]),
+        {
+          name: "date",
+          label: "Date",
+          type: "date",
+          value: exam ? today() : day,
+          min: exam ? today() : undefined,
+          max: exam?.exam,
+        },
         ...(plan
           ? [
               {
@@ -4003,7 +4021,9 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
               },
             ]),
       ],
-      save: (d) =>
+      save: async (d) => {
+        if (exam && (d.date < today() || d.date > exam.exam))
+          return "Choose a revision date from today through the exam.";
         set((old) =>
           plan
             ? {
@@ -4013,7 +4033,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                   {
                     id: uid(),
                     title: d.title,
-                    subject: d.subject,
+                    subject: exam?.id ?? d.subject,
                     date: d.date,
                     minutes: Number(d.minutes),
                     done: false,
@@ -4034,7 +4054,8 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                   },
                 ],
               },
-        ),
+        );
+      },
     });
   }
   return (
@@ -4046,13 +4067,17 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
           New assignment
         </button>
       </div>
-      {pro && <ExamCountdowns
-        subjects={s.subjects.filter((x) => subject === "all" || x.id === subject)}
-        plans={plans}
-        today={today()}
-        plan={(exam) => add(true, exam)}
-        openSubjects={() => go("Subjects")}
-      />}
+      {pro && (
+        <ExamCountdowns
+          subjects={s.subjects.filter(
+            (x) => subject === "all" || x.id === subject,
+          )}
+          plans={plans}
+          today={today()}
+          plan={(exam) => add(true, exam)}
+          openSubjects={() => go("Subjects")}
+        />
+      )}
       <div className="planner-layout">
         <Section
           title={month.toLocaleDateString(undefined, {
@@ -4295,9 +4320,9 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
             </button>
           </div>
           <p className="muted">
-            Export unfinished assignments and sessions from today onward.
-            The file uses your subject filter and imports as all-day events.
-            Later changes won’t sync.
+            Export unfinished assignments and sessions from today onward. The
+            file uses your subject filter and imports as all-day events. Later
+            changes won’t sync.
           </p>
           <button
             onClick={() => {
