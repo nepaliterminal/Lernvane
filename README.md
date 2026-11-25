@@ -103,4 +103,6 @@ Plans uses Stripe-hosted Checkout for **US $5.99/month**. After website sign-in,
 
 The server verifies Firebase ID tokens and matches a project-scoped account hash in Stripe customer metadata. Stripe is the source of truth: on sign-in, focus and periodic refresh, the server reads the subscription directly; no webhook endpoint or separate billing database is needed. Active subscriptions unlock through the paid period; overdue, paused and canceled subscriptions do not. The return URL itself never grants access.
 
+Billing is limited to 20 Stripe-backed requests per signed-in account per minute per server instance. For a distributed limit, configure a hosting firewall rule for `/api/billing`.
+
 For preview only, set `VITE_ENABLE_PRO_PREVIEW=true` when building/serving. Plans then offers an explicit free Pro preview, clearly distinguished from a paid subscription. Ordinary production builds disable it.

@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPair, SignJWT } from "jose";
-import { firebaseAccount, handleBilling } from "../server/billing.js";
+import {
+  billingLimiter,
+  firebaseAccount,
+  handleBilling,
+} from "../server/billing.js";
 import { signToken } from "../server/security.js";
 import { protect } from "../server/gate.js";
 
@@ -19,6 +23,7 @@ const site =
 const account = "fixture-account";
 
 function fixture() {
+  const allowRequest = billingLimiter();
   const f = {
     customers: [],
     subs: [],
@@ -93,6 +98,7 @@ function fixture() {
       config,
       {
         stripe,
+        allowRequest,
         verify: async (t) => {
           assert.equal(t, "fixture");
           return account;
@@ -102,6 +108,20 @@ function fixture() {
   }
   return { f, call, price };
 }
+
+test("excess billing requests stop before Stripe and the window resets", async () => {
+  const { call, f } = fixture();
+  for (let i = 0; i < 20; i++) assert.equal((await call("status")).status, 200);
+  assert.equal((await call("status")).status, 429);
+  assert.equal(f.searches, 20);
+  const allow = billingLimiter();
+  for (let i = 0; i < 20; i++) assert.ok(allow("student", 0));
+  assert.ok(
+    !allow("student", 1) &&
+      allow("another student", 1) &&
+      allow("student", 60000),
+  );
+});
 
 test("verifies a signed Google account token for this Firebase project", async () => {
   const { privateKey, publicKey } = await generateKeyPair("RS256");

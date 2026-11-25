@@ -42,6 +42,22 @@ export async function firebaseAccount(token, project, keys = googleKeys) {
 const json = (value, status = 200) =>
   Response.json(value, { status, headers: privateHeaders() });
 
+export function billingLimiter() {
+  const accounts = new Map();
+  let resetAt = 0;
+  return (account, now = Date.now()) => {
+    if (now >= resetAt) {
+      accounts.clear();
+      resetAt = now + 60000;
+    }
+    const count = accounts.get(account) ?? 0;
+    if (count >= 20 || (!count && accounts.size >= 10000)) return false;
+    accounts.set(account, count + 1);
+    return true;
+  };
+}
+const allowRequest = billingLimiter();
+
 export async function handleBilling(request, env = process.env, deps = {}) {
   if (
     !configuration(env).ready ||
@@ -85,6 +101,11 @@ export async function handleBilling(request, env = process.env, deps = {}) {
   const action = new URL(request.url).searchParams.get("action");
   if (!["status", "checkout", "portal"].includes(action))
     return json({ error: "Unknown billing action." }, 400);
+  if (!(deps.allowRequest ?? allowRequest)(account))
+    return json(
+      { error: "Too many billing requests. Try again in a minute." },
+      429,
+    );
   const stripe =
     deps.stripe ??
     new Stripe(env.STRIPE_SECRET_KEY, { timeout: 8000, maxNetworkRetries: 1 });
