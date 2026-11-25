@@ -23,3 +23,12 @@ export function saveWorkspace(identity, state, storage) {
     return "unavailable";
   }
 }
+
+export function replaceWorkspace(workspace, identity, state, storage) {
+  if (workspace.current !== identity) return "stale";
+  // A failed replacement is not an unsaved edit to the open workspace.
+  const replacement = { ...identity };
+  const outcome = saveWorkspace(replacement, state, storage);
+  if (outcome === "saved") workspace.current = replacement;
+  return outcome;
+}

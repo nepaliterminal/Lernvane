@@ -98,7 +98,7 @@ import PhotoStudy from "./PhotoStudy";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
-import { saveWorkspace } from "./workspace-storage.js";
+import { replaceWorkspace, saveWorkspace } from "./workspace-storage.js";
 import {
   finishTimer,
   idleTimer,
@@ -969,6 +969,26 @@ function App() {
     ),
     Settings: (
       <Preferences
+        restoreBackup={(next) => {
+          if (
+            workspace.current !== identity ||
+            !confirm("Replace this account’s workspace on this device with the backup?")
+          ) return;
+          const outcome = replaceWorkspace(workspace, identity, next);
+          if (outcome === "stale") return;
+          if (outcome !== "saved") {
+            notify(
+              outcome === "conflict"
+                ? "Backup not restored: another tab changed this workspace. Export your current work before reloading."
+                : "Backup not restored: storage is full or unavailable. Your current workspace is unchanged.",
+            );
+            return;
+          }
+          rawSet(next);
+          setSubject("all");
+          setDestination(undefined);
+          notify("Backup restored.");
+        }}
         clearWorkspace={async () => {
           const clear = () => {
             if (workspace.current !== identity) return;
@@ -2906,7 +2926,13 @@ function Plans({
     </>
   );
 }
-function Preferences({ clearWorkspace }: { clearWorkspace: () => void }) {
+function Preferences({
+  clearWorkspace,
+  restoreBackup,
+}: {
+  clearWorkspace: () => void;
+  restoreBackup: (next: State) => void;
+}) {
   const { s, set, settings, setSettings, form, notify, pro } = useApp();
   const [keyDraft, setKeyDraft] = useState(settings.geminiKey);
   async function importLegacy() {
@@ -2942,14 +2968,7 @@ function Preferences({ clearWorkspace }: { clearWorkspace: () => void }) {
         throw Error(
           "This backup exceeds Free limits. Unlock Pro to restore it.",
         );
-      if (
-        confirm(
-          "Replace this account’s workspace on this device with the backup?",
-        )
-      ) {
-        set(() => withoutTimer(parsed));
-        notify("Backup restored.");
-      }
+      restoreBackup(withoutTimer(parsed));
     } catch (e) {
       notify((e as Error).message);
     }
