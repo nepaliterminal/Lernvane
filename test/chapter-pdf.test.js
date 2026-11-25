@@ -46,4 +46,14 @@ test("a footer on a scanned chapter page does not suppress OCR", async (t) => {
     null,
     "image-only pages still use OCR",
   );
+  assert.equal(
+    await selectablePageText(await pdf.getPage(5), OPS),
+    "Exact marginal text",
+    "a logo must not replace selectable marginal text with OCR",
+  );
+  const short = await pdf.getPage(6);
+  t.mock.method(short, "getOperatorList", () =>
+    assert.fail("short body text should use the fast path"),
+  );
+  assert.equal(await selectablePageText(short, OPS), "Exact short body");
 });
