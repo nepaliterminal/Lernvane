@@ -109,6 +109,8 @@ The server verifies Firebase ID tokens and matches a project-scoped account hash
 
 Billing is limited to 20 Stripe-backed requests per signed-in account per minute per server instance. For a distributed limit, configure a hosting firewall rule for `/api/billing`.
 
+Max members can send one priority support request at a time and read the owner's reply in their Max desk. Owners can answer pending requests under **Max priority support** in the admin dashboard. Apply `scripts/max-support.sql` to the same database as the crams wallet. Each account retains only its latest request and response.
+
 ### Crams wallet and one-time top-ups
 
 In the workspace, open **Crams** and sign in with Google. After answering every practice question, solve an optional bonus question to earn 5 crams (once per distinct quiz, first 3 per UTC day). Practice scores stay on your device: a local score alone never earns currency. The server issues and grades the single-use bonus question, enforces daily caps, and checks elapsed focus time. Finishing a focus timer earns 1 cram per minute (up to 60 minutes/day). Continuing a streak earns another 5 once per day. Verified Max subscribers earn twice these amounts, not double purchased top-ups. Rewards aren’t backfilled from local backups or guest activity.

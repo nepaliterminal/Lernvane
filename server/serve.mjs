@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { handleSecurity, privateHeaders } from "./security.js";
 import { protect } from "./gate.js";
 import { handleBilling } from "./billing.js";
+import { handleSupport } from "./max-support.js";
 import { handleCrams, handleCramsWebhook } from "./crams.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../docs");
@@ -55,6 +56,8 @@ const server = createServer(async (incoming, outgoing) => {
         : { body: Buffer.concat(chunks) }),
     });
     let response = await protect(request);
+    if (!response && url.pathname === "/api/max-support")
+      response = await handleSupport(request);
     if (!response && url.pathname === "/api/security")
       response = await handleSecurity(request);
     if (!response && url.pathname === "/api/billing")
