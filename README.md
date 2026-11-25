@@ -125,6 +125,8 @@ The server verifies Firebase ID tokens and matches a project-scoped account hash
 
 Billing is limited to 20 Stripe-backed requests per signed-in account per minute per server instance. For a distributed limit, configure a hosting firewall rule for `/api/billing`.
 
+Max members can send one priority support request at a time and read the owner's reply in their Max desk. Owners can answer pending requests under **Max priority support** in the admin dashboard. Apply `scripts/max-support.sql` to the same database as the crams wallet. Each account retains only its latest request and response.
+
 ### Max study groups
 
 In Max, open **Study groups** to create a private group or enter an owner's invite code. Every member needs Max. Share a snapshot of up to 50 subject flashcards at a time; only card fronts and backs leave your workspace. Friends can reveal answers and submit a group quiz generated from the deck. The scoreboard keeps each member's first score; it does not award crams.

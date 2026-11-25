@@ -2905,7 +2905,7 @@ function Plans({
           </button>
           <p className="small">Billed monthly until canceled. Provider availability and limits still apply.</p>
           <strong>Everything in Pro, plus:</strong>
-          <ul>{["Unlimited tutor messages and AI quiz generations", "Double crams on study rewards", "Black and gold Max desk and badge", "Early access to new Max tools"].map(f => <li key={f}><Check size={15}/>{f}</li>)}</ul>
+          <ul>{["Unlimited tutor messages and AI quiz generations", "Double crams on study rewards", "Black and gold Max desk and badge", "Early access to new Max tools", "Priority support from the Cramly owner"].map(f => <li key={f}><Check size={15}/>{f}</li>)}</ul>
         </section>
       </div>
       <div className="grid-two">

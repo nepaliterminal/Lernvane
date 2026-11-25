@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { handleSecurity, privateHeaders } from "./security.js";
 import { protect } from "./gate.js";
 import { handleBilling } from "./billing.js";
+import { handleSupport } from "./max-support.js";
 import { handleCapture } from "./max-capture.js";
 import { handleCrams, handleCramsWebhook } from "./crams.js";
 import { handleCloudHistory } from "./cloud-history.js";
@@ -67,6 +68,8 @@ const server = createServer(async (incoming, outgoing) => {
     }
     const request = new Request(url, init);
     let response = await protect(request);
+    if (!response && url.pathname === "/api/max-support")
+      response = await handleSupport(request);
     if (!response && url.pathname === "/api/security")
       response = await handleSecurity(request);
     if (!response && url.pathname === "/api/billing")
