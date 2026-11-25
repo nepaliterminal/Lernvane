@@ -1,6 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pickRecallRound } from "../src/recall.ts";
+import { pickRecallRound, recallOptions } from "../src/recall.ts";
+
+test("recall keeps original choices, recovering older entries only from matching quiz questions", () => {
+  const item = { subject: "math", question: "Which is prime?", answer: "2" };
+  const q = { prompt: item.question, options: ["1", "2"], answer: 1 };
+  const quizzes = [
+    { subject: "other", questions: [{ ...q, options: ["4", "2"] }] },
+    { subject: "math", questions: [q] },
+  ];
+  assert.deepEqual(recallOptions(item, quizzes), ["1", "2"]);
+  assert.deepEqual(recallOptions({ ...item, answer: "3" }, quizzes), []);
+  assert.deepEqual(recallOptions({ ...item, options: ["9", "2"] }, quizzes), [
+    "9",
+    "2",
+  ]);
+});
 
 test("recall draws at most five different unresolved entries without changing the bank", () => {
   const bank = Array.from({ length: 12 }, (_, i) => ({

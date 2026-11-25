@@ -3128,6 +3128,7 @@ function Quizzes() {
               subject: quiz.subject,
               question: q.prompt,
               answer: q.options[q.answer],
+              options: q.options,
               explanation: q.explanation,
               resolved: false,
             },
@@ -4114,6 +4115,7 @@ function Mistakes() {
     <RecallPractice
       key={subject}
       items={mistakes}
+      quizzes={s.quizzes}
       subjectName={(id) => subjectName(s, id)}
       resolve={(id) =>
         set((old) => ({

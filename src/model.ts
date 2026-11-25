@@ -58,6 +58,7 @@ export type Mistake = {
   subject: string;
   question: string;
   answer: string;
+  options?: string[];
   explanation: string;
   resolved: boolean;
 };

@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, RotateCcw } from "lucide-react";
-import type { Mistake } from "./model";
-import { pickRecallRound, roundLimit } from "./recall";
+import type { Mistake, Quiz } from "./model";
+import { pickRecallRound, recallOptions, roundLimit } from "./recall";
 import "./recall.css";
 
 export default function RecallPractice({
   items,
+  quizzes,
   subjectName,
   resolve,
   children,
 }: {
   items: Mistake[];
+  quizzes: Quiz[];
   subjectName: (id: string) => string;
   resolve: (id: string) => void;
   children: ReactNode;
@@ -85,7 +87,12 @@ export default function RecallPractice({
             {subjectName(current.subject)} · Question {ratings.size + 1} of{" "}
             {ratings.size + pending.length}
           </p>
-          <RecallQuestion key={current.id} item={current} rate={rate} />
+          <RecallQuestion
+            key={current.id}
+            item={current}
+            options={recallOptions(current, quizzes)}
+            rate={rate}
+          />
         </>
       ) : (
         <>
@@ -104,15 +111,24 @@ export default function RecallPractice({
 
 function RecallQuestion({
   item,
+  options,
   rate,
 }: {
   item: Mistake;
+  options: string[];
   rate: (understood: boolean) => void;
 }) {
   const [answer, setAnswer] = useState("");
   const [revealed, reveal] = useState(false);
   return (
     <div className="recall-question">
+      {options.length > 0 && (
+        <ol type="A" aria-label="Original answer choices">
+          {options.map((option, index) => (
+            <li key={index}>{option}</li>
+          ))}
+        </ol>
+      )}
       <label className="field">
         Your answer (optional)
         <textarea
