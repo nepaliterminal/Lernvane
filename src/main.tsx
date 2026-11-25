@@ -410,6 +410,7 @@ function App() {
       rawSet((old) => {
         if (identity !== workspace.current) return old;
         const next = fn(old);
+        if (next === old) return old;
         try {
           localStorage.setItem(key, JSON.stringify(next));
         } catch {
