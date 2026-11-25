@@ -36,7 +36,7 @@ function oldMatches<T extends { id: string; subject: string }>(
 ) {
   const counts = new Map<string, number>();
   for (const item of items) {
-    if (item.subject !== subject || item.id.startsWith("classic:")) continue;
+    if (item.subject !== subject || /^(classic:|classic-quiz-)/.test(item.id)) continue;
     const key = signature(item);
     counts.set(key, (counts.get(key) || 0) + 1);
   }
@@ -81,7 +81,7 @@ export function importClassicDecks(
         reviews: 0,
       });
     });
-    const id = `classic:${deck.id}:quiz`;
+    const id = `classic-quiz-${deck.id}`;
     if (!deck.quiz?.length || quizIds.has(id)) continue;
     const quiz = {
       id,

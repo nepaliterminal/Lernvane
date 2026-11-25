@@ -32,6 +32,7 @@ test("repeat import preserves edited cards, reviews and original classic data", 
   const { state } = run(fresh());
   assert.equal(state.cards.length, 2);
   assert.equal(state.quizzes.length, 1);
+  assert.match(state.quizzes[0].id, /^[a-zA-Z0-9_-]{1,80}$/);
   state.cards[0] = { ...state.cards[0], back: "Two", reviews: 3, interval: 7 };
   state.quizzes[0].title = "My version";
   assert.equal(run(state).state, state);
