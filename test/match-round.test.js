@@ -45,3 +45,12 @@ test("case and superscripts distinguish scientific units and formulae", () => {
   ];
   assert.deepEqual(ids(makeMatchRound(cards, () => 0.99).prompts), ids(cards));
 });
+
+test("Arabic presentation forms do not yield identical-looking answer choices", () => {
+  const cards = [
+    pair("a", "First", "\uFEFB"),
+    pair("b", "Second", "\u0644\u0627"),
+    pair("c"),
+  ];
+  assert.deepEqual(ids(makeMatchRound(cards).answers), ["c"]);
+});

@@ -2,7 +2,12 @@ import type { Card } from "./model";
 
 type Pair = Pick<Card, "id" | "front" | "back">;
 const normalized = (text: string) =>
-  text.normalize("NFC").trim().replace(/\s+/g, " ");
+  text
+    // Unshape Arabic presentation forms, not case-sensitive units or exponents.
+    .replace(/[\uFB50-\uFDFF\uFE70-\uFEFC]/gu, (form) => form.normalize("NFKC"))
+    .normalize("NFC")
+    .trim()
+    .replace(/\s+/g, " ");
 
 function shuffle<T>(items: T[], random: () => number) {
   const result = items.slice();
