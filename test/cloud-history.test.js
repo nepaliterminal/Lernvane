@@ -172,6 +172,21 @@ test("a long emoji label still produces PostgreSQL-compatible Unicode", () => {
   assert.equal(detail.subject, "b".repeat(99));
 });
 
+test("file export on LAN HTTP works without randomUUID or writable storage", (t) => {
+  t.mock.method(crypto, "randomUUID", () => {
+    throw Error("secure context required");
+  });
+  const s = { ...state(), sessions: [{ date: "2026-11-24", minutes: 25 }] };
+  const blocked = {
+    getItem() {
+      throw Error("storage blocked");
+    },
+  };
+  const file = withSessionIds(s, "lan-user", blocked);
+  assert.match(file.sessions[0].id, /^legacy:[a-f0-9]{32}:/);
+  assert.deepEqual(withSessionIds(s, "lan-user", blocked), file);
+});
+
 test("history identifiers survive restores and distinguish repeated focus sessions", () => {
   const s = state();
   s.sessions.push(...Array(2).fill({ date: "2026-11-24", minutes: 25 }));

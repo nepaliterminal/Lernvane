@@ -1,4 +1,8 @@
 const devices = new Map();
+const newDevice = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) =>
+    n.toString(16).padStart(2, "0"),
+  ).join("");
 
 // File and cloud backups must carry the same IDs when moved between browsers.
 export function withSessionIds(s, uid, storage) {
@@ -7,10 +11,10 @@ export function withSessionIds(s, uid, storage) {
   let device = devices.get(key);
   try {
     storage ??= window.localStorage;
-    device = storage.getItem(key) || device || crypto.randomUUID();
+    device = storage.getItem(key) || device || newDevice();
     storage.setItem(key, device);
   } catch {
-    device ??= crypto.randomUUID();
+    device ??= newDevice();
   }
   devices.set(key, device);
   return identifySessions(s, device);
