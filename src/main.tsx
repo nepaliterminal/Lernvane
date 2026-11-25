@@ -2316,7 +2316,7 @@ function Plans({
       if (isPro(access))
         throw Error("Pro is already active. Keep your code for renewal.");
       if (!code.trim().startsWith("CRAMLY-PRO-"))
-        throw Error("Use a code generated in the admin dashboard.");
+        throw Error("Enter a Pro unlock code from the site owner.");
       const result = await securityRequest("redeem", { code: code.trim() });
       setAccess(result.access);
       setCode("");
@@ -2425,9 +2425,9 @@ function Plans({
             enforcement.
           </p>
           <p className="muted small">
-            New admin-generated codes are verified by the server and saved in an
-            HttpOnly browser cookie. They are shareable until their activation
-            deadline, not single-use purchase licenses.
+            The server verifies your code and saves Pro access in an HttpOnly
+            browser cookie. Codes are shareable until their activation deadline,
+            not single-use purchase licenses.
           </p>
           {import.meta.env.VITE_ENABLE_PRO_PREVIEW === "true" && (
             <button
@@ -2536,15 +2536,10 @@ function Preferences() {
   return (
     <div className="settings-layout">
       <Section title="Make yourself at home">
-        <div className="row admin-actions">
-          <a className="text-link" href="/admin">
-            Admin dashboard <ArrowUpRight size={15} />
-          </a>
-          <button onClick={() => lockWebsite().catch((e) => notify(e.message))}>
-            <Lock size={15} />
-            Lock website
-          </button>
-        </div>
+        <button onClick={() => lockWebsite().catch((e) => notify(e.message))}>
+          <Lock size={15} />
+          Lock website
+        </button>
         <label className="field">
           What should we call you?
           <input

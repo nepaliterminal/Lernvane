@@ -352,7 +352,7 @@ $('unlock-form').addEventListener('submit', async (event) => {
   }
   const code = $('unlock-code').value.trim();
   if (!code.startsWith('CRAMLY-PRO-')) {
-    status.textContent = 'Use a code generated in the admin dashboard.';
+    status.textContent = 'Enter a Pro unlock code from the site owner.';
     return;
   }
   submit.disabled = true;
