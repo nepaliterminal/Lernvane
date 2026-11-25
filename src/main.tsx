@@ -760,6 +760,42 @@ function App() {
     }
   }
   const selected = s.subjects.find((x) => x.id === subject);
+  function restorePaidQuiz(quiz: Quiz) {
+    const existing = s.quizzes.find((q) => q.id === quiz.id);
+    if (existing) {
+      go("Quizzes", { subject: existing.subject });
+      return;
+    }
+    function restore(subject: string) {
+      set((old) =>
+        old.quizzes.some((q) => q.id === quiz.id) ||
+        !old.subjects.some((s) => s.id === subject)
+          ? old
+          : { ...old, quizzes: [...old.quizzes, { ...quiz, subject }] },
+      );
+      go("Quizzes", { subject });
+    }
+    if (s.subjects.some((sub) => sub.id === quiz.subject))
+      return restore(quiz.subject);
+    if (!s.subjects.length) {
+      notify("Create a subject first, then reopen this saved quiz from Crams.");
+      return;
+    }
+    form({
+      title: "Choose a subject for this saved quiz",
+      fields: [
+        {
+          name: "subject",
+          label: "Subject",
+          options: s.subjects.map((sub) => ({
+            value: sub.id,
+            label: sub.name,
+          })),
+        },
+      ],
+      save: (data) => restore(data.subject),
+    });
+  }
   const displayName = account?.name.split(" ")[0] || s.name.trim() || "friend";
   const ctx = {
     wallet: crams.wallet,
@@ -816,14 +852,7 @@ function App() {
             key={billingUser.uid}
             uid={billingUser.uid}
             act={crams.act}
-            restoreQuiz={(quiz) => {
-              set((old) =>
-                old.quizzes.some((q) => q.id === quiz.id)
-                  ? old
-                  : { ...old, quizzes: [...old.quizzes, quiz] },
-              );
-              go("Quizzes", { subject: quiz.subject || "all" });
-            }}
+            restoreQuiz={restorePaidQuiz}
           />
         )}
       </>
