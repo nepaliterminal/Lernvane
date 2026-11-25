@@ -19,7 +19,7 @@ Development and production preview serve the app at `/workspace/`. Vite builds i
 
 ## Website password and owner dashboard
 
-The hosted site is now password protected **on the server**, including classic pages and static assets. `/admin` requires a separate owner password. Missing or invalid server configuration fails closed with HTTP 503; there are no default deployment passwords. Plain `npm start` / `npm run preview` are unprotected development tools, not the protected deployment server.
+The hosted site is password protected **on the server**, including classic pages and application assets. Only the app manifest and its three icon files are publicly readable so browsers can install Cramly before sign-in. `/admin` requires a separate owner password. Missing or invalid server configuration fails closed with HTTP 503; there are no default deployment passwords. Plain `npm start` / `npm run preview` are unprotected development tools, not the protected deployment server.
 
 Set these server-only variables in Vercel for each environment you deploy; never prefix them with `VITE_`, commit them, or paste them into chat:
 
@@ -80,7 +80,18 @@ This remains a static MVP. Data is saved on every edit in local storage, namespa
 
 Classic `cramly:v1` data is never removed. Settings can copy saved classic decks into the first subject; originals remain. Existing access expiry and redeemed-code tracking are retained. Access codes and AI settings remain browser-level, not account-level licenses. Backups contain study data, **not keys or access credentials**. Clearing browser data removes work and local Pro access. There is no server-enforced entitlement, cloud backup or cross-device subscription. Technical users can reset client limits; they are not secure billing enforcement.
 
-Focus timing uses a wall-clock deadline so a suspended Safari tab catches up. Keep the workspace open until completion is logged; closing/reloading ends the timer. iPhone: open in Safari → Share → Add to Home Screen. No service worker is registered; an internet connection is required to load the app.
+Focus timing uses a wall-clock deadline so a suspended Safari tab catches up. Keep the workspace open until completion is logged; closing/reloading ends the timer.
+
+## Install Cramly as a web app
+
+Open your HTTPS Cramly site in a browser, rather than a messaging app's embedded browser:
+
+- **Android Chrome:** open the three-dot menu, choose **Add to Home screen**, then **Install**. Some Chrome versions show **Install app** directly.
+- **iPhone Safari:** open **Share**, choose **Add to Home Screen**, keep **Open as Web App** enabled if shown, then tap **Add**.
+
+Launch Cramly from its new icon. The installed app opens the study workspace in its own window, and the website/admin passwords still apply. Sign in again if prompted. Study data stays local to the browser or installed app you use; Google sign-in does not sync it.
+
+The manifest and icons are available before sign-in; study pages, scripts, runtime configuration, and admin tools remain protected. No service worker is registered and no private pages are cached for offline use; an internet connection is required to load the app.
 
 ## Billing and preview
 
