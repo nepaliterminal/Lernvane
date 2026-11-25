@@ -2,27 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
-import {
-  combineScanText,
-  readPageText,
-} from "../src/max/chapter-scan/pdfText.ts";
+import { readPageText } from "../src/max/chapter-scan/pdfText.ts";
 
 const skipOCR = () => assert.fail("unexpected OCR");
-
-test("mixed-page OCR retains distinct headings and doesn't repeat partially read margins", () => {
-  assert.equal(
-    combineScanText("RNA", "Cells produce mRNA.", ""),
-    "RNA\n\nCells produce mRNA.",
-  );
-  assert.equal(
-    combineScanText(
-      "Chapter 2\nRNA",
-      "RNA\n\nCells produce mRNA.\n\nPage 7",
-      "Biology\nPage 7",
-    ),
-    "Chapter 2 RNA\n\nCells produce mRNA.\n\nBiology Page 7",
-  );
-});
 
 test("a footer on a scanned chapter page does not suppress OCR", async (t) => {
   const data = new Uint8Array(
@@ -30,7 +12,14 @@ test("a footer on a scanned chapter page does not suppress OCR", async (t) => {
       new URL("./fixtures/chapter-text-layers.pdf", import.meta.url),
     ),
   );
-  const task = getDocument({ data, isEvalSupported: false });
+  const task = getDocument({
+    data,
+    isEvalSupported: false,
+    standardFontDataUrl: new URL(
+      "../node_modules/pdfjs-dist/standard_fonts/",
+      import.meta.url,
+    ).pathname,
+  });
   t.after(() => task.destroy());
   const pdf = await task.promise;
   const mixed = await pdf.getPage(1);
@@ -43,9 +32,41 @@ test("a footer on a scanned chapter page does not suppress OCR", async (t) => {
     footer,
   );
   assert.equal(
-    await readPageText(mixed, OPS, async () => "Scanned chapter\n" + footer),
-    "Scanned chapter\n\n" + footer,
-    "OCR the raster body, not just the footer",
+    await readPageText(mixed, OPS, async (mask) => {
+      const viewport = mixed.getViewport({ scale: 2 });
+      const { context } = pdf.canvasFactory.create(
+        viewport.width,
+        viewport.height,
+      );
+      await mixed.render({ canvasContext: context, viewport }).promise;
+      const footerInk = () =>
+        context
+          .getImageData(0, viewport.height - 100, viewport.width, 100)
+          .data.some((v) => v < 128);
+      const raster = () =>
+        Buffer.from(context.getImageData(0, 200, viewport.width, 1000).data);
+      assert.equal(
+        footerInk(),
+        true,
+        "precondition: selectable footer rendered",
+      );
+      const before = raster();
+      assert.ok(before.includes(0), "precondition: raster contains ink");
+      mask(context, viewport);
+      assert.equal(
+        footerInk(),
+        false,
+        "OCR never sees vector footer pixels, regardless of line wrapping",
+      );
+      assert.deepEqual(
+        raster(),
+        before,
+        "no pixels in the scanned excerpt were erased",
+      );
+      return "A body line can repeat a footer.\n\n" + footer;
+    }),
+    "A body line can repeat a footer.\n\n" + footer + "\n\n" + footer,
+    "equal body and footer lines remain distinct",
   );
 
   const vector = await pdf.getPage(2);

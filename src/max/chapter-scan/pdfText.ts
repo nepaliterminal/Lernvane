@@ -1,39 +1,15 @@
-import type { PDFPageProxy, OPS } from "pdfjs-dist";
+import type { PDFPageProxy, OPS, PageViewport } from "pdfjs-dist";
 import { unwrapPage } from "../../photo.ts";
 
-function withoutMargin(lines: string[], margin: string[]) {
-  const flat = (s: string) => s.trim().replace(/\s+/g, " ");
-  let start = 0;
-  for (const line of margin) {
-    while (start < lines.length && !lines[start].trim()) start++;
-    if (start < lines.length && flat(line) === flat(lines[start])) start++;
-  }
-  return lines.slice(start);
-}
-
-export function combineScanText(
-  header: string,
-  scanned: string,
-  footer: string,
-) {
-  // Match complete lines only at their own edge; body words aren't evidence
-  // that OCR read a heading. Reinsert the exact margins in original order.
-  const rest = withoutMargin(
-    scanned.trim().split(/\r?\n/),
-    header.split(/\r?\n/),
-  );
-  const middle = withoutMargin(rest.reverse(), footer.split(/\r?\n/).reverse())
-    .reverse()
-    .join("\n");
-  return [header, middle, footer].map(unwrapPage).filter(Boolean).join("\n\n");
-}
+type Mask = (ctx: CanvasRenderingContext2D, viewport: PageViewport) => void;
+type Matrix = [number, number, number, number, number, number];
 
 export async function readPageText(
   page: PDFPageProxy,
   ops: typeof OPS,
-  ocr: () => Promise<string>,
+  ocr: (mask?: Mask) => Promise<string>,
 ) {
-  const { items } = await page.getTextContent();
+  const { items, styles } = await page.getTextContent();
   const viewport = page.getViewport({ scale: 1 });
   let text = "",
     header = "",
@@ -66,9 +42,29 @@ export async function readPageText(
   ]);
   if (!fnArray.some((op) => images.has(op))) return unwrapPage(text);
 
-  // A small image may be a logo or a study excerpt. Read it rather than
-  // guessing by size; keep the exact marginal text if OCR misses it.
-  const scanned = (await ocr()).trim();
-  if (!scanned) return unwrapPage(text);
-  return combineScanText(header, scanned, footer);
+  // Mask just the printed runs we already have (not the whole margin) on
+  // the OCR canvas. Identical words elsewhere in the image remain intact.
+  const scanned = await ocr((ctx, renderViewport) => {
+    ctx.save();
+    ctx.setTransform(...(renderViewport.transform as Matrix));
+    ctx.fillStyle = "white";
+    for (const item of items) {
+      if (!("str" in item) || !item.str.trim()) continue;
+      const [a, b, c, d] = item.transform;
+      const style = styles[item.fontName];
+      const vertical = style?.vertical;
+      const scale = vertical ? Math.hypot(c, d) : Math.hypot(a, b);
+      if (!scale) continue;
+      const advance = (vertical ? item.height : item.width) / scale;
+      const top = Number.isFinite(style?.ascent) ? style.ascent : 1;
+      const bottom = Number.isFinite(style?.descent) ? style.descent : -0.25;
+      ctx.save();
+      ctx.transform(...(item.transform as Matrix));
+      if (vertical) ctx.rotate(-Math.PI / 2);
+      ctx.fillRect(-0.05, bottom - 0.05, advance + 0.1, top - bottom + 0.1);
+      ctx.restore();
+    }
+    ctx.restore();
+  });
+  return [header, scanned, footer].map(unwrapPage).filter(Boolean).join("\n\n");
 }

@@ -73,7 +73,7 @@ export async function scanChapter(
         progress("Reading PDF page " + n + " of " + doc.numPages + "…");
         const page = await doc.getPage(n);
         try {
-          return await readPageText(page, pdfjs.OPS, async () => {
+          return await readPageText(page, pdfjs.OPS, async (mask) => {
             signal.throwIfAborted();
             progress("Scanning PDF page " + n + " of " + doc.numPages + "…");
             const size = page.getViewport({ scale: 1 });
@@ -87,6 +87,7 @@ export async function scanChapter(
             if (!canvasContext)
               throw Error("This browser cannot read scanned PDFs.");
             await page.render({ canvasContext, viewport }).promise;
+            mask?.(canvasContext, viewport);
             return recognize(canvas);
           });
         } finally {
