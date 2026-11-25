@@ -21,10 +21,9 @@ export function whenPurchasesIdle(uid, clear) {
 }
 
 export function clearPaidResults(storage, uid) {
-  for (let i = storage.length - 1; i >= 0; i--) {
-    const key = storage.key(i);
+  const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i));
+  for (const key of keys)
     if (key?.startsWith(prefix(uid))) storage.removeItem(key);
-  }
 }
 
 export function markPaid(storage, uid, id) {

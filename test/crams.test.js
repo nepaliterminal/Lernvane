@@ -68,7 +68,10 @@ test("workspace reset refuses an in-flight debit and clears only its own results
     get length() {
       return records.size;
     },
-    key: (i) => [...records.keys()][i],
+    key: (i) =>
+      (records.size % 2 ? [...records.keys()].reverse() : [...records.keys()])[
+        i
+      ],
     getItem: (k) => records.get(k) ?? null,
     setItem: (k, v) => records.set(k, v),
     removeItem: (k) => records.delete(k),
