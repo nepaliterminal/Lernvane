@@ -87,6 +87,7 @@ import Admin from "./Admin";
 import ProDesk from "./ProDesk";
 import { plannerCalendar } from "./plannerCalendar";
 import RecallPractice from "./RecallPractice";
+import { importClassicDecks } from "./classicImport";
 import { noteSearch } from "./noteSearch";
 import { invalidBackupSection } from "./backup";
 import { moveAssignment } from "./planner.js";
@@ -2907,57 +2908,21 @@ function Plans({
 function Preferences({ clearWorkspace }: { clearWorkspace: () => void }) {
   const { s, set, settings, setSettings, form, notify, pro } = useApp();
   const [keyDraft, setKeyDraft] = useState(settings.geminiKey);
-  function importLegacy() {
-    const old = legacy();
-    if (!old.decks?.length) {
+  async function importLegacy() {
+    const decks = legacy().decks;
+    if (!Array.isArray(decks) || !decks.length) {
       notify("No saved classic decks found on this browser.");
       return;
     }
-    if (!s.subjects.length) {
-      notify("Create a subject first.");
-      return;
-    }
-    const id = s.subjects[0].id;
-    const cards: Card[] = old.decks.flatMap(
-      (d: any) =>
-        d.flashcards?.map((c: any) => ({
-          id: uid(),
-          subject: id,
-          front: c.front,
-          back: c.back,
-          due: today(),
-          interval: 0,
-          reviews: 0,
-        })) || [],
-    );
-    const quizzes: Quiz[] = old.decks
-      .filter((d: any) => d.quiz?.length)
-      .map((d: any) => ({
-        id: uid(),
-        subject: id,
-        title: d.title || "Imported study set",
-        questions: d.quiz.map((q: any) => ({
-          id: uid(),
-          prompt: q.question,
-          options: q.choices,
-          answer: q.answerIndex,
-          explanation: q.explanation,
-          topic: d.title || "Imported",
-        })),
-      }));
-    set((old) => ({
-      ...old,
-      cards: [
-        ...old.cards,
-        ...(pro ? cards : cards.slice(0, Math.max(0, 100 - old.cards.length))),
-      ],
-      quizzes: [...old.quizzes, ...quizzes],
-    }));
-    notify(
-      "Classic decks copied to " +
-        s.subjects[0].name +
-        ". Originals are unchanged. Import once to avoid duplicates.",
-    );
+    const date = today();
+    const message = await new Promise<string>((resolve) => {
+      set((current) => {
+        const result = importClassicDecks(current, decks, pro, date);
+        resolve(result.message);
+        return result.state;
+      });
+    });
+    notify(message);
   }
   async function importBackup(file?: File) {
     if (!file) return;

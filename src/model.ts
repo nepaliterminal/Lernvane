@@ -72,6 +72,7 @@ export type StudyPlan = {
   done: boolean;
 };
 export type State = {
+  classicCardOffsets?: Record<string, number>;
   focusTimer?: {
     mode: "focus" | "break";
     duration: number;
