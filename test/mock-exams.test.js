@@ -142,4 +142,9 @@ test("teacher mode requests original style-matched practice and separates the wo
     paper: "How does an answer key help?",
     key: "",
   });
+  const example = "Explain this literal output:\n\n```\nANSWER KEY\n```";
+  assert.deepEqual(splitWorksheet(example + "\n\nANSWER KEY\nSolution"), {
+    paper: example,
+    key: "Solution",
+  });
 });

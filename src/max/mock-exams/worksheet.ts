@@ -32,8 +32,21 @@ function withDefinitions(section: string, other: string) {
 }
 
 export function splitWorksheet(text: string) {
-  const key =
-    /^[ \t]*(?:#{1,6}[ \t]+)?(?:\*\*)?answer key\b[ \t:*#]*\r?$/im.exec(text);
+  const candidates = text.matchAll(
+    /^[ \t]*(?:#{1,6}[ \t]+)?(?:\*\*)?answer key\b[ \t:*#]*\r?$/gim,
+  );
+  const code: [number, number][] = [];
+  visit(markdown.parse(text), "code", ({ position }) => {
+    if (
+      position?.start.offset !== undefined &&
+      position.end.offset !== undefined
+    )
+      code.push([position.start.offset, position.end.offset]);
+  });
+  const key = Array.from(candidates).find(
+    (match) =>
+      !code.some(([start, end]) => match.index! >= start && match.index! < end),
+  );
   if (!key) return { paper: text.trim(), key: "" };
   const paper = text.slice(0, key.index).trim();
   const answers = text.slice(key.index + key[0].length).trim();
