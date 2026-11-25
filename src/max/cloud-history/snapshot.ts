@@ -110,3 +110,17 @@ export function studySnapshot(value: unknown): State {
     plans: rows(s.plans, ["id", "subject", "title", "date", "minutes", "done"]),
   };
 }
+
+export function identifySessions(s: State, device: string): State {
+  const occurrences = new Map<string, number>();
+  return {
+    ...s,
+    sessions: s.sessions.map((session) => {
+      if (session.id) return session;
+      const tuple = JSON.stringify([session.date, session.minutes]);
+      const n = occurrences.get(tuple) ?? 0;
+      occurrences.set(tuple, n + 1);
+      return { ...session, id: "legacy:" + device + ":" + tuple + ":" + n };
+    }),
+  };
+}

@@ -54,6 +54,8 @@ export async function handleCloudHistory(
       let data;
       try {
         data = studySnapshot(body.workspace);
+        if (data.sessions.some((session) => !session.id))
+          throw Error("Missing session ID");
       } catch {
         return json(
           { error: "This workspace cannot be backed up: invalid study data." },

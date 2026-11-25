@@ -6,6 +6,7 @@ import pg from "pg";
 import { initialState } from "../src/model.ts";
 import {
   studySnapshot,
+  identifySessions,
   BACKUP_REQUEST_BYTES,
 } from "../src/max/cloud-history/snapshot.ts";
 import { handleCloudHistory } from "../server/cloud-history.js";
@@ -172,9 +173,18 @@ test("a long emoji label still produces PostgreSQL-compatible Unicode", () => {
 test("history identifiers survive restores and distinguish repeated focus sessions", () => {
   const s = state();
   s.sessions.push(...Array(2).fill({ date: "2026-11-24", minutes: 25 }));
-  const events = studyEvents(s);
+  const a = identifySessions(s, "device-a"),
+    b = identifySessions(s, "device-b");
+  const events = studyEvents(a);
   assert.equal(new Set(events.map((e) => e.key)).size, 5);
-  assert.deepEqual(studyEvents(studySnapshot(s)), events);
+  assert.deepEqual(
+    studyEvents(identifySessions(studySnapshot(a), "device-b")),
+    events,
+  );
+  assert.equal(
+    new Set([...events, ...studyEvents(b)].map((e) => e.key)).size,
+    7,
+  );
 });
 
 test(

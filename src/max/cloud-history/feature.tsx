@@ -37,7 +37,7 @@ export function Background({ s, user, notify }: MaxToolProps) {
     const timer = window.setTimeout(
       async () => {
         try {
-          const body = backupBody(s);
+          const body = backupBody(s, user.uid);
           if (body === last.current.body) return;
           await upload(user, body, abort.signal);
           if (!abort.signal.aborted) {
@@ -184,7 +184,11 @@ function ArchivePanel({ s, user, restoreBackup }: MaxToolProps) {
           disabled={busy}
           onClick={() =>
             void act(async (signal) => {
-              const result = await upload(user, backupBody(s), signal);
+              const result = await upload(
+                user,
+                backupBody(s, user.uid),
+                signal,
+              );
               if (!signal.aborted) {
                 setTab("backups");
                 first();

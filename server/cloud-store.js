@@ -36,16 +36,9 @@ export function studyEvents(s) {
       total: a.total,
     },
   }));
-  const legacy = new Map();
   for (const session of s.sessions) {
-    // Pre-ID backups distinguish repeated, identical sessions by occurrence.
-    const tuple = JSON.stringify([session.date, session.minutes]);
-    const n = legacy.get(tuple) || 0;
-    if (!session.id) legacy.set(tuple, n + 1);
     events.push({
-      key: hash(
-        session.id ? "focus:" + session.id : "legacy:" + tuple + ":" + n,
-      ),
+      key: hash("focus:" + session.id),
       day: session.date,
       detail: { kind: "focus", minutes: session.minutes },
     });
