@@ -8,19 +8,35 @@ export function stripeClient(env) {
   });
 }
 
-export async function billingCustomer(request, account, env, stripe) {
+export async function billingCustomer(request, account, env, stripe, store) {
   const hint = await verifyToken(
     "stripe-customer",
     readCookie(request, "cramly_billing"),
     env,
   );
-  if (hint?.account === account) return { id: hint.customer };
-  return (
+  const retrieve = async (id) => {
+    try {
+      return await stripe.customers.retrieve(id);
+    } catch (error) {
+      if (error.code === "resource_missing") return { id, deleted: true };
+      throw error;
+    }
+  };
+  const hinted = hint?.account === account && (await retrieve(hint.customer));
+  if (hinted && !hinted.deleted) return hinted;
+  const [customer] = (
     await stripe.customers.search({
       query: "metadata['cramly_account']:'" + account + "'",
       limit: 1,
     })
-  ).data[0];
+  ).data;
+  if (customer) return customer;
+  if (store) {
+    const { billingCustomerId } = await store.read(account);
+    if (billingCustomerId && billingCustomerId !== hinted?.id)
+      return retrieve(billingCustomerId);
+  }
+  return hinted;
 }
 
 function itemPlan(item, metadata, env) {
@@ -42,15 +58,16 @@ export async function subscriptionState(
   env,
   now = Date.now(),
 ) {
-  const subs = customer
-    ? (
-        await stripe.subscriptions.list({
-          customer: customer.id,
-          status: "all",
-          limit: 100,
-        })
-      ).data
-    : [];
+  const subs =
+    customer && !customer.deleted
+      ? (
+          await stripe.subscriptions.list({
+            customer: customer.id,
+            status: "all",
+            limit: 100,
+          })
+        ).data
+      : [];
   const periods = { max: 0, pro: 0 };
   let managed = false;
   for (const sub of subs) {
@@ -68,9 +85,9 @@ export async function subscriptionState(
   return { subs, status: { managed, plan, expiresAt: periods[plan] ?? 0 } };
 }
 
-export async function verifiedPlan(request, account, env, stripe) {
+export async function verifiedPlan(request, account, env, stripe, store) {
   if (!env.STRIPE_SECRET_KEY || !env.STRIPE_PRICE_ID) return "free";
   const client = stripe ?? stripeClient(env);
-  const customer = await billingCustomer(request, account, env, client);
+  const customer = await billingCustomer(request, account, env, client, store);
   return (await subscriptionState(customer, client, env)).status.plan;
 }

@@ -31,6 +31,14 @@ export function studySnapshot(value) {
     name: s.name,
     theme: s.theme,
     goal: s.goal,
+    ...(s.dailyStudyReminder
+      ? {
+          dailyStudyReminder: {
+            time: s.dailyStudyReminder.time,
+            startsOn: s.dailyStudyReminder.startsOn,
+          },
+        }
+      : {}),
     ...(offsets ? { classicCardOffsets: offsets } : {}),
     subjects: rows(s.subjects, ["id", "name", "color", "exam"]),
     notes: rows(s.notes, [

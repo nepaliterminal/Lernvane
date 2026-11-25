@@ -8,6 +8,7 @@ import {
 } from "../server/billing.js";
 import { signToken } from "../server/security.js";
 import { requireMax } from "../server/max.js";
+import { verifiedPlan } from "../server/entitlements.js";
 import { protect } from "../server/gate.js";
 
 const origin = "https://study.example";
@@ -111,7 +112,57 @@ test("Max APIs use the verified account and paid period, not a Pro grant, browse
   assert.equal((await check()).response.status, 403);
 });
 
-function fixture() {
+test("first reward on another device gets Max before Stripe search indexes Checkout's customer", async () => {
+  const wallet = {};
+  const store = {
+    read: async () => wallet,
+    change: async (key, _event, apply) => {
+      assert.equal(key, account);
+      apply(wallet);
+    },
+  };
+  const { call, f, stripe } = fixture(store);
+  const config = { ...env, CRAMLY_DATABASE_URL: "fixture" };
+  assert.equal((await call("checkout&plan=max", { config })).status, 200);
+  f.subs = [
+    {
+      status: "active",
+      items: {
+        data: [
+          {
+            price: { id: env.STRIPE_MAX_PRICE_ID },
+            current_period_end: 3000000000,
+          },
+        ],
+      },
+    },
+  ];
+  assert.equal(
+    await verifiedPlan(new Request(origin), account, config, stripe, store),
+    "max",
+  );
+  assert.equal((await call("checkout", { config })).status, 409);
+});
+
+test("a removed wallet customer can resubscribe without reusing the deleted customer creation", async () => {
+  const wallet = { billingCustomerId: "cus_removed" };
+  const store = {
+    read: async () => wallet,
+    change: async (_a, _e, apply) => apply(wallet),
+  };
+  const { stripe, call } = fixture(store);
+  stripe.customers.retrieve = async (id) => ({ id, deleted: true });
+  stripe.customers.create = async (_params, options) => {
+    assert.ok(options.idempotencyKey.endsWith("-cus_removed"));
+    return { id: "cus_fixture" };
+  };
+  const config = { ...env, CRAMLY_DATABASE_URL: "fixture" };
+  assert.equal((await (await call("status", { config })).json()).plan, "free");
+  assert.equal((await call("checkout&plan=max", { config })).status, 200);
+  assert.equal(wallet.billingCustomerId, "cus_fixture");
+});
+
+function fixture(store) {
   const allowRequest = billingLimiter();
   const f = {
     customers: [],
@@ -130,6 +181,7 @@ function fixture() {
   };
   const stripe = {
     customers: {
+      retrieve: async (id) => ({ id }),
       search: async (args) => {
         assert.equal(
           args.query,
@@ -192,6 +244,7 @@ function fixture() {
       config,
       {
         stripe,
+        store,
         allowRequest,
         verify: async (t) => {
           assert.equal(t, "fixture");

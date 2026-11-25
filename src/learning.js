@@ -26,6 +26,35 @@ export function nextCardIndex(index, count, ratedCardStays) {
   const position = index % count;
   return ratedCardStays ? (position + 1) % count : position % (count - 1);
 }
+export function appendQuizMistakes(existing, missed) {
+  if (!missed.length) return existing;
+  const concept = (m) => JSON.stringify([m.subject, m.question, m.answer]);
+  const question = (m) =>
+    JSON.stringify([concept(m), [...(m.options ?? [])].sort()]);
+  const open = new Set();
+  const withoutChoices = new Map();
+  existing.forEach((m, i) => {
+    if (m.resolved) return;
+    open.add(question(m));
+    if (!m.options?.length) withoutChoices.set(concept(m), i);
+  });
+  let next = existing;
+  for (const m of missed) {
+    const key = question(m);
+    if (open.has(key)) continue;
+    open.add(key);
+    if (next === existing) next = [...existing];
+    const base = concept(m);
+    const i = withoutChoices.get(base);
+    if (i === undefined) next.push(m);
+    else {
+      // Keep the student's original entry and attach this quiz's recall choices.
+      next[i] = { ...next[i], options: m.options };
+      withoutChoices.delete(base);
+    }
+  }
+  return next;
+}
 export function recentNotes(notes) {
   return [...notes]
     .reverse()
@@ -51,7 +80,12 @@ export function aiAllowance(kind, pro, uid) {
 export function remaining(usage, { counter, limit }, date = localDay()) {
   return Math.max(0, limit - (usage[date]?.[counter] || 0));
 }
-export function recordAIUse(usage, { counter }, date = localDay(), stored = {}) {
+export function recordAIUse(
+  usage,
+  { counter },
+  date = localDay(),
+  stored = {},
+) {
   const counts = { ...usage[date] };
   for (const [key, value] of Object.entries(stored[date] || {})) {
     counts[key] = Math.max(counts[key] || 0, value);
