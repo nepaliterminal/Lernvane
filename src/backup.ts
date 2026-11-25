@@ -3,6 +3,14 @@ type Check = (value: unknown) => boolean;
 const string: Check = (value) => typeof value === "string";
 const bool: Check = (value) => typeof value === "boolean";
 const finite: Check = Number.isFinite;
+const day: Check = (value) => {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))
+    return false;
+  const date = new Date(value + "T00:00:00Z");
+  return (
+    Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+  );
+};
 const optional =
   (check: Check): Check =>
   (value) =>
@@ -63,7 +71,7 @@ const collections: Record<string, Check> = {
     id: string,
     name: string,
     color: string,
-    exam: optional(string),
+    exam: optional((value) => value === "" || day(value)),
   }),
   notes: note,
   guides: note,
@@ -71,7 +79,7 @@ const collections: Record<string, Check> = {
     ...studyItem,
     front: string,
     back: string,
-    due: string,
+    due: day,
     interval: finite,
     reviews: finite,
   }),
@@ -83,7 +91,7 @@ const collections: Record<string, Check> = {
   attempts: fields({
     ...studyItem,
     quiz: string,
-    date: string,
+    date: day,
     correct: finite,
     total: finite,
     topics: list(fields({ topic: string, correct: bool })),
@@ -91,7 +99,7 @@ const collections: Record<string, Check> = {
   assignments: fields({
     ...studyItem,
     title: string,
-    due: string,
+    due: day,
     done: bool,
     type: string,
   }),
@@ -109,11 +117,11 @@ const collections: Record<string, Check> = {
     resolved: bool,
     options: optional(strings),
   }),
-  sessions: fields({ date: string, minutes: finite }),
+  sessions: fields({ date: day, minutes: finite }),
   plans: fields({
     ...studyItem,
     title: string,
-    date: string,
+    date: day,
     minutes: finite,
     done: bool,
   }),
