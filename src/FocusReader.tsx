@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, X } from "lucide-react";
 import type { Note } from "./model";
+import { noteSections } from "./noteSections";
 import "./focus-reader.css";
 
 function ReadingView({ note, close }: { note: Note; close: () => void }) {
@@ -9,14 +10,7 @@ function ReadingView({ note, close }: { note: Note; close: () => void }) {
   const [large, setLarge] = useState(false);
   const [oneSection, setOneSection] = useState(false);
   const [index, setIndex] = useState(0);
-  const sections = useMemo(
-    () =>
-      note.body
-        .replace(/\r\n?/g, "\n")
-        .split(/\n(?:[ \t]*\n)+/)
-        .filter((s) => s.trim()),
-    [note.body],
-  );
+  const sections = useMemo(() => noteSections(note.body), [note.body]);
   const current = Math.max(0, Math.min(index, sections.length - 1));
   const sectionMode = oneSection && sections.length > 1;
   useEffect(() => {
