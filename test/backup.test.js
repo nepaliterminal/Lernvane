@@ -69,6 +69,23 @@ test("empty and populated workspaces support historical optional fields", () => 
   assert.equal(invalidBackupSection(initialState()), undefined);
   assert.equal(invalidBackupSection(full), undefined);
 });
+test("attempts require a nonempty quiz and a possible score", () => {
+  for (const [correct, total] of [
+    [0, 0],
+    [-1, 1],
+    [2, 1],
+    [0.5, 1],
+    [1, 1.5],
+  ]) {
+    assert.equal(
+      invalidBackupSection({
+        ...full,
+        attempts: [{ ...full.attempts[0], correct, total }],
+      }),
+      "attempts",
+    );
+  }
+});
 test("restored schedules require real calendar dates, including leap days", () => {
   for (const [date, expected] of [
     ["000-invalid", "plans"],

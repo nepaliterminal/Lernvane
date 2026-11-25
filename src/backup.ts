@@ -66,6 +66,12 @@ const quiz = fields({
       q.answer < q.options.length,
   ),
 });
+const attempt = fields({
+  ...studyItem,
+  quiz: string,
+  date: day,
+  topics: list(fields({ topic: string, correct: bool })),
+});
 const collections: Record<string, Check> = {
   subjects: fields({
     id: string,
@@ -88,14 +94,15 @@ const collections: Record<string, Check> = {
     Array.isArray(value.questions) &&
     value.questions.length > 0 &&
     uniqueIds(value.questions),
-  attempts: fields({
-    ...studyItem,
-    quiz: string,
-    date: day,
-    correct: finite,
-    total: finite,
-    topics: list(fields({ topic: string, correct: bool })),
-  }),
+  attempts: (value) =>
+    attempt(value) &&
+    typeof value.total === "number" &&
+    Number.isSafeInteger(value.total) &&
+    value.total > 0 &&
+    typeof value.correct === "number" &&
+    Number.isSafeInteger(value.correct) &&
+    value.correct >= 0 &&
+    value.correct <= value.total,
   assignments: fields({
     ...studyItem,
     title: string,
