@@ -53,7 +53,7 @@ For a protected local server using `.env.local`, build first, then run `node --e
 | Files | Text and Markdown | Text-based PDF/textbooks, up to 10 MB and 200 pages |
 | Organization | Goals, streaks, Pomodoro, calendar and assignments | Custom sessions and automatic revision scheduling |
 | Progress | Study overview, weighted grade calculator | Topic mastery, knowledge maps, attempt history and grade scenarios |
-| Portability | Full JSON backup/restore | Markdown note/guide and card CSV exports |
+| Portability | Full JSON backup/restore | Markdown notes/guides, card CSVs and upcoming planner calendar (.ics) exports |
 | Appearance | Responsive light/dark themes, iPhone home-screen icons | Same |
 
 Missed quiz questions enter the mistake bank automatically; entries can also be added manually. Adaptive generation requests foundational, standard or advanced questions according to the last three subject scores, emphasizing topics below 70%. Adaptive ordering separately brings weaker topics first. Generated questions are attributed to their study-set topic rather than individually classified by AI.
