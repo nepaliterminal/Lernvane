@@ -2,6 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import Stripe from "stripe";
 import { emptyWallet, mutateWallet, summary } from "../server/cram-economy.js";
+import {
+  idleTimer,
+  toggleTimer,
+  finishTimer,
+  withoutTimer,
+} from "../src/focus-timer.js";
+import { localDay } from "../src/learning.js";
 import { fulfill, handleCrams, handleCramsWebhook } from "../server/crams.js";
 import { protect } from "../server/gate.js";
 import { signToken } from "../server/security.js";
@@ -440,6 +447,42 @@ test("focus rewards require elapsed server time, only the active timer, and cap 
     DAY + 50 * 60000,
   );
   assert.equal((await finish("next", 75)).balance, 60);
+});
+
+test("reopening a timer credits its finish date locally but claims crams against today's server cap", async () => {
+  const { act, store } = fixture();
+  const start = Date.UTC(2026, 10, 25, 12);
+  const reopen = start + DAY;
+  const id = "study-one";
+  await act({ action: "focus-start", id, minutes: 25 }, start);
+  const timer = toggleTimer({ ...idleTimer(), rewardId: id }, start);
+  const recovered = JSON.parse(
+    JSON.stringify({ sessions: [], focusTimer: timer }),
+  );
+  const done = finishTimer(recovered, timer.deadline, reopen);
+  assert.deepEqual(done.sessions, [
+    { date: localDay(new Date(timer.deadline)), minutes: 25 },
+  ]);
+  assert.equal(done.pendingFocusReward, id);
+  assert.equal(done.focusTimer.rewardId, undefined);
+  assert.equal(withoutTimer(done).pendingFocusReward, undefined);
+  const serverDay = Math.floor(reopen / DAY);
+  await store.change(account, null, (s) => {
+    s.lastDay = serverDay;
+    s.focusMinutes = 55;
+    return true;
+  });
+  for (const claim of [
+    "no-server-start",
+    done.pendingFocusReward,
+    done.pendingFocusReward,
+  ]) {
+    await act({ action: "focus-finished", id: claim }, reopen);
+  }
+  const wallet = await store.read(account);
+  assert.equal(wallet.focusMinutes, 60);
+  assert.equal(wallet.balance, 5);
+  assert.equal(wallet.lastDay, serverDay);
 });
 
 test("only a server-verified future Max plan doubles study rewards", async () => {

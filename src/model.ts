@@ -72,6 +72,14 @@ export type StudyPlan = {
   done: boolean;
 };
 export type State = {
+  focusTimer?: {
+    mode: "focus" | "break";
+    duration: number;
+    remainingMs: number;
+    deadline: number | null;
+    rewardId?: string;
+  };
+  pendingFocusReward?: string;
   name: string;
   theme: string;
   goal: number;
