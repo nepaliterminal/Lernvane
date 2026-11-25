@@ -5,6 +5,7 @@ import { createWorker, OEM } from "tesseract.js";
 import { fileURLToPath } from "node:url";
 import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { readPageText } from "../src/max/chapter-scan/pdfText.ts";
+import { generateOffline } from "../docs/generator.js";
 
 const skipOCR = () => assert.fail("unexpected OCR");
 
@@ -49,6 +50,19 @@ test("a footer on a scanned chapter page does not suppress OCR", async (t) => {
   );
 
   const overlap = await pdf.getPage(7);
+  const definitions = await readPageText(
+    mixed,
+    OPS,
+    async () =>
+      "Mitosis: Produces two cells\nMeiosis: Produces four\ndaughter cells\n" +
+      footer,
+  );
+  assert.deepEqual(
+    generateOffline(definitions, 2).flashcards.map((c) => c.back),
+    ["Produces two cells", "Produces four daughter cells"],
+    "wrapped definitions reflow, but an OCR footer never extends the answer",
+  );
+  assert.ok(definitions.endsWith(footer));
   const worker = await createWorker("eng", OEM.LSTM_ONLY, {
     langPath: fileURLToPath(
       new URL(

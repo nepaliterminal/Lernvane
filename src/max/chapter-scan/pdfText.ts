@@ -41,22 +41,19 @@ export async function readPageText(
 
   // Never mask pixels or remove words from OCR. Only omit our extra copy of a
   // margin when OCR reproduced it as complete lines at the corresponding edge.
-  const scanned = (await ocr()).trim();
-  const lines = (s: string) =>
-    s
-      .trim()
-      .split(/\r?\n/)
-      .map((line) => line.trim().replace(/\s+/g, " "))
-      .filter(Boolean)
-      .join("\n");
-  const original = "\n" + lines(scanned) + "\n";
-  const head = lines(header),
-    foot = lines(footer);
-  return [
-    head && !original.startsWith("\n" + head + "\n") ? header : "",
-    scanned,
-    foot && !original.endsWith("\n" + foot + "\n") ? footer : "",
-  ]
+  let scanned = (await ocr()).trim().replace(/\r\n/g, "\n");
+  const head = header.trim(),
+    foot = footer.trim();
+  const hasHead =
+    !!head && (scanned === head || scanned.startsWith(head + "\n"));
+  const hasFoot = !!foot && (scanned === foot || scanned.endsWith("\n" + foot));
+  // An exact OCR margin is still a separate paragraph, not a continuation
+  // of the last definition in the chapter.
+  if (hasFoot && scanned !== foot)
+    scanned = scanned.slice(0, -foot.length).trimEnd() + "\n\n" + foot;
+  if (hasHead && scanned !== head)
+    scanned = head + "\n\n" + scanned.slice(head.length).trimStart();
+  return [hasHead ? "" : head, scanned, hasFoot ? "" : foot]
     .map(unwrapPage)
     .filter(Boolean)
     .join("\n\n");
