@@ -1,20 +1,22 @@
 const formats = new Set(["image/jpeg", "image/png", "image/webp"]);
 export const photoLimit = 60000;
 
-// OCR wraps printed definitions at the page margin; preserve intentional new entries.
+// Reflow within an OCR paragraph, never across paragraphs or worksheet items.
 export function unwrapPage(text: string) {
   const lines: string[] = [];
   const entry =
     /^(?:[-*•#]+\s+|\d+[.)]\s+)|^[^:–—.!?]{2,70}?(?:\s*[:–—]\s*|\s+(?:is|are|means|refers to)\s+)/iu;
+  const prompt =
+    /^(?:compare|contrast|define|describe|discuss|draw|explain|identify|label|list|name|show|solve|summarize|write)\b|\?$/iu;
   for (const raw of text.trim().split(/\r?\n/)) {
     const line = raw.trim(),
       last = lines.length - 1;
     if (
-      /^\p{Ll}/u.test(line) &&
+      line &&
       lines[last] &&
-      entry.test(lines[last]) &&
       !/[.!?:]$/u.test(lines[last]) &&
-      !entry.test(line)
+      !entry.test(line) &&
+      !prompt.test(line)
     )
       lines[last] += " " + line;
     else lines.push(line);

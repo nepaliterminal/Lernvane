@@ -57,9 +57,18 @@ export default function PhotoStudy({
         await worker.terminate();
         return;
       }
-      const { data } = await worker.recognize(image);
+      const { data } = await worker.recognize(
+        image,
+        {},
+        { text: true, blocks: true },
+      );
       if (controller.signal.aborted) return;
-      const result = unwrapPage(data.text);
+      const paragraphs = data.blocks?.flatMap((block) =>
+        block.paragraphs.map((p) => p.text),
+      );
+      const result = paragraphs?.length
+        ? paragraphs.map(unwrapPage).join("\n\n").trim()
+        : unwrapPage(data.text);
       if (!result)
         return fail(
           "No printed English text found. Retake the photo in brighter light.",

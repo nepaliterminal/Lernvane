@@ -30,6 +30,24 @@ test("independent worksheet prompts are not added to definition answers", () => 
   assert.equal(set.quiz.length, 2);
 });
 
+test("definition continuations can start with digits or proper nouns", () => {
+  assert.equal(
+    unwrapPage("Year: In this calendar there are\n365 days"),
+    "Year: In this calendar there are 365 days",
+  );
+  assert.equal(
+    unwrapPage("Location: This city lies in\nNorth America"),
+    "Location: This city lies in North America",
+  );
+});
+
+test("ordinary textbook prose stays intact inside a paragraph", () => {
+  assert.equal(
+    unwrapPage("The roots absorb\nwater from the soil.\n\nA second paragraph."),
+    "The roots absorb water from the soil.\n\nA second paragraph.",
+  );
+});
+
 test("scan accepts bounded JPEG, PNG and WebP photos only", () => {
   for (const type of ["image/jpeg", "image/png", "image/webp"])
     assert.equal(photoError({ type, size: 10 * 1024 * 1024 }), "");
