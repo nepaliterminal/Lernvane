@@ -7,6 +7,8 @@ import { protect } from "./gate.js";
 import { handleBilling } from "./billing.js";
 import { handleCapture } from "./max-capture.js";
 import { handleCrams, handleCramsWebhook } from "./crams.js";
+import { handleCloudHistory } from "./cloud-history.js";
+import { BACKUP_REQUEST_BYTES } from "../src/max/cloud-history/snapshot.js";
 import { handleStudyGroups, groupBodyLimit } from "./study-groups.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../docs");
@@ -45,11 +47,11 @@ const server = createServer(async (incoming, outgoing) => {
     } else {
       const chunks = [];
       const limit =
-        url.pathname === "/api/crams-webhook"
-          ? 256 * 1024
-          : url.pathname === "/api/study-groups"
-            ? groupBodyLimit
-            : 8192;
+        {
+          "/api/crams-webhook": 256 * 1024,
+          "/api/study-groups": groupBodyLimit,
+          "/api/cloud-history": BACKUP_REQUEST_BYTES,
+        }[url.pathname] ?? 8192;
       let bytes = 0;
       for await (const chunk of incoming) {
         bytes += chunk.length;
@@ -73,6 +75,8 @@ const server = createServer(async (incoming, outgoing) => {
       response = await handleCapture(request);
     if (!response && url.pathname === "/api/crams")
       response = await handleCrams(request);
+    if (!response && url.pathname === "/api/cloud-history")
+      response = await handleCloudHistory(request);
     if (!response && url.pathname === "/api/crams-webhook")
       response = await handleCramsWebhook(request);
     if (!response && url.pathname === "/api/study-groups")
