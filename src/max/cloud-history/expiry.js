@@ -15,3 +15,24 @@ export function scheduleExpiry(
   check();
   return () => timers.clearTimeout(timer);
 }
+
+export function scheduleBackup(
+  enabled,
+  previous,
+  exam,
+  save,
+  delay,
+  timers = globalThis,
+) {
+  if (!enabled) return;
+  if (exam?.submitted && !(previous?.submitted && previous.id === exam.id)) {
+    save();
+    return;
+  }
+  const timer = timers.setTimeout(save, delay);
+  const cancelExpiry = scheduleExpiry(exam, save, Date.now, timers);
+  return () => {
+    timers.clearTimeout(timer);
+    cancelExpiry();
+  };
+}

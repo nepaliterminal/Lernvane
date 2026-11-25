@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Archive, CloudUpload, History } from "lucide-react";
 import type { MaxToolProps } from "../../maxTools";
 import { studySnapshot } from "./snapshot";
-import { scheduleExpiry } from "./expiry.js";
+import { scheduleBackup } from "./expiry.js";
 import {
   backupBody,
   cloud,
@@ -18,6 +18,7 @@ const problem = (e: unknown) =>
 
 export function Background({ s, user, notify }: MaxToolProps) {
   const automatic = useAutomatic(user.uid);
+  const previousExam = useRef(s.mockExam);
   const last = useRef({ body: "", at: 0 });
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -42,7 +43,8 @@ export function Background({ s, user, notify }: MaxToolProps) {
   }, [automatic, user]);
   useEffect(() => {
     const signal = lifetime.current?.signal;
-    if (!automatic || !signal) return;
+    const previous = previousExam.current;
+    previousExam.current = s.mockExam;
     async function save() {
       if (!signal || signal.aborted) return;
       try {
@@ -58,15 +60,13 @@ export function Background({ s, user, notify }: MaxToolProps) {
           notify("Automatic backup didn’t finish: " + problem(e));
       }
     }
-    const timer = window.setTimeout(
+    return scheduleBackup(
+      automatic && !!signal,
+      previous,
+      s.mockExam,
       save,
       Math.max(8000, last.current.at + 60000 - Date.now()),
     );
-    const cancelExpiry = scheduleExpiry(s.mockExam, save);
-    return () => {
-      clearTimeout(timer);
-      cancelExpiry();
-    };
   }, [automatic, s, user, notify, retry]);
   return null;
 }

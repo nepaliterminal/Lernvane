@@ -12,7 +12,10 @@ import {
 import { handleCloudHistory } from "../server/cloud-history.js";
 import { studyEvents, postgresCloudStore } from "../server/cloud-store.js";
 
-import { scheduleExpiry } from "../src/max/cloud-history/expiry.js";
+import {
+  scheduleBackup,
+  scheduleExpiry,
+} from "../src/max/cloud-history/expiry.js";
 import { withSessionIds } from "../src/session-history.js";
 import { withoutTimer } from "../src/focus-timer.js";
 
@@ -70,6 +73,42 @@ const submittedExam = {
   ],
   answers: [1, null],
 };
+
+test("submitting then immediately clearing archives the result only with automatic backup on", () => {
+  for (const enabled of [true, false]) {
+    const saves = [],
+      timers = new Map();
+    const clock = {
+      setTimeout(fn) {
+        const id = Symbol();
+        timers.set(id, fn);
+        return id;
+      },
+      clearTimeout(id) {
+        timers.delete(id);
+      },
+    };
+    const active = { ...submittedExam, submitted: false };
+    const render = (previous, exam) =>
+      scheduleBackup(
+        enabled,
+        previous,
+        exam,
+        () =>
+          saves.push(studySnapshot({ ...state(), mockExam: exam }).mockExam),
+        8000,
+        clock,
+      );
+    const stopActive = render(undefined, active);
+    stopActive?.();
+    const stopSubmitted = render(active, submittedExam);
+    stopSubmitted?.();
+    render(submittedExam, undefined);
+    assert.deepEqual(saves, enabled ? [submittedExam] : []);
+    for (const fn of timers.values()) fn();
+    assert.deepEqual(saves, enabled ? [submittedExam, undefined] : []);
+  }
+});
 
 test("an untouched mock paper gets an automatic backup at expiry", () => {
   let now = 100,
