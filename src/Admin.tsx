@@ -36,6 +36,23 @@ export default function Admin() {
   const [redeemDays, setRedeemDays] = useState(7);
 
   useEffect(() => {
+    const preference = window.matchMedia(
+      "(max-width: 760px) and (prefers-color-scheme: dark)",
+    );
+    const { dataset } = document.documentElement;
+    const syncTheme = () => {
+      if (preference.matches) dataset.theme = "dark";
+      else delete dataset.theme;
+    };
+    syncTheme();
+    preference.addEventListener("change", syncTheme);
+    return () => {
+      preference.removeEventListener("change", syncTheme);
+      delete dataset.theme;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!status?.adminExpiresAt) return;
     const timer = setTimeout(
       () => {
