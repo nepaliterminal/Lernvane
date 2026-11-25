@@ -287,12 +287,11 @@ function App() {
   const [page, setPage] = useState(
     new URLSearchParams(location.search).has("plans") ? "Plans" : "Overview",
   );
-  const [subject, setSubject] = useState("all");
+  const [subjectFilter, setSubject] = useState("all");
   const [openNoteId, setOpenNoteId] = useState("");
+  const subject = page === "Notes" && openNoteId ? "all" : subjectFilter;
   const go = useCallback((next: string, note?: Note) => {
     setOpenNoteId(note?.id ?? "");
-    if (note)
-      setSubject((filter) => (filter === "all" ? filter : note.subject));
     setPage(next);
     if (window.matchMedia("(max-width: 800px)").matches) {
       window.scrollTo(0, 0);
@@ -957,7 +956,10 @@ function App() {
                   <select
                     aria-label="Filter by subject"
                     value={subject}
-                    onChange={(e) => setSubject(e.target.value)}
+                    onChange={(e) => {
+                      setOpenNoteId("");
+                      setSubject(e.target.value);
+                    }}
                   >
                     <option value="all">All subjects</option>
                     {s.subjects.map((x) => (
