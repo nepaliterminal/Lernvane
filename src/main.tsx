@@ -51,6 +51,8 @@ import {
 } from "lucide-react";
 import {
   State,
+  Assignment,
+  Attempt,
   Subject,
   Note,
   Card,
@@ -82,7 +84,11 @@ import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "./styles.css";
 import Admin from "./Admin";
 import ProDesk from "./ProDesk";
+import { plannerCalendar } from "./plannerCalendar";
 import RecallPractice from "./RecallPractice";
+import { moveAssignment } from "./planner.js";
+import WrittenRecall from "./WrittenRecall";
+import QuizDebrief from "./QuizDebrief";
 import PhotoStudy from "./PhotoStudy";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
@@ -785,7 +791,7 @@ function App() {
         options: q.choices,
         answer: q.answerIndex,
         explanation: q.explanation,
-        topic: adaptive && weak.length ? weak[0] : title,
+        topic: title,
       }));
       const cards: Card[] = result.flashcards.map((c: any) => ({
         id: uid(),
@@ -797,7 +803,12 @@ function App() {
         reviews: 0,
       }));
       released = true;
-      const quiz = { id: uid(), title, subject: sub, questions };
+      const quiz = {
+        id: uid(),
+        title: adaptive ? "Personalized: " + title : title,
+        subject: sub,
+        questions,
+      };
       await release?.(cloud, questions.length > 0, { kind: "quiz", quiz });
       if (identity !== workspace.current) return;
       set((old) => ({
@@ -2393,12 +2404,7 @@ function Studio() {
     setOutput("");
     try {
       if (tool === "practice") {
-        await makeSet(
-          note!.body,
-          note!.subject,
-          "Personalized: " + note!.title,
-          true,
-        );
+        await makeSet(note!.body, note!.subject, note!.title, true);
       } else {
         const history =
           tool === "tutor"
@@ -3187,6 +3193,7 @@ function Flashcards() {
   const [flipped, flip] = useState(false);
   const [index, setIndex] = useState(0);
   const [all, setAll] = useState(false);
+  const [written, setWritten] = useState(false);
   const cards = s.cards.filter(
     (c) =>
       (subject === "all" || c.subject === subject) && (all || c.due <= today()),
@@ -3259,6 +3266,24 @@ function Flashcards() {
     setIndex(nextCardIndex(index, cards.length, all || interval === 0));
     flip(false);
   }
+  const ratings = card && (
+    <div className="rating-row">
+      {["again", "hard", "good", "easy"].map((r) => (
+        <button
+          key={r}
+          className={r === "good" ? "primary" : ""}
+          onClick={() => rate(r)}
+        >
+          {r[0].toUpperCase() + r.slice(1)}
+          <small>
+            {nextReview(card.interval, r, pro) === 0
+              ? "Today"
+              : nextReview(card.interval, r, pro) + "d"}
+          </small>
+        </button>
+      ))}
+    </div>
+  );
   return (
     <>
       <div className="toolbar">
@@ -3314,48 +3339,64 @@ function Flashcards() {
         </div>
         {card ? (
           <>
-            <button
-              className={"flashcard " + (flipped ? "flipped" : "")}
-              onClick={() => flip(!flipped)}
-              aria-label={
-                flipped
-                  ? `Answer: ${card.back}. Show question`
-                  : `Question: ${card.front}. Reveal answer`
-              }
-            >
-              <span className="tiny-caps">
-                {subjectName(s, card.subject)} ·{" "}
-                {flipped ? "THE ANSWER" : "A LITTLE RETRIEVAL PRACTICE"}
-              </span>
-              <h2>{flipped ? card.back : card.front}</h2>
-              <p>
-                {flipped
-                  ? "How well did you remember?"
-                  : "Think it through, then tap to reveal."}
-              </p>
-              <RotateCcw size={18} />
-            </button>
-            {flipped ? (
-              <div className="rating-row">
-                {["again", "hard", "good", "easy"].map((r) => (
-                  <button
-                    key={r}
-                    className={r === "good" ? "primary" : ""}
-                    onClick={() => rate(r)}
-                  >
-                    {r[0].toUpperCase() + r.slice(1)}
-                    <small>
-                      {nextReview(card.interval, r, pro) === 0
-                        ? "Today"
-                        : nextReview(card.interval, r, pro) + "d"}
-                    </small>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <button className="primary wide" onClick={() => flip(true)}>
-                Reveal answer
+            {pro && (
+              <button
+                className="written-toggle"
+                aria-pressed={written}
+                onClick={() => {
+                  setWritten(!written);
+                  flip(false);
+                }}
+              >
+                <NotebookPen size={16} aria-hidden="true" /> Pro · Written recall
+                {written && <Check size={16} aria-hidden="true" />}
               </button>
+            )}
+            {pro && written ? (
+              <WrittenRecall
+                key={JSON.stringify([
+                  subject,
+                  all,
+                  card.id,
+                  card.front,
+                  card.back,
+                  card.reviews,
+                ])}
+                card={card}
+                subject={subjectName(s, card.subject)}
+                ratings={ratings}
+              />
+            ) : (
+              <>
+                <button
+                  className={"flashcard " + (flipped ? "flipped" : "")}
+                  onClick={() => flip(!flipped)}
+                  aria-label={
+                    flipped
+                      ? `Answer: ${card.back}. Show question`
+                      : `Question: ${card.front}. Reveal answer`
+                  }
+                >
+                  <span className="tiny-caps">
+                    {subjectName(s, card.subject)} ·{" "}
+                    {flipped ? "THE ANSWER" : "A LITTLE RETRIEVAL PRACTICE"}
+                  </span>
+                  <h2>{flipped ? card.back : card.front}</h2>
+                  <p>
+                    {flipped
+                      ? "How well did you remember?"
+                      : "Think it through, then tap to reveal."}
+                  </p>
+                  <RotateCcw size={18} />
+                </button>
+                {flipped ? (
+                  ratings
+                ) : (
+                  <button className="primary wide" onClick={() => flip(true)}>
+                    Reveal answer
+                  </button>
+                )}
+              </>
             )}
             <div className="toolbar">
               <button
@@ -3411,17 +3452,16 @@ function Flashcards() {
   );
 }
 function Quizzes() {
-  const { s, set, subject, pro, form, notify, wallet, walletAction } = useApp();
+  const { s, set, subject, pro, form, notify, go, wallet, walletAction } =
+    useApp();
   const [active, setActive] = useState<{
     quiz: Quiz;
     exam: boolean;
     minutes: number;
   } | null>(null);
-  const [result, setResult] = useState<{
-    right: number;
-    total: number;
-    bonusId?: string;
-  } | null>(null);
+  const [result, setResult] = useState<(Attempt & { bonusId?: string }) | null>(
+    null,
+  );
   const [adaptive, setAdaptive] = useState(false);
   const quizzes = s.quizzes.filter(
     (x) => subject === "all" || x.subject === subject,
@@ -3517,23 +3557,21 @@ function Quizzes() {
             },
           ],
     );
+    const attempt: Attempt = {
+      id: uid(),
+      quiz: quiz.id,
+      subject: quiz.subject,
+      date: today(),
+      correct: right,
+      total: quiz.questions.length,
+      topics: quiz.questions.map((q, i) => ({
+        topic: q.topic,
+        correct: q.answer === answers[i],
+      })),
+    };
     set((old) => ({
       ...old,
-      attempts: [
-        ...old.attempts,
-        {
-          id: uid(),
-          quiz: quiz.id,
-          subject: quiz.subject,
-          date: today(),
-          correct: right,
-          total: quiz.questions.length,
-          topics: quiz.questions.map((q, i) => ({
-            topic: q.topic,
-            correct: q.answer === answers[i],
-          })),
-        },
-      ],
+      attempts: [...old.attempts, attempt],
       mistakes: [
         ...old.mistakes,
         ...wrong.filter(
@@ -3543,8 +3581,7 @@ function Quizzes() {
       ],
     }));
     setResult({
-      right,
-      total: quiz.questions.length,
+      ...attempt,
       bonusId:
         answers.length && answers.every((answer) => answer !== null)
           ? quiz.id
@@ -3564,6 +3601,32 @@ function Quizzes() {
         }}
       />
     );
+  const bonus = wallet && result?.bonusId ? (
+    <QuizBonus key={result.bonusId} id={result.bonusId} act={walletAction} />
+  ) : null;
+  if (pro && result && (subject === "all" || subject === result.subject))
+    return (
+      <QuizDebrief
+        attempt={result}
+        bonus={bonus}
+        title={
+          s.quizzes.find((q) => q.id === result.quiz)?.title ?? "Quiz result"
+        }
+        plans={s.plans}
+        add={(plan) =>
+          set((old) =>
+            old.plans.some((p) => p.id === plan.id)
+              ? old
+              : { ...old, plans: [...old.plans, plan] },
+          )
+        }
+        openPlanner={(plan) =>
+          go("Planner", { day: plan.date, subject: plan.subject })
+        }
+        close={() => setResult(null)}
+      />
+    );
+  const latest = new Map(s.attempts.map((a) => [a.quiz, a]));
   return (
     <>
       <div className="toolbar">
@@ -3628,25 +3691,19 @@ function Quizzes() {
           Create quiz
         </button>
       </div>
-      {result && (
+      {!pro && result && (
         <div className="result-banner">
           <GraduationCap size={30} />
           <div>
             <h2>
-              {result.right} / {result.total} ·{" "}
-              {Math.round((result.right / result.total) * 100)}%
+              {result.correct} / {result.total} ·{" "}
+              {Math.round((result.correct / result.total) * 100)}%
             </h2>
             <p>
               Progress, not perfection. Missed questions are saved in your
               mistake bank.
             </p>
-            {wallet && result.bonusId && (
-              <QuizBonus
-                key={result.bonusId}
-                id={result.bonusId}
-                act={walletAction}
-              />
-            )}
+            {bonus}
           </div>
           <button
             className="icon-button"
@@ -3700,6 +3757,15 @@ function Quizzes() {
                 <Trash2 size={15} />
               </button>
             </div>
+            {pro && latest.has(q.id) && (
+              <button
+                className="text-link"
+                onClick={() => setResult(latest.get(q.id)!)}
+              >
+                View latest debrief{" "}
+                <ArrowUpRight size={14} aria-hidden="true" />
+              </button>
+            )}
           </Section>
         ))}
       </div>
@@ -3862,6 +3928,38 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
   );
   const first = month.getDay();
   const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  function reschedule(assignment: Assignment) {
+    form({
+      title: "Reschedule assignment",
+      description: assignment.title,
+      fields: [
+        { name: "due", label: "Due date", type: "date", value: assignment.due },
+      ],
+      save: async ({ due }) => {
+        const error = await new Promise<string | void>((resolve) => {
+          set((old) => {
+            const assignments = moveAssignment(
+              old.assignments,
+              assignment,
+              due,
+            );
+            if (typeof assignments === "string") {
+              resolve(assignments);
+              return old;
+            }
+            resolve();
+            return assignments === old.assignments
+              ? old
+              : { ...old, assignments };
+          });
+        });
+        if (error) return error;
+        const date = new Date(due + "T12:00:00");
+        setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+        choose(due);
+      },
+    });
+  }
   function add(plan = false) {
     if (!s.subjects.length) {
       notify("Create a subject first.");
@@ -4069,6 +4167,13 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                   </Tag>
                   <strong>{a.title}</strong>
                   <p>{subjectName(s, a.subject)}</p>
+                  <button
+                    className="text-link"
+                    aria-label={"Reschedule " + a.title}
+                    onClick={() => reschedule(a)}
+                  >
+                    Reschedule
+                  </button>
                 </div>
                 <button
                   className="icon-button"
@@ -4174,6 +4279,33 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
               Schedule revision automatically
             </button>
           </div>
+          <p className="muted">
+            Export unfinished assignments and sessions from today onward.
+            The file uses your subject filter and imports as all-day events.
+            Later changes won’t sync.
+          </p>
+          <button
+            onClick={() => {
+              const calendar = plannerCalendar(
+                events,
+                plans,
+                s.subjects,
+                today(),
+              );
+              if (!calendar)
+                return notify(
+                  "No unfinished items from today onward for this subject selection.",
+                );
+              saveFile(
+                "cramly-planner.ics",
+                calendar,
+                "text/calendar;charset=utf-8",
+              );
+            }}
+          >
+            <Download size={16} />
+            Export upcoming calendar (.ics)
+          </button>
           <div className="plan-list">
             {plans
               .filter((p) => !p.done)

@@ -136,6 +136,7 @@ const env = {
   CRAMLY_ADMIN_PASSWORD: "test-only-admin-password",
   CRAMLY_SESSION_SECRET: "test-only-signing-key-not-for-deployment-12345",
   STRIPE_SECRET_KEY: "test-fixture",
+  CRAMLY_TOPUPS_ENABLED: "true",
   STRIPE_CRAMS_WEBHOOK_SECRET: "fixture-signing-secret",
   CRAMLY_DATABASE_URL: "fixture",
   VITE_FIREBASE_PROJECT_ID: "fixture",
@@ -235,10 +236,32 @@ test("top-up requires site + Google auth, same origin and configured fulfillment
     "CRAMLY_DATABASE_URL",
     "STRIPE_SECRET_KEY",
     "STRIPE_CRAMS_WEBHOOK_SECRET",
+    "CRAMLY_TOPUPS_ENABLED",
   ]) {
     assert.equal((await call(body, {}, { ...env, [key]: "" })).status, 503);
   }
   assert.equal((await call({ ...body, pack: "bogus" })).status, 400);
+  assert.equal(created.length, 0);
+});
+
+test("staging the database and webhook leaves checkout off until explicitly enabled", async () => {
+  const { call, created } = fixture();
+  for (const value of [undefined, "false", "1", "TRUE"]) {
+    const staged = { ...env, CRAMLY_TOPUPS_ENABLED: value };
+    const status = await call({ action: "status" }, {}, staged);
+    assert.equal(status.status, 200);
+    assert.equal((await status.json()).topUps, false);
+    assert.equal(
+      (
+        await call(
+          { action: "checkout", pack: "pocket", id: "before-launch" },
+          {},
+          staged,
+        )
+      ).status,
+      503,
+    );
+  }
   assert.equal(created.length, 0);
 });
 
@@ -317,7 +340,11 @@ test("public webhook requires the raw Stripe signature and ignores other Checkou
       body,
     });
     assert.equal(await protect(req, env), null);
-    return handleCramsWebhook(req, env, { store, stripe });
+    return handleCramsWebhook(
+      req,
+      { ...env, CRAMLY_TOPUPS_ENABLED: "false" },
+      { store, stripe },
+    );
   }
   assert.equal((await send(session, false)).status, 400);
   assert.equal(
