@@ -14,6 +14,14 @@ import {
   revisionSchedule,
   weightedAverage,
 } from "../src/learning.js";
+test("Max has no daily allowance even when Free and Pro counters are exhausted", () => {
+  for (const kind of ["quiz", "tutor", "summary", "essay"]) {
+    const usage = { today: { [kind]: 1000, ["pro:user:" + kind]: 1000 } };
+    assert.equal(remaining(usage, aiAllowance(kind, true, "user", true), "today"), Infinity);
+    assert.equal(remaining(usage, aiAllowance(kind, true, "user"), "today"), 0);
+    assert.equal(remaining(usage, aiAllowance(kind, false, "user"), "today"), 0);
+  }
+});
 test("a repeated quiz prompt keeps each subject and correct answer in the mistake bank", () => {
   const old = {
     id: "1",

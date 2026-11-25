@@ -1,21 +1,7 @@
 import { createHash } from "node:crypto";
-import pg from "pg";
+import { database } from "./database.js";
 
-let pool;
-export function cloudStore(env) {
-  if (!env.CRAMLY_DATABASE_URL) throw Error("Database unavailable");
-  if (!pool) {
-    pool = new pg.Pool({
-      connectionString: env.CRAMLY_DATABASE_URL,
-      max: 3,
-      connectionTimeoutMillis: 5000,
-    });
-    pool.on("error", () =>
-      console.warn("Cloud history database connection closed."),
-    );
-  }
-  return postgresCloudStore(pool);
-}
+export const cloudStore = (env) => postgresCloudStore(database(env));
 
 const hash = (text) => createHash("sha256").update(text).digest("hex");
 const PAGE = 20;
