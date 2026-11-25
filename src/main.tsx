@@ -95,6 +95,14 @@ import PhotoStudy from "./PhotoStudy";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
+import { saveWorkspace } from "./workspace-storage.js";
+import {
+  finishTimer,
+  idleTimer,
+  timerRemaining,
+  toggleTimer,
+  withoutTimer,
+} from "./focus-timer.js";
 import Crams from "./Crams";
 import { useCrams } from "./useCrams";
 import QuizBonus from "./QuizBonus";
@@ -135,9 +143,11 @@ type Context = {
     action: "focus-start" | "focus-finished",
     id: string,
     minutes?: number,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   s: State;
+  saveLabel: string;
   set: (fn: (s: State) => State) => void;
+  onFocusElapsed: (deadline: number, time: number) => void;
   pro: boolean;
   preview: boolean;
   setPreview: (v: boolean) => void;
@@ -322,7 +332,9 @@ function App() {
   const key = account
     ? "cramly:workspace:" + account.uid
     : "cramly:workspace:guest";
-  const workspace = useRef({ key });
+  const workspace = useRef<{ key: string; unsavedBase?: string | null }>({
+    key,
+  });
   const identity = workspace.current;
   const [s, rawSet] = useState<State>(() => restore("cramly:workspace:guest"));
   const [page, setPage] = useState(
@@ -411,14 +423,16 @@ function App() {
   const crams = useCrams(cramsEnabled, billingUser);
   const reward = useCallback<Context["reward"]>(
     async (action, id, minutes) => {
-      if (!cramsEnabled || !billingUser) return;
+      if (!cramsEnabled || !billingUser) return false;
       try {
         await crams.act({ action, id, minutes });
+        return true;
       } catch {
         if (identity === workspace.current)
           notify(
             "Your study progress is local. Could not update your crams wallet.",
           );
+        return false;
       }
     },
     [cramsEnabled, billingUser, crams.act, identity],
@@ -463,6 +477,19 @@ function App() {
     (isPro(access, now) && (!access?.remote || verifiedRemote)) ||
     (billing?.expiresAt ?? 0) > now ||
     preview;
+  const persist = useCallback(
+    (next: State) => {
+      const outcome = saveWorkspace(identity, next);
+      if (outcome === "saved") return true;
+      notify(
+        outcome === "conflict"
+          ? "Could not safely save over the workspace on disk. Export your edits in Settings before reloading."
+          : "Storage is full or unavailable. Export a backup in Settings before leaving this page.",
+      );
+      return false;
+    },
+    [identity],
+  );
   const go = useCallback(
     (next: string, target?: StudyDestination) => {
       setDestination(target);
@@ -479,17 +506,53 @@ function App() {
         if (identity !== workspace.current) return old;
         const next = fn(old);
         if (next === old) return old;
-        try {
-          localStorage.setItem(key, JSON.stringify(next));
-        } catch {
-          notify(
-            "Storage is full or unavailable. Export a backup in Settings before leaving this page.",
-          );
-        }
+        persist(next);
         return next;
       }),
-    [key, identity],
+    [persist, identity],
   );
+  const onFocusElapsed = useCallback(
+    (deadline: number, time: number) => {
+      if (identity !== workspace.current) return;
+      // A suspended tab can wake before it receives newer workspace storage events.
+      const saved = "unsavedBase" in identity ? null : readJSON(key, null);
+      const current = validState(saved) ? saved : s;
+      const next = finishTimer(current, deadline, time);
+      rawSet(next);
+      if (next === current || !persist(next)) return;
+      notify(
+        current.focusTimer?.mode === "focus"
+          ? `Session complete. ${current.focusTimer.duration} minutes of progress, saved. Take a short break.`
+          : "Break complete. Ready when you are.",
+      );
+    },
+    [key, identity, s, persist],
+  );
+  useEffect(() => {
+    const id = s.pendingFocusReward;
+    if (!id || !billingUser || !cramsEnabled) return;
+    let live = true;
+    let busy = false;
+    async function claim() {
+      if (busy || !id) return;
+      busy = true;
+      const claimed = await reward("focus-finished", id);
+      busy = false;
+      if (live && claimed) {
+        set((old) => {
+          if (old.pendingFocusReward !== id) return old;
+          const { pendingFocusReward, ...next } = old;
+          return next;
+        });
+      }
+    }
+    void claim();
+    window.addEventListener("focus", claim);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", claim);
+    };
+  }, [billingUser, cramsEnabled, reward, set, s.pendingFocusReward]);
   useEffect(() => {
     document.documentElement.dataset.theme =
       ["light", "dark"].includes(s.theme) ||
@@ -518,16 +581,14 @@ function App() {
         latestUsage.current = readJSON(AI_USAGE_KEY, {});
         setUsage(latestUsage.current);
       }
-      if (event.key === key && event.newValue) {
-        try {
-          const next = JSON.parse(event.newValue);
-          if (validState(next)) rawSet(next);
-        } catch {}
+      if (event.key === key && !("unsavedBase" in identity)) {
+        const next = readJSON(key, null);
+        if (validState(next)) rawSet(next);
       }
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [key]);
+  }, [key, identity]);
   useEffect(() => {
     let unsub = () => {};
     let live = true;
@@ -820,7 +881,12 @@ function App() {
     reward,
     walletAction: crams.act,
     s,
+    saveLabel:
+      "unsavedBase" in identity
+        ? "Changes not saved. Back up in Settings before leaving."
+        : "Saved on this device",
     set,
+    onFocusElapsed,
     pro,
     preview,
     setPreview: (v: boolean) => {
@@ -1217,7 +1283,7 @@ function App() {
           </main>
           <footer>
             Cramly study workspace.
-            <span>Saved on this device</span>
+            <span>{ctx.saveLabel}</span>
           </footer>
           <nav className="mobile-nav" aria-label="Main navigation">
             {phoneNav.map(([destination, label, Icon]) => (
@@ -1912,6 +1978,7 @@ function Subjects() {
 function Notes({ initialId }: { initialId: string }) {
   const {
     s,
+    saveLabel,
     set,
     subject,
     setSubject,
@@ -2138,7 +2205,9 @@ function Notes({ initialId }: { initialId: string }) {
               <Tag color={s.subjects.find((x) => x.id === note.subject)?.color}>
                 {subjectName(s, note.subject)}
               </Tag>
-              <span className="muted small">Saved on this device</span>
+              <span className="muted small" role="status">
+                {saveLabel}
+              </span>
             </div>
             <input
               className="note-title"
@@ -2927,7 +2996,7 @@ function Preferences({ clearWorkspace }: { clearWorkspace: () => void }) {
           "Replace this account’s workspace on this device with the backup?",
         )
       ) {
-        set(() => parsed);
+        set(() => withoutTimer(parsed));
         notify("Backup restored.");
       }
     } catch (e) {
@@ -3058,7 +3127,7 @@ function Preferences({ clearWorkspace }: { clearWorkspace: () => void }) {
             onClick={() =>
               saveFile(
                 "cramly-backup-" + today() + ".json",
-                JSON.stringify(s, null, 2),
+                JSON.stringify(withoutTimer(s), null, 2),
                 "application/json",
               )
             }
@@ -4297,49 +4366,54 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
   );
 }
 function Focus() {
-  const { s, set, notify, reward } = useApp();
-  const rewardId = useRef<string | null>(null);
+  const { s, set, onFocusElapsed, reward } = useApp();
+  const pendingStart = useRef<string | null>(null);
   const [starting, setStarting] = useState(false);
-  const [mode, setMode] = useState<"focus" | "break">("focus");
-  const [duration, setDuration] = useState(25);
-  const [seconds, setSeconds] = useState(25 * 60);
-  const [deadline, setDeadline] = useState<number | null>(null);
-  const finished = useRef(false);
+  const timer: NonNullable<State["focusTimer"]> = s.focusTimer ?? idleTimer();
+  const { mode, duration, deadline } = timer;
+  const [now, setNow] = useState(Date.now);
+  const seconds = Math.ceil(timerRemaining(timer, now) / 1000);
   const [sub, setSub] = useState(s.subjects[0]?.id || "");
   useEffect(() => {
-    if (!deadline) return;
+    if (deadline === null) return;
+    let finished = false;
     const tick = () => {
-      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-      setSeconds(left);
-      if (left === 0 && !finished.current) {
-        finished.current = true;
-        setDeadline(null);
-        if (mode === "focus") {
-          if (rewardId.current) void reward("focus-finished", rewardId.current);
-          rewardId.current = null;
-          set((old) => ({
-            ...old,
-            sessions: [...old.sessions, { date: today(), minutes: duration }],
-          }));
-          notify(
-            "Session complete. " +
-              duration +
-              " minutes of progress, saved. Take a short break.",
-          );
-        } else notify("Break complete. Ready when you are.");
+      const time = Date.now();
+      setNow(time);
+      if (time >= deadline && !finished) {
+        finished = true;
+        onFocusElapsed(deadline, time);
       }
     };
     tick();
-    const id = setInterval(tick, 250);
+    const id = setInterval(tick, 1000);
     return () => clearInterval(id);
-  }, [deadline, duration, mode, set, notify, reward]);
+  }, [deadline, onFocusElapsed]);
   function reset(nextMode: "focus" | "break" = mode, nextDuration = duration) {
-    rewardId.current = null;
-    setDeadline(null);
-    finished.current = false;
-    setMode(nextMode);
-    setDuration(nextDuration);
-    setSeconds(nextDuration * 60);
+    pendingStart.current = null;
+    set((old) => ({ ...old, focusTimer: idleTimer(nextMode, nextDuration) }));
+  }
+  async function toggle() {
+    if (starting) return;
+    let rewardId = timer.rewardId;
+    if (deadline === null && mode === "focus" &&
+        (timer.remainingMs === 0 || timer.remainingMs === duration * 60_000) && !rewardId) {
+      const id = uid();
+      pendingStart.current = id;
+      setStarting(true);
+      // Starting a new server timer replaces the previous one. Claim that one first.
+      const ready = !s.pendingFocusReward || await reward("focus-finished", s.pendingFocusReward);
+      if (pendingStart.current === id && ready && await reward("focus-start", id, duration)) rewardId = id;
+      setStarting(false);
+      if (pendingStart.current !== id) return;
+      pendingStart.current = null;
+    }
+    const time = Date.now();
+    setNow(time);
+    set((old) => old.focusTimer !== s.focusTimer ? old : ({
+      ...old,
+      focusTimer: toggleTimer(rewardId ? { ...timer, rewardId } : timer, time),
+    }));
   }
   return (
     <div className="focus-layout">
@@ -4384,28 +4458,13 @@ function Focus() {
           <button
             className="primary"
             disabled={starting}
-            onClick={async () => {
-              if (deadline) {
-                setDeadline(null);
-              } else {
-                if (mode === "focus" && !rewardId.current) {
-                  const id = uid();
-                  rewardId.current = id;
-                  setStarting(true);
-                  await reward("focus-start", id, duration);
-                  setStarting(false);
-                  if (rewardId.current !== id) return;
-                }
-                finished.current = false;
-                setDeadline(Date.now() + (seconds || duration * 60) * 1000);
-              }
-            }}
+            onClick={toggle}
           >
             {deadline ? <Pause size={18} /> : <Play size={18} />}{" "}
-            {starting
-              ? "Starting…"
-              : deadline
-                ? "Pause"
+            {starting ? "Starting…" : deadline
+              ? "Pause"
+              : timer.remainingMs > 0 && timer.remainingMs < duration * 60_000
+                ? "Resume"
                 : "Start " + (mode === "focus" ? "focusing" : "break")}
           </button>
         </div>
@@ -4432,8 +4491,8 @@ function Focus() {
           </select>
         </label>
         <p className="muted small">
-          Keep this page open for completion to be logged. The countdown uses
-          real elapsed time if Safari suspends the tab.
+          You can close Cramly. Reopen this workspace on the same device to pick
+          up your timer or see your completed session.
         </p>
       </section>
       <div>

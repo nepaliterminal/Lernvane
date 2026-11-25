@@ -82,7 +82,7 @@ Study data is saved on every edit in local storage, namespaced by Firebase UID o
 
 Classic `cramly:v1` data is never removed. Settings can copy saved classic decks into the first subject; originals remain. Access codes and AI settings remain browser-level. Backups contain study data, **not keys or access credentials**. Clearing browser data removes work and local code grants; signing in with the same Google account restores paid access, not study data. Study tools and quotas still run in the browser; they are not a secure paid API.
 
-Focus timing uses a wall-clock deadline so a suspended Safari tab catches up. Keep the workspace open until completion is logged; closing/reloading ends the timer.
+Focus timers are saved in the current workspace on this device. Returning after a timer ends logs study minutes on the day it finished. Only a start recorded by the wallet server can earn crams; a recovered timer counts against the UTC cap on the day the server receives the claim. Backups include completed study sessions, not active timers or wallet claims.
 
 ## Install Cramly as a web app
 
