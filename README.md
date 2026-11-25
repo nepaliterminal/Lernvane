@@ -50,7 +50,7 @@ For a protected local server using `.env.local`, build first, then run `node --e
 | Quizzes | Manual creation, scored practice, 5 cloud study sets/day | 100 cloud generations/day fair use, adaptive practice, timed exams |
 | Tutor | 50 messages/day | 500 messages/day and weak-topic context |
 | AI writing | — | Guides, summaries, essay feedback (100 requests/tool/day) |
-| Files | Text and Markdown | Text-based PDF/textbooks, up to 10 MB and 200 pages |
+| Files | Text and Markdown | Text-based PDFs (up to 10 MB and 200 pages); single-page worksheet photos |
 | Organization | Goals, streaks, Pomodoro, calendar and assignments | Custom sessions and automatic revision scheduling |
 | Progress | Study overview, weighted grade calculator | Topic mastery, knowledge maps, attempt history and grade scenarios |
 | Portability | Full JSON backup/restore | Markdown note/guide and card CSV exports |
@@ -64,7 +64,9 @@ Automatic revision uses more frequent 30-minute sessions for subjects below 60% 
 
 Pollinations remains the default provider; Gemini 2.5 Flash is optional with a personal browser-saved key. The existing grounded-answer validation and local fallback are retained. Local mode creates rule-based flashcards and questions from definitions; it is **not AI**. Cloud generation failures save explicitly labeled local output without consuming the cloud allowance. Tutor, guides, summaries and essay review never fabricate fallback answers: provider failures show an error and do not use allowance.
 
-Cloud requests send selected material to the provider: up to 60,000 note characters and 12,000 characters per tutor/essay message. A Gemini key is stored only in that browser’s local storage; clear its field and save to remove it. Don’t save one on a shared device. PDF extraction happens locally with PDF.js. Scanned/OCR and encrypted textbooks are unsupported.
+Cloud requests send selected material to the provider: up to 60,000 note characters and 12,000 characters per tutor/essay message. A Gemini key is stored only in that browser’s local storage; clear its field and save to remove it. Don’t save one on a shared device. PDF extraction happens locally with PDF.js. Scanned and encrypted PDFs are unsupported.
+
+In Pro, open or create a note and choose **Scan a page**. Take a photo or choose a JPEG, PNG or WebP (up to 10 MB). Text recognition runs on-device using a self-hosted English model for printed text. Correct the text before creating the set. The photo is never uploaded or saved by Cramly; generation uses the configured provider and the note’s subject. Local mode needs distinct terms and definitions to produce multiple-choice questions.
 
 Pro requests take precedence over queued Free requests in the **same browser’s** two-request queue, not in the provider’s infrastructure. Provider availability, CORS, quotas and model support are outside Cramly’s control.
 
@@ -76,7 +78,7 @@ Google sign-in uses your own `VITE_FIREBASE_*` settings. Build/start generates p
 
 ## Accounts and local data
 
-This remains a static MVP. Data is saved on every edit in local storage, namespaced by Firebase UID or a separate guest workspace. Optional Google sign-in does not sync across devices. Configure your own Firebase Authentication project and authorize your deployment domains and localhost. Sign-in failures are explicit and do not prevent local study.
+Study data is saved on every edit in local storage, namespaced by Firebase UID or a separate guest workspace. Optional Google sign-in does not sync study data across devices. The crams wallet is separate: balances, shop unlocks and reward counters are stored on the server and follow the Google account. Configure your own Firebase Authentication project and authorize your deployment domains and localhost. Sign-in failures do not prevent local study.
 
 Classic `cramly:v1` data is never removed. Settings can copy saved classic decks into the first subject; originals remain. Access codes and AI settings remain browser-level. Backups contain study data, **not keys or access credentials**. Clearing browser data removes work and local code grants; signing in with the same Google account restores paid access, not study data. Study tools and quotas still run in the browser; they are not a secure paid API.
 
@@ -104,5 +106,16 @@ Plans uses Stripe-hosted Checkout for **US $5.99/month**. After website sign-in,
 The server verifies Firebase ID tokens and matches a project-scoped account hash in Stripe customer metadata. Stripe is the source of truth: on sign-in, focus and periodic refresh, the server reads the subscription directly; no webhook endpoint or separate billing database is needed. Active subscriptions unlock through the paid period; overdue, paused and canceled subscriptions do not. The return URL itself never grants access.
 
 Billing is limited to 20 Stripe-backed requests per signed-in account per minute per server instance. For a distributed limit, configure a hosting firewall rule for `/api/billing`.
+
+### Crams wallet and one-time top-ups
+
+In the workspace, open **Crams** and sign in with Google. After answering every practice question, solve an optional bonus question to earn 5 crams (once per distinct quiz, first 3 per UTC day). Practice scores stay on your device: a local score alone never earns currency. The server issues and grades the single-use bonus question, enforces daily caps, and checks elapsed focus time. Finishing a focus timer earns 1 cram per minute (up to 60/day). Continuing a streak earns another 5 once per day. Rewards aren’t backfilled from local backups or guest activity. Free and Pro earn at the same rate; Max is not enabled.
+
+Forest and Lilac themes cost 80 crams each. A 30-cram freeze bridges one missed study day; only one can be equipped. After the normal daily allowance, students can confirm 5 crams per successful tutor message or 10 per successful cloud-generated quiz. Local/fallback generation and failed AI requests do not spend crams.
+
+1. Provision a private PostgreSQL database (e.g. [Neon on Vercel](https://vercel.com/marketplace/neon)). Apply `scripts/crams.sql` through the SQL console or `psql "$CRAMLY_DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/crams.sql`. Add the database’s **pooled, TLS-enabled** connection string as server-only `CRAMLY_DATABASE_URL` in Vercel. Use separate databases and Stripe modes for preview and production. For local integration tests, set `CRAMLY_TEST_DATABASE_URL` to a disposable database where the test role can create schemas.
+2. In [Stripe Workbench](https://dashboard.stripe.com/workbench/webhooks), add an event destination for your account at `https://cramly.krynolux.work/api/crams-webhook`. Subscribe to `checkout.session.completed` and `checkout.session.async_payment_succeeded`. Set its signing secret as server-only `STRIPE_CRAMS_WEBHOOK_SECRET` alongside the existing `STRIPE_SECRET_KEY`. Use the test deployment’s own reachable endpoint for test-mode events; do not expose a protected preview or mix production credentials into it. For local testing, Stripe CLI can forward the two event types to the protected Node server’s webhook route.
+3. Redeploy. The wallet is unavailable without the database; missing Stripe configuration disables purchases without disabling earning, Pro subscriptions or admin codes. Pack sizes/prices (500 for $1.99 and 1,500 for $4.99) and shop prices are in `src/cramCatalog.js`. These are one-time USD payments; no additional Stripe price IDs are needed.
+4. In test mode, buy each pack, cancel a Checkout, resend a completed webhook, and sign in from another browser. The signed webhook credits the order even if the student closes Checkout; the return also looks up the session on Stripe. Both verify the original account, amount and currency, and share the same database receipt. Replays cannot mint more crams. Monitor failed webhook deliveries; refunds/disputes require support review and are not automatically deducted.
 
 For preview only, set `VITE_ENABLE_PRO_PREVIEW=true` when building/serving. Plans then offers an explicit free Pro preview, clearly distinguished from a paid subscription. Ordinary production builds disable it.

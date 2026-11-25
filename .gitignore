@@ -2,6 +2,7 @@ node_modules/
 docs/workspace/
 docs/runtime-config.js
 public/runtime-config.js
+public/photo-ocr/
 .env*
 !.env.example
 .vercel/
