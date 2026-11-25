@@ -1747,16 +1747,12 @@ function Notes({ initialId }: { initialId: string }) {
   const [selected, select] = useState(initialId);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState("");
-  const results = noteSearch(s.notes, subject, search);
-  const notes = results.matches;
-  const note = results.open(selected);
-  function changeSearch(query: string) {
-    setSearch(query);
-    select(noteSearch(s.notes, subject, query).selectMatch(note?.id));
-  }
+  const [editing, setEditing] = useState(false);
+  const { matches: notes, note } = noteSearch(s.notes, subject, search, selected, editing);
   function edit(field: "title" | "body", value: string) {
     if (!note) return;
     select(note.id);
+    setEditing(true);
     set((old) => ({
       ...old,
       notes: old.notes.map((n) =>
@@ -1936,7 +1932,10 @@ function Notes({ initialId }: { initialId: string }) {
             aria-label="Search notes"
             placeholder="Find a thought…"
             value={search}
-            onChange={(e) => changeSearch(e.target.value)}
+            onChange={(e) => {
+              setEditing(false);
+              setSearch(e.target.value);
+            }}
           />
         </label>
         <button className="primary" onClick={create}>

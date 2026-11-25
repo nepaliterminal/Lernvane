@@ -1,6 +1,12 @@
 import type { Note } from "./model";
 
-export function noteSearch(notes: Note[], subject: string, query: string) {
+export function noteSearch(
+  notes: Note[],
+  subject: string,
+  query: string,
+  selectedId: string,
+  editing = false,
+) {
   const scoped = notes.filter(
     (n) => subject === "all" || n.subject === subject,
   );
@@ -13,8 +19,8 @@ export function noteSearch(notes: Note[], subject: string, query: string) {
   return {
     matches,
     // Editing can remove the search term without closing the open note.
-    open: (id: string) => scoped.find((n) => n.id === id) ?? matches[0],
-    selectMatch: (id?: string) =>
-      (matches.find((n) => n.id === id) ?? matches[0])?.id ?? "",
+    note:
+      (editing ? scoped : matches).find((n) => n.id === selectedId) ??
+      matches[0],
   };
 }
