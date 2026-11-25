@@ -2,9 +2,27 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { readPageText } from "../src/max/chapter-scan/pdfText.ts";
+import {
+  combineScanText,
+  readPageText,
+} from "../src/max/chapter-scan/pdfText.ts";
 
 const skipOCR = () => assert.fail("unexpected OCR");
+
+test("mixed-page OCR retains distinct headings and doesn't repeat partially read margins", () => {
+  assert.equal(
+    combineScanText("RNA", "Cells produce mRNA.", ""),
+    "RNA\n\nCells produce mRNA.",
+  );
+  assert.equal(
+    combineScanText(
+      "Chapter 2\nRNA",
+      "RNA\n\nCells produce mRNA.\n\nPage 7",
+      "Biology\nPage 7",
+    ),
+    "Chapter 2 RNA\n\nCells produce mRNA.\n\nBiology Page 7",
+  );
+});
 
 test("a footer on a scanned chapter page does not suppress OCR", async (t) => {
   const data = new Uint8Array(
@@ -26,7 +44,7 @@ test("a footer on a scanned chapter page does not suppress OCR", async (t) => {
   );
   assert.equal(
     await readPageText(mixed, OPS, async () => "Scanned chapter\n" + footer),
-    "Scanned chapter\n" + footer,
+    "Scanned chapter\n\n" + footer,
     "OCR the raster body, not just the footer",
   );
 

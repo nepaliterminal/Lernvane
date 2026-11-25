@@ -44,8 +44,8 @@ export async function scanChapter(
       );
       return (
         data.blocks
-          ?.flatMap((b) => b.paragraphs.map((p) => unwrapPage(p.text)))
-          .join("\n\n") || unwrapPage(data.text)
+          ?.flatMap((b) => b.paragraphs.map((p) => p.text.trim()))
+          .join("\n\n") || data.text
       );
     }
     if (!isPdf(files[0])) {
@@ -53,7 +53,9 @@ export async function scanChapter(
         files.length,
         async (n) => {
           progress("Scanning page " + n + " of " + files.length + "…");
-          return recognize(await preparePage(files[n - 1], signal));
+          return unwrapPage(
+            await recognize(await preparePage(files[n - 1], signal)),
+          );
         },
         signal,
       );
