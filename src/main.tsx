@@ -64,6 +64,7 @@ import {
 } from "./model";
 import {
   nextReview,
+  recentNotes,
   remaining,
   requiredFinal,
   revisionSchedule,
@@ -74,6 +75,7 @@ import { isPro, exportCSV } from "../docs/study-data.js";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "./styles.css";
 import Admin from "./Admin";
+import RecallPractice from "./RecallPractice";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
@@ -99,10 +101,11 @@ type Field = {
 type FormSpec = {
   title: string;
   fields: Field[];
-  save: (data: Record<string, string>) => void;
+  save: (data: Record<string, string>) => void | Promise<string | void>;
   description?: string;
 };
 type Usage = Record<string, Record<string, number>>;
+type StudyDestination = { noteId?: string; subject: string };
 type Context = {
   s: State;
   set: (fn: (s: State) => State) => void;
@@ -110,8 +113,9 @@ type Context = {
   pro: boolean;
   preview: boolean;
   setPreview: (v: boolean) => void;
-  go: (p: string) => void;
+  go: (p: string, destination?: StudyDestination) => void;
   subject: string;
+  setSubject: (id: string) => void;
   notify: (m: string) => void;
   form: (f: FormSpec) => void;
   settings: AISettings;
@@ -297,13 +301,17 @@ function App() {
   const [page, setPage] = useState(
     new URLSearchParams(location.search).has("plans") ? "Plans" : "Overview",
   );
-  const go = useCallback((next: string) => {
+  const [subjectFilter, setSubject] = useState("all");
+  const [destination, setDestination] = useState<StudyDestination>();
+  const subject =
+    subjectFilter === "all" ? "all" : (destination?.subject ?? subjectFilter);
+  const go = useCallback((next: string, target?: StudyDestination) => {
+    setDestination(target);
     setPage(next);
     if (window.matchMedia("(max-width: 800px)").matches) {
       window.scrollTo(0, 0);
     }
   }, []);
-  const [subject, setSubject] = useState("all");
   const [mobile, setMobile] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLElement>(null);
@@ -433,6 +441,7 @@ function App() {
       rawSet((old) => {
         if (identity !== workspace.current) return old;
         const next = fn(old);
+        if (next === old) return old;
         persist(next);
         return next;
       }),
@@ -520,6 +529,7 @@ function App() {
           reservations.current = {};
           rawSet(restore(nextKey));
           setSubject("all");
+          setDestination(undefined);
           form(null);
           setPage((p) => (p === "Plans" ? p : "Overview"));
           setMobile(false);
@@ -681,7 +691,9 @@ function App() {
             ? " Notes did not provide enough distinct terms for a quiz."
             : ""),
       );
-      go(questions.length ? "Quizzes" : "Flashcards");
+      go(questions.length ? "Quizzes" : "Flashcards", {
+        subject: sub || "all",
+      });
     } catch (e) {
       if (
         identity === workspace.current &&
@@ -706,6 +718,7 @@ function App() {
     },
     go,
     subject,
+    setSubject,
     notify,
     form: (f: FormSpec) => form(f),
     settings,
@@ -717,7 +730,7 @@ function App() {
   const views: Record<string, React.ReactNode> = {
     Overview: <Overview name={displayName} />,
     Subjects: <Subjects />,
-    Notes: <Notes />,
+    Notes: <Notes initialId={destination?.noteId ?? ""} />,
     Flashcards: <Flashcards />,
     Quizzes: <Quizzes />,
     Planner: <Planner />,
@@ -979,13 +992,17 @@ function App() {
                 "Quizzes",
                 "Planner",
                 "Insights",
-              ].includes(page) && (
+              ].includes(page) ||
+              (pro && page === "Mistake bank") ? (
                 <label className="subject-filter">
                   <SlidersHorizontal size={15} />
                   <select
                     aria-label="Filter by subject"
                     value={subject}
-                    onChange={(e) => setSubject(e.target.value)}
+                    onChange={(e) => {
+                      setDestination(undefined);
+                      setSubject(e.target.value);
+                    }}
                   >
                     <option value="all">All subjects</option>
                     {s.subjects.map((x) => (
@@ -995,7 +1012,7 @@ function App() {
                     ))}
                   </select>
                 </label>
-              )}
+              ) : null}
             </div>
             {preview && (
               <div className="notice">
@@ -1073,6 +1090,7 @@ function App() {
   );
 }
 function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
+  const [error, setError] = useState("");
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const opener = document.activeElement;
@@ -1091,15 +1109,16 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
       aria-labelledby="form-dialog-title"
     >
       <form
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          spec.save(
+          const message = await spec.save(
             Object.fromEntries(new FormData(e.currentTarget)) as Record<
               string,
               string
             >,
           );
-          close();
+          if (message) setError(message);
+          else close();
         }}
       >
         <div className="section-head">
@@ -1152,6 +1171,7 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
             )}
           </label>
         ))}
+        {error && <p role="alert">{error}</p>}
         <div className="dialog-actions">
           <button type="button" onClick={close}>
             Cancel
@@ -1182,9 +1202,10 @@ function Overview({ name }: { name: string }) {
     .sort((a, b) => a.due.localeCompare(b.due));
   const due = s.cards.filter((x) => x.due <= today()).length;
   const progress = Math.min(100, (minutes / s.goal) * 100);
+  const recent = recentNotes(s.notes);
   return (
     <>
-      <MobileHome minutes={minutes} due={due} tasks={tasks} />
+      <MobileHome minutes={minutes} due={due} tasks={tasks} recent={recent} />
       <div className="overview-layout desktop-overview">
         <div className="overview-main">
           <section className="welcome-card">
@@ -1290,28 +1311,7 @@ function Overview({ name }: { name: string }) {
               </button>
             }
           >
-            {s.notes
-              .slice(-2)
-              .reverse()
-              .map((n) => (
-                <button
-                  className="note-row"
-                  key={n.id}
-                  onClick={() => go("Notes")}
-                >
-                  <span className="note-icon">
-                    <NotebookPen size={20} />
-                  </span>
-                  <div>
-                    <strong>{n.title}</strong>
-                    <p>
-                      {subjectName(s, n.subject)} <span>·</span> Updated{" "}
-                      {dateLabel(n.updated)}
-                    </p>
-                  </div>
-                  <ArrowUpRight size={17} />
-                </button>
-              ))}
+            <RecentNotes notes={recent} />
             {!s.notes.length && (
               <p className="muted">
                 Add your first note to keep class material here.
@@ -1427,14 +1427,38 @@ function Overview({ name }: { name: string }) {
     </>
   );
 }
+function RecentNotes({ notes }: { notes: Note[] }) {
+  const { s, go } = useApp();
+  return notes.map((n) => (
+    <button
+      className="note-row"
+      key={n.id}
+      onClick={() => go("Notes", { noteId: n.id, subject: "all" })}
+    >
+      <span className="note-icon">
+        <NotebookPen size={20} />
+      </span>
+      <div>
+        <strong>{n.title}</strong>
+        <p>
+          {subjectName(s, n.subject)} <span>·</span> Updated{" "}
+          {dateLabel(n.updated)}
+        </p>
+      </div>
+      <ArrowUpRight size={17} />
+    </button>
+  ));
+}
 function MobileHome({
   minutes,
   due,
   tasks,
+  recent,
 }: {
   minutes: number;
   due: number;
   tasks: State["assignments"];
+  recent: Note[];
 }) {
   const { s, set, go, form } = useApp();
   return (
@@ -1506,6 +1530,14 @@ function MobileHome({
           <span>Ask AI tutor</span>
         </button>
       </nav>
+      {recent.length > 0 && (
+        <section className="phone-section" aria-labelledby="phone-recent-title">
+          <div className="phone-section-head">
+            <h2 id="phone-recent-title">Recent notes</h2>
+          </div>
+          <RecentNotes notes={recent} />
+        </section>
+      )}
       <section className="phone-section" aria-labelledby="phone-work-title">
         <div className="phone-section-head">
           <h2 id="phone-work-title">Up next</h2>
@@ -1693,10 +1725,20 @@ function Subjects() {
     </>
   );
 }
-function Notes() {
-  const { s, set, subject, form, pro, notify, makeSet, runAI, settings } =
-    useApp();
-  const [selected, select] = useState("");
+function Notes({ initialId }: { initialId: string }) {
+  const {
+    s,
+    set,
+    subject,
+    setSubject,
+    form,
+    pro,
+    notify,
+    makeSet,
+    runAI,
+    settings,
+  } = useApp();
+  const [selected, select] = useState(initialId);
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState("");
   const notes = s.notes.filter(
@@ -1706,31 +1748,74 @@ function Notes() {
   );
   const note = notes.find((n) => n.id === selected) || notes[0];
   function create() {
-    if (!s.subjects.length) {
-      notify("Create a subject first.");
-      return;
-    }
+    const needsSubject = !s.subjects.length;
     form({
       title: "A fresh page",
+      description: needsSubject
+        ? "Name your first subject here, or keep General study. Both are saved together."
+        : undefined,
       fields: [
         { name: "title", label: "Note title" },
-        subjectField(s, subject === "all" ? undefined : subject),
+        needsSubject
+          ? {
+              name: "firstSubject",
+              label: "First subject",
+              value: "General study",
+            }
+          : subjectField(s, subject === "all" ? undefined : subject),
       ],
-      save: (d) => {
+      save: async (d) => {
+        const title = d.title.trim();
+        if (!title) return "Give your note a title.";
+        const name = d.firstSubject?.trim() || "General study";
+        const firstSubject = {
+          id: uid(),
+          name,
+          color: colors[0],
+          exam: "",
+        };
         const id = uid();
-        set((old) => ({
-          ...old,
-          notes: [
-            ...old.notes,
-            {
-              id,
-              title: d.title,
-              subject: d.subject,
-              body: "",
-              updated: today(),
-            },
-          ],
-        }));
+        const error = await new Promise<string | void>((resolve) => {
+          set((old) => {
+            const existing = old.subjects.find((x) =>
+              needsSubject
+                ? x.name.toLowerCase() === name.toLowerCase()
+                : x.id === d.subject,
+            );
+            if (!existing && !needsSubject) {
+              resolve(
+                "This subject was removed. Reopen New note to choose another.",
+              );
+              return old;
+            }
+            if (!existing && !pro && old.subjects.length >= 5) {
+              resolve(
+                "Free includes 5 subjects. Enter the name of an existing subject.",
+              );
+              return old;
+            }
+            const home = existing ?? firstSubject;
+            resolve();
+            return {
+              ...old,
+              subjects: existing ? old.subjects : [...old.subjects, home],
+              notes: [
+                ...old.notes,
+                {
+                  id,
+                  title,
+                  subject: home.id,
+                  body: "",
+                  updated: today(),
+                  editedAt: Date.now(),
+                },
+              ],
+            };
+          });
+        });
+        if (error) return error;
+        if (subject !== "all" && subject !== d.subject) setSubject("all");
+        setSearch("");
         select(id);
       },
     });
@@ -1811,6 +1896,7 @@ function Notes() {
                 ...n,
                 body: n.body + (n.body ? "\n\n" : "") + body,
                 updated: today(),
+                editedAt: Date.now(),
               }
             : n,
         ),
@@ -1879,7 +1965,12 @@ function Notes() {
                   ...old,
                   notes: old.notes.map((n) =>
                     n.id === note.id
-                      ? { ...n, title: e.target.value, updated: today() }
+                      ? {
+                          ...n,
+                          title: e.target.value,
+                          updated: today(),
+                          editedAt: Date.now(),
+                        }
                       : n,
                   ),
                 }))
@@ -1895,7 +1986,12 @@ function Notes() {
                   ...old,
                   notes: old.notes.map((n) =>
                     n.id === note.id
-                      ? { ...n, body: e.target.value, updated: today() }
+                      ? {
+                          ...n,
+                          body: e.target.value,
+                          updated: today(),
+                          editedAt: Date.now(),
+                        }
                       : n,
                   ),
                 }))
@@ -2351,6 +2447,7 @@ const proFeatures = [
   "Personalized practice questions",
   "Adaptive quiz difficulty",
   "Advanced spaced repetition",
+  "Recall rounds for missed questions",
   "Exam simulator",
   "Detailed learning analytics",
   "Topic mastery and knowledge maps",
@@ -3159,6 +3256,7 @@ function Quizzes() {
               subject: quiz.subject,
               question: q.prompt,
               answer: q.options[q.answer],
+              options: q.options,
               explanation: q.explanation,
               resolved: false,
             },
@@ -4004,13 +4102,13 @@ function Focus() {
   );
 }
 function Mistakes() {
-  const { s, set, subject, form } = useApp();
+  const { s, set, subject, form, pro } = useApp();
   const [resolved, showResolved] = useState(false);
   const mistakes = s.mistakes.filter(
     (m) =>
       (subject === "all" || m.subject === subject) && m.resolved === resolved,
   );
-  return (
+  const bank = (
     <>
       <div className="toolbar">
         <div className="segmented">
@@ -4034,7 +4132,7 @@ function Mistakes() {
             form({
               title: "Something to revisit",
               fields: [
-                subjectField(s),
+                subjectField(s, subject === "all" ? undefined : subject),
                 {
                   name: "question",
                   label: "Question or concept",
@@ -4127,6 +4225,26 @@ function Mistakes() {
         />
       )}
     </>
+  );
+  return pro && !resolved ? (
+    <RecallPractice
+      key={subject}
+      items={mistakes}
+      quizzes={s.quizzes}
+      subjectName={(id) => subjectName(s, id)}
+      resolve={(id) =>
+        set((old) => ({
+          ...old,
+          mistakes: old.mistakes.map((m) =>
+            m.id === id ? { ...m, resolved: true } : m,
+          ),
+        }))
+      }
+    >
+      {bank}
+    </RecallPractice>
+  ) : (
+    bank
   );
 }
 function Insights() {

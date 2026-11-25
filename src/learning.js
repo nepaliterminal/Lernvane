@@ -14,6 +14,16 @@ export function nextReview(interval, rating, pro) {
       ? Math.max(4, Math.round(interval * 2.5))
       : Math.max(1, Math.round(interval * 1.8));
 }
+export function recentNotes(notes) {
+  return [...notes]
+    .reverse()
+    .sort(
+      (a, b) =>
+        String(b.updated ?? "").localeCompare(String(a.updated ?? "")) ||
+        (b.editedAt ?? 0) - (a.editedAt ?? 0),
+    )
+    .slice(0, 2);
+}
 export function remaining(usage, kind, pro, date = localDay()) {
   const limit = pro
     ? kind === "tutor"
