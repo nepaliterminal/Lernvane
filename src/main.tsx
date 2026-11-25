@@ -83,6 +83,7 @@ import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "./styles.css";
 import Admin from "./Admin";
 import ProDesk from "./ProDesk";
+import { plannerCalendar } from "./plannerCalendar";
 import RecallPractice from "./RecallPractice";
 import QuizDebrief from "./QuizDebrief";
 import PhotoStudy from "./PhotoStudy";
@@ -4132,6 +4133,33 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
               Schedule revision automatically
             </button>
           </div>
+          <p className="muted">
+            Export unfinished assignments and sessions from today onward.
+            The file uses your subject filter and imports as all-day events.
+            Later changes won’t sync.
+          </p>
+          <button
+            onClick={() => {
+              const calendar = plannerCalendar(
+                events,
+                plans,
+                s.subjects,
+                today(),
+              );
+              if (!calendar)
+                return notify(
+                  "No unfinished items from today onward for this subject selection.",
+                );
+              saveFile(
+                "cramly-planner.ics",
+                calendar,
+                "text/calendar;charset=utf-8",
+              );
+            }}
+          >
+            <Download size={16} />
+            Export upcoming calendar (.ics)
+          </button>
           <div className="plan-list">
             {plans
               .filter((p) => !p.done)
