@@ -13,7 +13,6 @@ function ReadingView({ note, close }: { note: Note; close: () => void }) {
     () =>
       note.body
         .replace(/\r\n?/g, "\n")
-        .trim()
         .split(/\n(?:[ \t]*\n)+/)
         .filter((s) => s.trim()),
     [note.body],
