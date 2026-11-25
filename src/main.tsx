@@ -77,6 +77,7 @@ import Admin from "./Admin";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
+import { saveWorkspace } from "./workspace-storage.js";
 import {
   finishTimer,
   idleTimer,
@@ -288,7 +289,9 @@ function App() {
   const key = account
     ? "cramly:workspace:" + account.uid
     : "cramly:workspace:guest";
-  const workspace = useRef({ key, unsaved: false });
+  const workspace = useRef<{ key: string; unsavedBase?: string | null }>({
+    key,
+  });
   const identity = workspace.current;
   const [s, rawSet] = useState<State>(() => restore("cramly:workspace:guest"));
   const [page, setPage] = useState(
@@ -414,19 +417,16 @@ function App() {
     preview;
   const persist = useCallback(
     (next: State) => {
-      try {
-        localStorage.setItem(key, JSON.stringify(next));
-        identity.unsaved = false;
-        return true;
-      } catch {
-        identity.unsaved = true;
-        notify(
-          "Storage is full or unavailable. Export a backup in Settings before leaving this page.",
-        );
-        return false;
-      }
+      const outcome = saveWorkspace(identity, next);
+      if (outcome === "saved") return true;
+      notify(
+        outcome === "conflict"
+          ? "Could not safely save over the workspace on disk. Export your edits in Settings before reloading."
+          : "Storage is full or unavailable. Export a backup in Settings before leaving this page.",
+      );
+      return false;
     },
-    [key, identity],
+    [identity],
   );
   const set = useCallback(
     (fn: (s: State) => State) =>
@@ -442,7 +442,7 @@ function App() {
     (deadline: number, time: number) => {
       if (identity !== workspace.current) return;
       // A suspended tab can wake before it receives newer workspace storage events.
-      const saved = identity.unsaved ? null : readJSON(key, null);
+      const saved = "unsavedBase" in identity ? null : readJSON(key, null);
       const current = validState(saved) ? saved : s;
       const next = finishTimer(current, deadline, time);
       rawSet(next);
@@ -475,7 +475,7 @@ function App() {
   }, [settings]);
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === key && !identity.unsaved) {
+      if (event.key === key && !("unsavedBase" in identity)) {
         const next = readJSON(key, null);
         if (validState(next)) rawSet(next);
       }
@@ -516,7 +516,7 @@ function App() {
             : "cramly:workspace:guest";
           if (nextKey === workspace.current.key) return;
           // Invalidate in-flight edits before changing to another private workspace.
-          workspace.current = { key: nextKey, unsaved: false };
+          workspace.current = { key: nextKey };
           reservations.current = {};
           rawSet(restore(nextKey));
           setSubject("all");
