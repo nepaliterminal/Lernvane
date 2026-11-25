@@ -77,6 +77,13 @@ import Admin from "./Admin";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
+import {
+  finishTimer,
+  idleTimer,
+  timerRemaining,
+  toggleTimer,
+  withoutTimer,
+} from "./focus-timer.js";
 
 type Field = {
   name: string;
@@ -2590,7 +2597,7 @@ function Preferences() {
           "Replace this account’s workspace on this device with the backup?",
         )
       ) {
-        set(() => parsed);
+        set(() => withoutTimer(parsed));
         notify("Backup restored.");
       }
     } catch (e) {
@@ -2721,7 +2728,7 @@ function Preferences() {
             onClick={() =>
               saveFile(
                 "cramly-backup-" + today() + ".json",
-                JSON.stringify(s, null, 2),
+                JSON.stringify(withoutTimer(s), null, 2),
                 "application/json",
               )
             }
@@ -3825,25 +3832,21 @@ function Planner() {
 }
 function Focus() {
   const { s, set, notify } = useApp();
-  const [mode, setMode] = useState<"focus" | "break">("focus");
-  const [duration, setDuration] = useState(25);
-  const [seconds, setSeconds] = useState(25 * 60);
-  const [deadline, setDeadline] = useState<number | null>(null);
-  const finished = useRef(false);
+  const timer: NonNullable<State["focusTimer"]> = s.focusTimer ?? idleTimer();
+  const { mode, duration, deadline } = timer;
+  const [now, setNow] = useState(Date.now);
+  const seconds = Math.ceil(timerRemaining(timer, now) / 1000);
   const [sub, setSub] = useState(s.subjects[0]?.id || "");
   useEffect(() => {
-    if (!deadline) return;
+    if (deadline === null) return;
+    let finished = false;
     const tick = () => {
-      const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-      setSeconds(left);
-      if (left === 0 && !finished.current) {
-        finished.current = true;
-        setDeadline(null);
+      const time = Date.now();
+      setNow(time);
+      if (time >= deadline && !finished) {
+        finished = true;
+        set((old) => finishTimer(old, deadline, time));
         if (mode === "focus") {
-          set((old) => ({
-            ...old,
-            sessions: [...old.sessions, { date: today(), minutes: duration }],
-          }));
           notify(
             "Session complete. " +
               duration +
@@ -3853,15 +3856,11 @@ function Focus() {
       }
     };
     tick();
-    const id = setInterval(tick, 250);
+    const id = setInterval(tick, 1000);
     return () => clearInterval(id);
   }, [deadline, duration, mode, set, notify]);
   function reset(nextMode: "focus" | "break" = mode, nextDuration = duration) {
-    setDeadline(null);
-    finished.current = false;
-    setMode(nextMode);
-    setDuration(nextDuration);
-    setSeconds(nextDuration * 60);
+    set((old) => ({ ...old, focusTimer: idleTimer(nextMode, nextDuration) }));
   }
   return (
     <div className="focus-layout">
@@ -3906,18 +3905,20 @@ function Focus() {
           <button
             className="primary"
             onClick={() => {
-              if (deadline) {
-                setDeadline(null);
-              } else {
-                finished.current = false;
-                setDeadline(Date.now() + (seconds || duration * 60) * 1000);
-              }
+              const time = Date.now();
+              setNow(time);
+              set((old) => ({
+                ...old,
+                focusTimer: toggleTimer(old.focusTimer ?? idleTimer(), time),
+              }));
             }}
           >
             {deadline ? <Pause size={18} /> : <Play size={18} />}{" "}
             {deadline
               ? "Pause"
-              : "Start " + (mode === "focus" ? "focusing" : "break")}
+              : timer.remainingMs > 0 && timer.remainingMs < duration * 60_000
+                ? "Resume"
+                : "Start " + (mode === "focus" ? "focusing" : "break")}
           </button>
         </div>
         <div className="row center">
@@ -3943,8 +3944,8 @@ function Focus() {
           </select>
         </label>
         <p className="muted small">
-          Keep this page open for completion to be logged. The countdown uses
-          real elapsed time if Safari suspends the tab.
+          You can close Cramly. Reopen this workspace on the same device to pick
+          up your timer or see your completed session.
         </p>
       </section>
       <div>

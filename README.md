@@ -80,7 +80,7 @@ This remains a static MVP. Data is saved on every edit in local storage, namespa
 
 Classic `cramly:v1` data is never removed. Settings can copy saved classic decks into the first subject; originals remain. Access codes and AI settings remain browser-level. Backups contain study data, **not keys or access credentials**. Clearing browser data removes work and local code grants; signing in with the same Google account restores paid access, not study data. Study tools and quotas still run in the browser; they are not a secure paid API.
 
-Focus timing uses a wall-clock deadline so a suspended Safari tab catches up. Keep the workspace open until completion is logged; closing/reloading ends the timer.
+Focus timers are saved in the current workspace on this device. Closing or reloading Cramly preserves running and paused timers; returning after a focus timer ends logs the minutes on the day it finished. Backups include completed sessions, not the active timer.
 
 ## Install Cramly as a web app
 
