@@ -66,7 +66,8 @@ export function recentNotes(notes) {
     .slice(0, 2);
 }
 export const TUTOR_MESSAGES_PER_DAY = { free: 50, pro: 500 };
-export function aiAllowance(kind, pro, uid) {
+export function aiAllowance(kind, pro, uid, max = false) {
+  if (max) return { counter: "", limit: Infinity };
   // Unprefixed counters retain the browser's existing Free usage.
   const counter = pro ? `pro:${uid ?? ""}:${kind}` : kind;
   const limit =

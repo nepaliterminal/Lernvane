@@ -109,19 +109,27 @@ The manifest and icons are available before sign-in; study pages, scripts, runti
 
 ## Billing and preview
 
-Plans uses Stripe-hosted Checkout for **US $5.99/month**. After website sign-in, students use their Google account to subscribe, restore access on another device, or open the Stripe customer portal. The classic app shares this entitlement. Codes still work offline from billing (they require the Cramly server).
+Plans uses Stripe-hosted Checkout for **Pro ($5.99/month)** and **Max ($11.99/month)**. Both use the same Google account across devices. Max includes Pro, removes Cramly's daily AI caps, doubles earned crams, and opens the black-and-gold Max desk. Provider limits still apply. Pro access codes remain independent of Stripe and do not grant Max.
 
 1. In Stripe, create a Cramly Pro product with a fixed, licensed US $5.99 recurring monthly price. Enable payment method updates and subscription cancellation in a customer portal configuration.
 2. In Vercel, set server-only `STRIPE_SECRET_KEY` and `STRIPE_PRICE_ID`. Set `STRIPE_PORTAL_CONFIGURATION_ID` for a dedicated portal, or configure the account’s default portal. The key, price and portal must be in the same Stripe account and mode. Use test mode in preview, live mode only in production. Firebase project settings must be configured for Google sign-in.
 3. Redeploy. Without billing configuration the subscription button stays disabled and code redemption still works. In a test-mode deployment, check Subscribe → Checkout → Plans, reload, sign in from a second browser, and cancel through Manage subscription.
 
+For Max, create a second product with a fixed, licensed US $11.99 monthly price. Set server-only `STRIPE_MAX_PRICE_ID` and allow the two prices in the portal's subscription update settings. Existing subscribers switch plans in the portal rather than buying twice. Without a Max price, Pro billing and codes still work.
+
 The server verifies Firebase ID tokens and matches a project-scoped account hash in Stripe customer metadata. Stripe is the source of truth: on sign-in, focus and periodic refresh, the server reads the subscription directly; no webhook endpoint or separate billing database is needed. Active subscriptions unlock through the paid period; overdue, paused and canceled subscriptions do not. The return URL itself never grants access.
 
 Billing is limited to 20 Stripe-backed requests per signed-in account per minute per server instance. For a distributed limit, configure a hosting firewall rule for `/api/billing`.
 
+### Max study groups
+
+In Max, open **Study groups** to create a private group or enter an owner's invite code. Every member needs Max. Share a snapshot of up to 50 subject flashcards at a time; only card fronts and backs leave your workspace. Friends can reveal answers and submit a group quiz generated from the deck. The scoreboard keeps each member's first score; it does not award crams.
+
+Apply `scripts/study-groups.sql` to the same private Postgres database configured by `CRAMLY_DATABASE_URL` in each environment before enabling the panel. The schema is additive and can be reapplied safely. Test with `CRAMLY_TEST_DATABASE_URL` pointing to a disposable database.
+
 ### Crams wallet and one-time top-ups
 
-In the workspace, open **Crams** and sign in with Google. After answering every practice question, solve an optional bonus question to earn 5 crams (once per distinct quiz, first 3 per UTC day). Practice scores stay on your device: a local score alone never earns currency. The server issues and grades the single-use bonus question, enforces daily caps, and checks elapsed focus time. Finishing a focus timer earns 1 cram per minute (up to 60/day). Continuing a streak earns another 5 once per day. Rewards aren’t backfilled from local backups or guest activity. Free and Pro earn at the same rate; Max is not enabled.
+In the workspace, open **Crams** and sign in with Google. After answering every practice question, solve an optional bonus question to earn 5 crams (once per distinct quiz, first 3 per UTC day). Practice scores stay on your device: a local score alone never earns currency. The server issues and grades the single-use bonus question, enforces daily caps, and checks elapsed focus time. Finishing a focus timer earns 1 cram per minute (up to 60 minutes/day). Continuing a streak earns another 5 once per day. Verified Max subscribers earn twice these amounts, not double purchased top-ups. Rewards aren’t backfilled from local backups or guest activity.
 
 Forest and Lilac themes cost 80 crams each. A 30-cram freeze bridges one missed study day; only one can be equipped. After the normal daily allowance, students can confirm 5 crams per successful tutor message or 10 per successful cloud-generated quiz. Local/fallback generation and failed AI requests do not spend crams.
 
@@ -131,3 +139,9 @@ Forest and Lilac themes cost 80 crams each. A 30-cram freeze bridges one missed 
 4. On a separate test-mode deployment, set `CRAMLY_TOPUPS_ENABLED=true`, buy each pack, cancel a Checkout, resend a completed webhook, and sign in from another browser. The signed webhook credits the order even if the student closes Checkout; the return also looks up the session on Stripe. Both verify the original account, amount and currency, and share the same database receipt. Replays cannot mint more crams. After launch approval, set the flag to exactly `true` in production and redeploy; to pause new purchases, set it back to `false` and redeploy. Packs are one-time USD payments (500 for $1.99 or 1,500 for $4.99); no Stripe price IDs are needed. Monitor failed webhook deliveries; refunds and disputes require support review.
 
 For preview only, set `VITE_ENABLE_PRO_PREVIEW=true` when building/serving. Plans then offers an explicit free Pro preview, clearly distinguished from a paid subscription. Ordinary production builds disable it.
+
+### Max capture
+
+Max can scan up to 50 ordered page photos or one chapter PDF locally (including OCR for image-only pages), record a lecture, or make notes from a public YouTube lesson. Students review the notes before saving or generating practice. Live browser transcription, where supported, and pasted transcripts do not require hosted capture.
+
+For hosted audio and video analysis, apply `scripts/max-capture.sql` to the database in `CRAMLY_DATABASE_URL`, set the server-only `CRAMLY_CAPTURE_GEMINI_KEY` to a Gemini API key and redeploy. Do not prefix it with `VITE_`. The endpoint checks the Max entitlement before reading media. Each verified account gets four hosted attempts per UTC day; each is capped at 128,000 input tokens and 4,096 output tokens. The quota table stores only the account hash, date and attempt count. Hosted capture sends the chosen link or audio to Gemini; Cramly does not store these inputs server-side.
