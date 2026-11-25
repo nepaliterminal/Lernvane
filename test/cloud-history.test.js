@@ -204,6 +204,18 @@ test(
       await db.query(sql);
       await db.query(sql);
       const store = postgresCloudStore(db);
+      const original = { ...state(), classicCardOffsets: { larger: 4, x: 8 } };
+      assert.deepEqual(await store.save("reordered", original, "0"), {
+        created: true,
+      });
+      const roundTrip = await store.read(
+        "reordered",
+        (await store.backups("reordered", null)).rows[0].id,
+      );
+      assert.deepEqual(
+        await store.save("reordered", studySnapshot(roundTrip), "0"),
+        { created: false },
+      );
       const [a, b] = await Promise.all([
         store.save("owner", state(), "0"),
         store.save("owner", state(), "0"),

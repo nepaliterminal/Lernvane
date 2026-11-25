@@ -82,8 +82,8 @@ export function postgresCloudStore(db) {
       return change(account, async (tx, current) => {
         if (current !== epoch) return { stale: true };
         const saved = await tx.query(
-          "INSERT INTO max_backups(account,digest,workspace) VALUES ($1,$2,$3) ON CONFLICT (account,digest) DO NOTHING RETURNING id",
-          [account, hash(data), data],
+          "INSERT INTO max_backups(account,digest,workspace) VALUES ($1,encode(sha256(convert_to($2::jsonb::text,'UTF8')),'hex'),$2::jsonb) ON CONFLICT (account,digest) DO NOTHING RETURNING id",
+          [account, data],
         );
         if (saved.rowCount) {
           const events = studyEvents(workspace);
