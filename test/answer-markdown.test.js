@@ -76,3 +76,26 @@ test("renders study links but treats HTML, unsafe links and remote images as ine
   assert.match(html, /&lt;button&gt;Not a control&lt;\/button&gt;/);
   assert.doesNotMatch(html, /data:text|<img|figure\.png|<button>/);
 });
+
+test("each reply's footnotes and backreferences resolve within that reply", () => {
+  const reply = "Studying helps.[^1]\n\n[^1]: Class notes.";
+  const html = renderToStaticMarkup(
+    createElement(
+      "main",
+      null,
+      ...[0, 1].map((key) =>
+        createElement(AnswerMarkdown, { key, children: reply }),
+      ),
+    ),
+  );
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(ids.length, 6);
+  assert.equal(new Set(ids).size, ids.length);
+  for (const answer of html.split('<div class="answer-markdown">').slice(1)) {
+    const refs = [
+      ...answer.matchAll(/(?:href="#|aria-describedby=")([^"]+)"/g),
+    ];
+    assert.equal(refs.length, 3);
+    for (const [, id] of refs) assert.ok(answer.includes(`id="${id}"`));
+  }
+});
