@@ -63,13 +63,13 @@ export function postgresCloudStore(db) {
       );
       return rows[0]?.epoch ?? "0";
     },
-    async save(account, workspace, epoch) {
+    async save(account, workspace, epoch, capturedAt = null) {
       const data = JSON.stringify(workspace);
       return change(account, async (tx, current) => {
         if (current !== epoch) return { stale: true };
         const saved = await tx.query(
-          "INSERT INTO max_backups(account,digest,workspace) VALUES ($1,encode(sha256(convert_to($2::jsonb::text,'UTF8')),'hex'),$2::jsonb) ON CONFLICT (account,digest) DO NOTHING RETURNING id",
-          [account, data],
+          "INSERT INTO max_backups(account,digest,workspace,created_at) VALUES ($1,encode(sha256(convert_to($2::jsonb::text,'UTF8')),'hex'),$2::jsonb,COALESCE($3::timestamptz,clock_timestamp())) ON CONFLICT (account,digest) DO NOTHING RETURNING id",
+          [account, data, capturedAt],
         );
         if (saved.rowCount) {
           const events = studyEvents(workspace);
@@ -88,7 +88,8 @@ export function postgresCloudStore(db) {
       const { rows } = await db.query(
         `SELECT id,created_at AS "createdAt",jsonb_array_length(workspace->'notes') AS notes,
            jsonb_array_length(workspace->'cards') AS cards FROM max_backups
-           WHERE account=$1 AND ($2::bigint IS NULL OR id<$2) ORDER BY id DESC LIMIT $3`,
+           WHERE account=$1 AND ($2::bigint IS NULL OR (created_at,id) < (SELECT created_at,id FROM max_backups WHERE account=$1 AND id=$2))
+           ORDER BY created_at DESC,id DESC LIMIT $3`,
         [account, before, PAGE + 1],
       );
       return {

@@ -1,3 +1,5 @@
+import { choiceIndex, validItem, maxQuestions } from "./schema.js";
+export { maxQuestions, validExam } from "./schema.js";
 import type { Question, Quiz } from "../../model";
 
 type Item = Pick<Question, "prompt" | "options" | "answer"> & {
@@ -8,55 +10,10 @@ export type MockExam = {
   label: string;
   deadline: number;
   submitted: boolean;
+  expired?: true;
   questions: Item[];
   answers: (number | null)[];
 };
-export const maxQuestions = 100;
-
-function choiceIndex(index: unknown, options: string[]): index is number {
-  return (
-    typeof index === "number" &&
-    Number.isInteger(index) &&
-    index >= 0 &&
-    index < options.length
-  );
-}
-
-function validItem(value: unknown): value is Item {
-  if (!value || typeof value !== "object") return false;
-  const q = value as Partial<Item>;
-  return (
-    typeof q.prompt === "string" &&
-    !!q.prompt.trim() &&
-    Array.isArray(q.options) &&
-    q.options.length >= 2 &&
-    q.options.every((v) => typeof v === "string" && !!v.trim()) &&
-    choiceIndex(q.answer, q.options) &&
-    (q.explanation === undefined || typeof q.explanation === "string")
-  );
-}
-
-export function validExam(value: unknown): value is MockExam {
-  if (!value || typeof value !== "object") return false;
-  const e = value as Partial<MockExam>;
-  const { questions, answers } = e;
-  return (
-    typeof e.id === "string" &&
-    typeof e.label === "string" &&
-    typeof e.deadline === "number" &&
-    Number.isSafeInteger(e.deadline) &&
-    e.deadline > 0 &&
-    typeof e.submitted === "boolean" &&
-    Array.isArray(questions) &&
-    questions.length > 0 &&
-    questions.length <= maxQuestions &&
-    questions.every(validItem) &&
-    Array.isArray(answers) &&
-    questions.length === answers.length &&
-    answers.every((a, i) => a === null || choiceIndex(a, questions[i].options))
-  );
-}
-
 export function examBank(quizzes: Quiz[], subject: string) {
   const bank = new Map<string, Item>();
   for (const quiz of quizzes) {
@@ -112,7 +69,7 @@ export function startExam(
 }
 
 export function finished(exam: MockExam, now: number) {
-  return exam.submitted || now >= exam.deadline;
+  return exam.submitted || exam.expired === true || now >= exam.deadline;
 }
 
 export function chooseAnswer(
