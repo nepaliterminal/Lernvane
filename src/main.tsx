@@ -97,6 +97,7 @@ import WrittenRecall from "./WrittenRecall";
 import PracticeSheet from "./PracticeSheet";
 import QuizDebrief from "./QuizDebrief";
 import PhotoStudy from "./PhotoStudy";
+import FocusReader from "./FocusReader";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
@@ -2267,6 +2268,7 @@ function Notes({ initialId }: { initialId: string }) {
               onChange={(e) => edit("body", e.target.value)}
             />
             <div className="note-tools">
+              {pro && <FocusReader key={note.id} note={note} />}
               <label className="button">
                 <Upload size={15} />
                 {busy === "upload" ? "Reading…" : "Import file"}
