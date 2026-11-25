@@ -3810,7 +3810,7 @@ function QuizRunner({
   const { quizExit } = useApp();
   const hasProgress = exam || answers.some((answer) => answer !== null);
   useEffect(() => {
-    if (hasProgress) return quizExit.protect(window);
+    if (hasProgress) return quizExit.protect();
   }, [quizExit, hasProgress]);
   const [seconds, setSeconds] = useState(minutes * 60);
   const deadline = useRef(Date.now() + minutes * 60000);
