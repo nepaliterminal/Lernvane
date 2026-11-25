@@ -50,6 +50,7 @@ import {
 } from "lucide-react";
 import {
   State,
+  Attempt,
   Subject,
   Note,
   Card,
@@ -79,6 +80,7 @@ import "./styles.css";
 import Admin from "./Admin";
 import ProDesk from "./ProDesk";
 import RecallPractice from "./RecallPractice";
+import QuizDebrief from "./QuizDebrief";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
@@ -3157,15 +3159,13 @@ function Flashcards() {
   );
 }
 function Quizzes() {
-  const { s, set, subject, pro, form, notify } = useApp();
+  const { s, set, subject, pro, form, notify, go } = useApp();
   const [active, setActive] = useState<{
     quiz: Quiz;
     exam: boolean;
     minutes: number;
   } | null>(null);
-  const [result, setResult] = useState<{ right: number; total: number } | null>(
-    null,
-  );
+  const [result, setResult] = useState<Attempt | null>(null);
   const [adaptive, setAdaptive] = useState(false);
   const quizzes = s.quizzes.filter(
     (x) => subject === "all" || x.subject === subject,
@@ -3261,23 +3261,21 @@ function Quizzes() {
             },
           ],
     );
+    const attempt: Attempt = {
+      id: uid(),
+      quiz: quiz.id,
+      subject: quiz.subject,
+      date: today(),
+      correct: right,
+      total: quiz.questions.length,
+      topics: quiz.questions.map((q, i) => ({
+        topic: q.topic,
+        correct: q.answer === answers[i],
+      })),
+    };
     set((old) => ({
       ...old,
-      attempts: [
-        ...old.attempts,
-        {
-          id: uid(),
-          quiz: quiz.id,
-          subject: quiz.subject,
-          date: today(),
-          correct: right,
-          total: quiz.questions.length,
-          topics: quiz.questions.map((q, i) => ({
-            topic: q.topic,
-            correct: q.answer === answers[i],
-          })),
-        },
-      ],
+      attempts: [...old.attempts, attempt],
       mistakes: [
         ...old.mistakes,
         ...wrong.filter(
@@ -3286,7 +3284,7 @@ function Quizzes() {
         ),
       ],
     }));
-    setResult({ right, total: quiz.questions.length });
+    setResult(attempt);
     setActive(null);
   }
   if (active)
@@ -3301,6 +3299,28 @@ function Quizzes() {
         }}
       />
     );
+  if (pro && result && (subject === "all" || subject === result.subject))
+    return (
+      <QuizDebrief
+        attempt={result}
+        title={
+          s.quizzes.find((q) => q.id === result.quiz)?.title ?? "Quiz result"
+        }
+        plans={s.plans}
+        add={(plan) =>
+          set((old) =>
+            old.plans.some((p) => p.id === plan.id)
+              ? old
+              : { ...old, plans: [...old.plans, plan] },
+          )
+        }
+        openPlanner={(plan) =>
+          go("Planner", { day: plan.date, subject: plan.subject })
+        }
+        close={() => setResult(null)}
+      />
+    );
+  const latest = new Map(s.attempts.map((a) => [a.quiz, a]));
   return (
     <>
       <div className="toolbar">
@@ -3365,13 +3385,13 @@ function Quizzes() {
           Create quiz
         </button>
       </div>
-      {result && (
+      {!pro && result && (
         <div className="result-banner">
           <GraduationCap size={30} />
           <div>
             <h2>
-              {result.right} / {result.total} ·{" "}
-              {Math.round((result.right / result.total) * 100)}%
+              {result.correct} / {result.total} ·{" "}
+              {Math.round((result.correct / result.total) * 100)}%
             </h2>
             <p>
               Progress, not perfection. Missed questions are saved in your
@@ -3430,6 +3450,15 @@ function Quizzes() {
                 <Trash2 size={15} />
               </button>
             </div>
+            {pro && latest.has(q.id) && (
+              <button
+                className="text-link"
+                onClick={() => setResult(latest.get(q.id)!)}
+              >
+                View latest debrief{" "}
+                <ArrowUpRight size={14} aria-hidden="true" />
+              </button>
+            )}
           </Section>
         ))}
       </div>
