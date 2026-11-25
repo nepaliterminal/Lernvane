@@ -91,7 +91,7 @@ type Field = {
 type FormSpec = {
   title: string;
   fields: Field[];
-  save: (data: Record<string, string>, workspace: State) => string | void;
+  save: (data: Record<string, string>) => void | Promise<string | void>;
   description?: string;
 };
 type Usage = Record<string, Record<string, number>>;
@@ -1041,7 +1041,6 @@ function App() {
   );
 }
 function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
-  const { s } = useApp();
   const [error, setError] = useState("");
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -1061,14 +1060,13 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
       aria-labelledby="form-dialog-title"
     >
       <form
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          const message = spec.save(
+          const message = await spec.save(
             Object.fromEntries(new FormData(e.currentTarget)) as Record<
               string,
               string
             >,
-            s,
           );
           if (message) setError(message);
           else close();
@@ -1705,36 +1703,49 @@ function Notes() {
             }
           : subjectField(s, subject === "all" ? undefined : subject),
       ],
-      save: (d, current) => {
+      save: async (d) => {
         const title = d.title.trim();
         if (!title) return "Give your note a title.";
         const name = d.firstSubject?.trim() || "General study";
-        const existing = current.subjects.find((x) =>
-          needsSubject
-            ? x.name.toLowerCase() === name.toLowerCase()
-            : x.id === d.subject,
-        );
-        if (!existing && !needsSubject) {
-          return "This subject was removed. Reopen New note to choose another.";
-        }
-        if (!existing && !pro && current.subjects.length >= 5) {
-          return "Free includes 5 subjects. Enter the name of an existing subject.";
-        }
-        const home = existing ?? {
+        const firstSubject = {
           id: uid(),
           name,
           color: colors[0],
           exam: "",
         };
         const id = uid();
-        set((old) => ({
-          ...old,
-          subjects: existing ? old.subjects : [...old.subjects, home],
-          notes: [
-            ...old.notes,
-            { id, title, subject: home.id, body: "", updated: today() },
-          ],
-        }));
+        const error = await new Promise<string | void>((resolve) => {
+          set((old) => {
+            const existing = old.subjects.find((x) =>
+              needsSubject
+                ? x.name.toLowerCase() === name.toLowerCase()
+                : x.id === d.subject,
+            );
+            if (!existing && !needsSubject) {
+              resolve(
+                "This subject was removed. Reopen New note to choose another.",
+              );
+              return old;
+            }
+            if (!existing && !pro && old.subjects.length >= 5) {
+              resolve(
+                "Free includes 5 subjects. Enter the name of an existing subject.",
+              );
+              return old;
+            }
+            const home = existing ?? firstSubject;
+            resolve();
+            return {
+              ...old,
+              subjects: existing ? old.subjects : [...old.subjects, home],
+              notes: [
+                ...old.notes,
+                { id, title, subject: home.id, body: "", updated: today() },
+              ],
+            };
+          });
+        });
+        if (error) return error;
         if (subject !== "all" && subject !== d.subject) setSubject("all");
         setSearch("");
         select(id);
