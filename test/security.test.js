@@ -114,7 +114,9 @@ test("anonymous visitors cannot fetch workspace assets, classic app or admin act
     new Request("https://study.example/index.html"),
     env,
   );
-  assert.match(await gate.text(), /Website password/);
+  const html = await gate.text();
+  assert.match(html, /Website password/);
+  assert.doesNotMatch(html, /admin/i);
   assert.match(
     gate.headers.get("content-security-policy"),
     /frame-ancestors 'none'/,
