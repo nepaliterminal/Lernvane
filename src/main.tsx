@@ -3199,22 +3199,7 @@ function Flashcards() {
     setIndex(nextCardIndex(index, cards.length, all || interval === 0));
     flip(false);
   }
-  if (pro && sheet)
-    return (
-      <PracticeSheet
-        key={subject}
-        cards={cards}
-        scope={
-          (subject === "all" ? "All subjects" : subjectName(s, subject)) +
-          " · " +
-          (all ? "All cards" : "Due now")
-        }
-        close={() => {
-          setSheet(false);
-          requestAnimationFrame(() => sheetTrigger.current?.focus());
-        }}
-      />
-    );
+  const sheetOpen = pro && sheet;
   const ratings = card && (
     <div className="rating-row">
       {["again", "hard", "good", "easy"].map((r) => (
@@ -3235,7 +3220,22 @@ function Flashcards() {
   );
   return (
     <>
-      <div className="toolbar">
+      {sheetOpen && (
+        <PracticeSheet
+          key={subject}
+          cards={cards}
+          scope={
+            (subject === "all" ? "All subjects" : subjectName(s, subject)) +
+            " · " +
+            (all ? "All cards" : "Due now")
+          }
+          close={() => {
+            setSheet(false);
+            requestAnimationFrame(() => sheetTrigger.current?.focus());
+          }}
+        />
+      )}
+      <div className="toolbar" style={sheetOpen ? { display: "none" } : undefined}>
         <div className="segmented">
           <button
             className={!all ? "selected" : ""}
@@ -3275,7 +3275,7 @@ function Flashcards() {
           </button>
         </div>
       </div>
-      <div className="study-center">
+      <div className="study-center" hidden={sheetOpen}>
         <div className="study-top">
           <Tag>
             {all && card
