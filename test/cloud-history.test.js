@@ -8,7 +8,7 @@ import {
   studySnapshot,
   identifySessions,
   BACKUP_REQUEST_BYTES,
-} from "../src/max/cloud-history/snapshot.ts";
+} from "../src/max/cloud-history/snapshot.js";
 import { handleCloudHistory } from "../server/cloud-history.js";
 import { studyEvents, postgresCloudStore } from "../server/cloud-store.js";
 

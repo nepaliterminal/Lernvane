@@ -1,20 +1,15 @@
-import { invalidBackupSection } from "../../backup.ts";
-import type { State } from "../../model";
-
+import { invalidBackupSection } from "../../backup-schema.js";
 export const MAX_BACKUP_BYTES = 4 * 1024 * 1024;
 export const BACKUP_REQUEST_BYTES = MAX_BACKUP_BYTES + 128;
-
 // Export only study fields, even if a local file import added unknown properties.
-const rows = <T extends object, K extends keyof T>(items: T[], keys: K[]) =>
-  items.map(
-    (item) =>
-      Object.fromEntries(
-        keys.filter((k) => item[k] !== undefined).map((k) => [k, item[k]]),
-      ) as Pick<T, K>,
+const rows = (items, keys) =>
+  items.map((item) =>
+    Object.fromEntries(
+      keys.filter((k) => item[k] !== undefined).map((k) => [k, item[k]]),
+    ),
   );
-
-export function studySnapshot(value: unknown): State {
-  const s = value as State;
+export function studySnapshot(value) {
+  const s = value;
   if (
     !s ||
     typeof s.name !== "string" ||
@@ -110,9 +105,8 @@ export function studySnapshot(value: unknown): State {
     plans: rows(s.plans, ["id", "subject", "title", "date", "minutes", "done"]),
   };
 }
-
-export function identifySessions(s: State, device: string): State {
-  const occurrences = new Map<string, number>();
+export function identifySessions(s, device) {
+  const occurrences = new Map();
   return {
     ...s,
     sessions: s.sessions.map((session) => {

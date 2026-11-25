@@ -5,7 +5,7 @@ import {
   studySnapshot,
   BACKUP_REQUEST_BYTES,
   MAX_BACKUP_BYTES,
-} from "../src/max/cloud-history/snapshot.ts";
+} from "../src/max/cloud-history/snapshot.js";
 
 const json = (value, status = 200) =>
   Response.json(value, { status, headers: privateHeaders() });

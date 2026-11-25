@@ -7,7 +7,7 @@ import { protect } from "./gate.js";
 import { handleBilling } from "./billing.js";
 import { handleCrams, handleCramsWebhook } from "./crams.js";
 import { handleCloudHistory } from "./cloud-history.js";
-import { BACKUP_REQUEST_BYTES } from "../src/max/cloud-history/snapshot.ts";
+import { BACKUP_REQUEST_BYTES } from "../src/max/cloud-history/snapshot.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../docs");
 const port = Number(process.env.PORT || 4186);
