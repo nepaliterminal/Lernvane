@@ -45,6 +45,7 @@ import {
   Upload,
   Lock,
   Play,
+  Printer,
   Pause,
   RotateCcw,
   LogOut,
@@ -68,6 +69,7 @@ import {
 } from "./model";
 import {
   aiAllowance,
+  appendQuizMistakes,
   isCardDue,
   TUTOR_MESSAGES_PER_DAY,
   nextCardIndex,
@@ -92,12 +94,13 @@ import { noteSearch } from "./noteSearch";
 import { invalidBackupSection } from "./backup";
 import { moveAssignment } from "./planner.js";
 import WrittenRecall from "./WrittenRecall";
+import PracticeSheet from "./PracticeSheet";
 import QuizDebrief from "./QuizDebrief";
 import PhotoStudy from "./PhotoStudy";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
-import { saveWorkspace } from "./workspace-storage.js";
+import { replaceWorkspace, saveWorkspace } from "./workspace-storage.js";
 import {
   finishTimer,
   idleTimer,
@@ -968,6 +971,26 @@ function App() {
     ),
     Settings: (
       <Preferences
+        restoreBackup={(next) => {
+          if (
+            workspace.current !== identity ||
+            !confirm("Replace this account’s workspace on this device with the backup?")
+          ) return;
+          const outcome = replaceWorkspace(workspace, identity, next);
+          if (outcome === "stale") return;
+          if (outcome !== "saved") {
+            notify(
+              outcome === "conflict"
+                ? "Backup not restored: another tab changed this workspace. Export your current work before reloading."
+                : "Backup not restored: storage is full or unavailable. Your current workspace is unchanged.",
+            );
+            return;
+          }
+          rawSet(next);
+          setSubject("all");
+          setDestination(undefined);
+          notify("Backup restored.");
+        }}
         clearWorkspace={async () => {
           const clear = () => {
             if (workspace.current !== identity) return;
@@ -2878,7 +2901,13 @@ function Plans({
     </>
   );
 }
-function Preferences({ clearWorkspace }: { clearWorkspace: () => void }) {
+function Preferences({
+  clearWorkspace,
+  restoreBackup,
+}: {
+  clearWorkspace: () => void;
+  restoreBackup: (next: State) => void;
+}) {
   const { s, set, settings, setSettings, form, notify, pro } = useApp();
   const [keyDraft, setKeyDraft] = useState(settings.geminiKey);
   async function importLegacy() {
@@ -2914,14 +2943,7 @@ function Preferences({ clearWorkspace }: { clearWorkspace: () => void }) {
         throw Error(
           "This backup exceeds Free limits. Unlock Pro to restore it.",
         );
-      if (
-        confirm(
-          "Replace this account’s workspace on this device with the backup?",
-        )
-      ) {
-        set(() => withoutTimer(parsed));
-        notify("Backup restored.");
-      }
+      restoreBackup(withoutTimer(parsed));
     } catch (e) {
       notify((e as Error).message);
     }
@@ -3124,6 +3146,8 @@ function Flashcards() {
   const [index, setIndex] = useState(0);
   const [all, setAll] = useState(false);
   const [written, setWritten] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const sheetTrigger = useRef<HTMLButtonElement>(null);
   const cards = s.cards.filter(
     (c) =>
       (subject === "all" || c.subject === subject) &&
@@ -3197,6 +3221,7 @@ function Flashcards() {
     setIndex(nextCardIndex(index, cards.length, all || interval === 0));
     flip(false);
   }
+  const sheetOpen = pro && sheet;
   const ratings = card && (
     <div className="rating-row">
       {["again", "hard", "good", "easy"].map((r) => (
@@ -3217,7 +3242,22 @@ function Flashcards() {
   );
   return (
     <>
-      <div className="toolbar">
+      {sheetOpen && (
+        <PracticeSheet
+          key={subject}
+          cards={cards}
+          scope={
+            (subject === "all" ? "All subjects" : subjectName(s, subject)) +
+            " · " +
+            (all ? "All cards" : "Due now")
+          }
+          close={() => {
+            setSheet(false);
+            requestAnimationFrame(() => sheetTrigger.current?.focus());
+          }}
+        />
+      )}
+      <div className="toolbar" style={sheetOpen ? { display: "none" } : undefined}>
         <div className="segmented">
           <button
             className={!all ? "selected" : ""}
@@ -3257,7 +3297,7 @@ function Flashcards() {
           </button>
         </div>
       </div>
-      <div className="study-center">
+      <div className="study-center" hidden={sheetOpen}>
         <div className="study-top">
           <Tag>
             {all && card
@@ -3281,6 +3321,15 @@ function Flashcards() {
               >
                 <NotebookPen size={16} aria-hidden="true" /> Pro · Written recall
                 {written && <Check size={16} aria-hidden="true" />}
+              </button>
+            )}
+            {pro && (
+              <button
+                className="sheet-entry"
+                ref={sheetTrigger}
+                onClick={() => setSheet(true)}
+              >
+                <Printer size={16} aria-hidden="true" /> Practice sheet
               </button>
             )}
             {pro && written ? (
@@ -3503,13 +3552,7 @@ function Quizzes() {
     set((old) => ({
       ...old,
       attempts: [...old.attempts, attempt],
-      mistakes: [
-        ...old.mistakes,
-        ...wrong.filter(
-          (w) =>
-            !old.mistakes.some((x) => x.question === w.question && !x.resolved),
-        ),
-      ],
+      mistakes: appendQuizMistakes(old.mistakes, wrong),
     }));
     setResult({
       ...attempt,

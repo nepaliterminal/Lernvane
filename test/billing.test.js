@@ -7,6 +7,8 @@ import {
   handleBilling,
 } from "../server/billing.js";
 import { signToken } from "../server/security.js";
+import { requireMax } from "../server/max.js";
+import { verifiedPlan } from "../server/entitlements.js";
 import { protect } from "../server/gate.js";
 
 const origin = "https://study.example";
@@ -16,13 +18,151 @@ const env = {
   CRAMLY_SESSION_SECRET: "test-only-signing-key-not-for-deployment-12345",
   STRIPE_SECRET_KEY: "test-fixture",
   STRIPE_PRICE_ID: "price_fixture",
+  STRIPE_MAX_PRICE_ID: "price_max",
   VITE_FIREBASE_PROJECT_ID: "test-project",
 };
 const site =
   "cramly_site=" + (await signToken("site", {}, Date.now() + 60000, env));
 const account = "fixture-account";
 
-function fixture() {
+test("Max checkout validates a separate monthly price, never a client price or second subscription", async () => {
+  const { f, call, stripe } = fixture();
+  const code = await signToken("pro", { days: 1 }, Date.now() + 60000, env);
+  const max = "checkout&plan=max";
+  assert.equal((await call("checkout&plan=price_bad")).status, 400);
+  assert.equal(
+    (await call(max, { config: { ...env, STRIPE_MAX_PRICE_ID: "" } })).status,
+    503,
+  );
+  assert.equal(
+    (await call(max, { cookie: site + "; cramly_pro=" + code })).status,
+    200,
+  );
+  const params = f.creates[0].params;
+  assert.deepEqual(params.line_items, [
+    { price: env.STRIPE_MAX_PRICE_ID, quantity: 1 },
+  ]);
+  assert.deepEqual(params.subscription_data.metadata, {
+    cramly_max_price: env.STRIPE_MAX_PRICE_ID,
+  });
+  stripe.prices.retrieve = async () => ({
+    unit_amount: 599,
+    active: true,
+    currency: "usd",
+  });
+  assert.equal((await call(max)).status, 503);
+  f.customers.push({ id: "cus_fixture" });
+  f.subs.push({
+    status: "active",
+    items: {
+      data: [
+        { price: { id: env.STRIPE_PRICE_ID }, current_period_end: 3000000000 },
+      ],
+    },
+  });
+  assert.equal((await call(max)).status, 409);
+});
+
+test("Max APIs use the verified account and paid period, not a Pro grant, browser plan or return link", async () => {
+  const { f, stripe, call } = fixture();
+  f.customers.push({ id: "cus_fixture" });
+  const item = {
+    price: { id: env.STRIPE_MAX_PRICE_ID },
+    current_period_end: 3000000000,
+  };
+  const sub = {
+    status: "active",
+    items: { data: [item] },
+    metadata: { cramly_max_price: item.price.id },
+  };
+  f.subs.push(sub);
+  const check = (headers = {}, config = env) =>
+    requireMax(
+      new Request(origin + "/api/example?plan=max", {
+        method: "POST",
+        headers: {
+          origin,
+          cookie: site,
+          authorization: "Bearer fixture",
+          ...headers,
+        },
+      }),
+      config,
+      { verify: async () => account, stripe },
+    );
+  assert.deepEqual(await check(), { account });
+  assert.equal((await (await call("status")).json()).plan, "max");
+  assert.deepEqual(
+    await check({}, { ...env, STRIPE_MAX_PRICE_ID: "rotated" }),
+    { account },
+  );
+  assert.equal((await check({ cookie: "" })).response.status, 401);
+  assert.equal(
+    (await check({ origin: "https://example.net" })).response.status,
+    403,
+  );
+  assert.equal((await check({ authorization: "" })).response.status, 401);
+  sub.status = "past_due";
+  assert.equal((await check()).response.status, 403);
+  sub.status = "active";
+  item.current_period_end = 1;
+  assert.equal((await check()).response.status, 403);
+  item.current_period_end = 3000000000;
+  item.price.id = env.STRIPE_PRICE_ID;
+  assert.equal((await check()).response.status, 403);
+});
+
+test("first reward on another device gets Max before Stripe search indexes Checkout's customer", async () => {
+  const wallet = {};
+  const store = {
+    read: async () => wallet,
+    change: async (key, _event, apply) => {
+      assert.equal(key, account);
+      apply(wallet);
+    },
+  };
+  const { call, f, stripe } = fixture(store);
+  const config = { ...env, CRAMLY_DATABASE_URL: "fixture" };
+  assert.equal((await call("checkout&plan=max", { config })).status, 200);
+  f.subs = [
+    {
+      status: "active",
+      items: {
+        data: [
+          {
+            price: { id: env.STRIPE_MAX_PRICE_ID },
+            current_period_end: 3000000000,
+          },
+        ],
+      },
+    },
+  ];
+  assert.equal(
+    await verifiedPlan(new Request(origin), account, config, stripe, store),
+    "max",
+  );
+  assert.equal((await call("checkout", { config })).status, 409);
+});
+
+test("a removed wallet customer can resubscribe without reusing the deleted customer creation", async () => {
+  const wallet = { billingCustomerId: "cus_removed" };
+  const store = {
+    read: async () => wallet,
+    change: async (_a, _e, apply) => apply(wallet),
+  };
+  const { stripe, call } = fixture(store);
+  stripe.customers.retrieve = async (id) => ({ id, deleted: true });
+  stripe.customers.create = async (_params, options) => {
+    assert.ok(options.idempotencyKey.endsWith("-cus_removed"));
+    return { id: "cus_fixture" };
+  };
+  const config = { ...env, CRAMLY_DATABASE_URL: "fixture" };
+  assert.equal((await (await call("status", { config })).json()).plan, "free");
+  assert.equal((await call("checkout&plan=max", { config })).status, 200);
+  assert.equal(wallet.billingCustomerId, "cus_fixture");
+});
+
+function fixture(store) {
   const allowRequest = billingLimiter();
   const f = {
     customers: [],
@@ -41,6 +181,7 @@ function fixture() {
   };
   const stripe = {
     customers: {
+      retrieve: async (id) => ({ id }),
       search: async (args) => {
         assert.equal(
           args.query,
@@ -62,7 +203,12 @@ function fixture() {
         return { data: f.subs };
       },
     },
-    prices: { retrieve: async () => price },
+    prices: {
+      retrieve: async (id) =>
+        id === env.STRIPE_MAX_PRICE_ID
+          ? { ...price, id, unit_amount: 1199 }
+          : price,
+    },
     checkout: {
       sessions: {
         list: async () => ({ data: f.last }),
@@ -98,6 +244,7 @@ function fixture() {
       config,
       {
         stripe,
+        store,
         allowRequest,
         verify: async (t) => {
           assert.equal(t, "fixture");
@@ -106,7 +253,7 @@ function fixture() {
       },
     );
   }
-  return { f, call, price };
+  return { f, call, price, stripe };
 }
 
 test("excess billing requests stop before Stripe and the window resets", async () => {
@@ -181,7 +328,7 @@ test("hosted checkout uses the server price, a reusable session and account-boun
     await (
       await call("status", { cookie: site + "; " + hint.split(";")[0] })
     ).json(),
-    { managed: false, expiresAt: 0 },
+    { managed: false, expiresAt: 0, plan: "free" },
   );
   assert.equal(f.searches, 1);
   f.last = [
@@ -208,6 +355,7 @@ test("paid access renews and lapses with Stripe, and overdue subscribers can man
   f.subs.push(sub);
   assert.deepEqual(await (await call("status")).json(), {
     expiresAt: periodEnd * 1000,
+    plan: "pro",
     managed: true,
   });
   item.current_period_end = ++periodEnd;
@@ -219,6 +367,7 @@ test("paid access renews and lapses with Stripe, and overdue subscribers can man
     sub.status = status;
     assert.deepEqual(await (await call("status")).json(), {
       expiresAt: 0,
+      plan: "free",
       managed: true,
     });
     assert.equal((await call("checkout")).status, 409);
@@ -228,6 +377,7 @@ test("paid access renews and lapses with Stripe, and overdue subscribers can man
   sub.status = "canceled";
   assert.deepEqual(await (await call("status")).json(), {
     expiresAt: 0,
+    plan: "free",
     managed: false,
   });
   assert.equal((await call("checkout")).status, 200);
@@ -266,6 +416,7 @@ test("price rotation preserves existing access and portal while unrelated plans 
   f.subs = [sub];
   assert.deepEqual(await (await call("status")).json(), {
     expiresAt: 0,
+    plan: "free",
     managed: false,
   });
   sub.metadata = { cramly_pro_price: "price_old" };
@@ -278,6 +429,7 @@ test("price rotation preserves existing access and portal while unrelated plans 
   ];
   assert.deepEqual(await (await call("status")).json(), {
     expiresAt: 3000000000000,
+    plan: "pro",
     managed: true,
   });
   assert.equal((await call("portal")).status, 200);
