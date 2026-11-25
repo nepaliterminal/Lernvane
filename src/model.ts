@@ -77,7 +77,9 @@ export type State = {
     duration: number;
     remainingMs: number;
     deadline: number | null;
+    rewardId?: string;
   };
+  pendingFocusReward?: string;
   name: string;
   theme: string;
   goal: number;

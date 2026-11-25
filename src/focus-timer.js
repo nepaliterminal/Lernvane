@@ -31,9 +31,13 @@ export function finishTimer(state, deadline, now) {
     now < deadline
   )
     return state;
+  const { rewardId, ...finished } = timer;
   return {
     ...state,
-    focusTimer: { ...timer, deadline: null, remainingMs: 0 },
+    ...(timer.mode === "focus" && rewardId
+      ? { pendingFocusReward: rewardId }
+      : {}),
+    focusTimer: { ...finished, deadline: null, remainingMs: 0 },
     sessions:
       timer.mode === "focus"
         ? [
@@ -44,6 +48,6 @@ export function finishTimer(state, deadline, now) {
   };
 }
 
-export function withoutTimer({ focusTimer, ...studyData }) {
+export function withoutTimer({ focusTimer, pendingFocusReward, ...studyData }) {
   return studyData;
 }
