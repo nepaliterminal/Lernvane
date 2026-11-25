@@ -1,5 +1,6 @@
 import { billingLimiter, firebaseAccount } from "./billing.js";
 import { verifiedPlan } from "./entitlements.js";
+import { walletStore } from "./cram-store.js";
 import { configuration, privateHeaders, sessions } from "./security.js";
 
 const allow = billingLimiter();
@@ -38,7 +39,10 @@ export async function requireMax(request, env = process.env, deps = {}) {
   if (!(deps.allow ?? allow)(account))
     return deny("Too many requests. Try again shortly.", 429);
   try {
-    if ((await verifiedPlan(request, account, env, deps.stripe)) === "max")
+    const store = env.CRAMLY_DATABASE_URL && (deps.store ?? walletStore(env));
+    if (
+      (await verifiedPlan(request, account, env, deps.stripe, store)) === "max"
+    )
       return { account };
     return deny("An active Cramly Max subscription is required.", 403);
   } catch {

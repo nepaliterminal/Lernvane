@@ -8,19 +8,24 @@ export function stripeClient(env) {
   });
 }
 
-export async function billingCustomer(request, account, env, stripe) {
+export async function billingCustomer(request, account, env, stripe, store) {
   const hint = await verifyToken(
     "stripe-customer",
     readCookie(request, "cramly_billing"),
     env,
   );
   if (hint?.account === account) return { id: hint.customer };
-  return (
+  const [customer] = (
     await stripe.customers.search({
       query: "metadata['cramly_account']:'" + account + "'",
       limit: 1,
     })
-  ).data[0];
+  ).data;
+  if (customer) return customer;
+  if (store) {
+    const { billingCustomerId } = await store.read(account);
+    if (billingCustomerId) return { id: billingCustomerId };
+  }
 }
 
 function itemPlan(item, metadata, env) {
@@ -68,9 +73,9 @@ export async function subscriptionState(
   return { subs, status: { managed, plan, expiresAt: periods[plan] ?? 0 } };
 }
 
-export async function verifiedPlan(request, account, env, stripe) {
+export async function verifiedPlan(request, account, env, stripe, store) {
   if (!env.STRIPE_SECRET_KEY || !env.STRIPE_PRICE_ID) return "free";
   const client = stripe ?? stripeClient(env);
-  const customer = await billingCustomer(request, account, env, client);
+  const customer = await billingCustomer(request, account, env, client, store);
   return (await subscriptionState(customer, client, env)).status.plan;
 }

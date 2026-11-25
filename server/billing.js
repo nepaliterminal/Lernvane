@@ -4,6 +4,7 @@ import {
   subscriptionState,
 } from "./entitlements.js";
 import { createHash } from "node:crypto";
+import { walletStore } from "./cram-store.js";
 import { jwtVerify, createRemoteJWKSet } from "jose";
 import {
   configuration,
@@ -122,7 +123,8 @@ export async function handleBilling(request, env = process.env, deps = {}) {
   const stripe = deps.stripe ?? stripeClient(env);
   try {
     // Metadata is written only by this server. Never match customers by an email or ID supplied by the browser.
-    let customer = await billingCustomer(request, account, env, stripe);
+    const store = env.CRAMLY_DATABASE_URL && (deps.store ?? walletStore(env));
+    let customer = await billingCustomer(request, account, env, stripe, store);
     const codeCoversPlan = auth.pro && plan === "pro";
     if (!customer && action === "checkout" && !codeCoversPlan) {
       customer = await stripe.customers.create(
@@ -151,6 +153,14 @@ export async function handleBilling(request, env = process.env, deps = {}) {
         },
         409,
       );
+    // Persist the trusted ID before returning Checkout: another device can
+    // earn a reward before Stripe's customer search index has caught up.
+    if (plan === "max" && store)
+      await store.change(account, null, (wallet) => {
+        if (wallet.billingCustomerId === customer.id) return false;
+        wallet.billingCustomerId = customer.id;
+        return true;
+      });
     const cents = plan === "max" ? 1199 : 599;
     const price = await stripe.prices.retrieve(priceId);
     if (

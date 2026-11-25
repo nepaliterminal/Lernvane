@@ -207,7 +207,7 @@ export async function handleCrams(request, env = process.env, deps = {}) {
       const earns =
         body.action === "quiz-finished" || body.action === "focus-finished";
       const plan = earns
-        ? await verifiedPlan(request, account, env, deps.stripe)
+        ? await verifiedPlan(request, account, env, deps.stripe, store)
         : "free";
       wallet = await mutateWallet(store, account, body, now, plan);
     }
