@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { handleSecurity, privateHeaders } from "./security.js";
 import { protect } from "./gate.js";
 import { handleBilling } from "./billing.js";
+import { handleCapture } from "./max-capture.js";
 import { handleCrams, handleCramsWebhook } from "./crams.js";
 import { handleStudyGroups, groupBodyLimit } from "./study-groups.js";
 
@@ -36,35 +37,40 @@ const server = createServer(async (incoming, outgoing) => {
     // is attacker-controlled, so never let it override the socket address.
     headers.delete("x-vercel-forwarded-for");
     headers.set("x-real-ip", incoming.socket.remoteAddress || "local");
-    const chunks = [];
-    const limit =
-      url.pathname === "/api/crams-webhook"
-        ? 256 * 1024
-        : url.pathname === "/api/study-groups"
-          ? groupBodyLimit
-          : 8192;
-    let bytes = 0;
-    for await (const chunk of incoming) {
-      bytes += chunk.length;
-      if (bytes > limit) {
-        outgoing.writeHead(413, privateHeaders());
-        outgoing.end("Request too large.");
-        return;
+    const init = { method: incoming.method, headers };
+    if (url.pathname === "/api/max-capture") {
+      // Let handleCapture authenticate before consuming the bounded upload.
+      if (incoming.method === "POST")
+        Object.assign(init, { body: incoming, duplex: "half" });
+    } else {
+      const chunks = [];
+      const limit =
+        url.pathname === "/api/crams-webhook"
+          ? 256 * 1024
+          : url.pathname === "/api/study-groups"
+            ? groupBodyLimit
+            : 8192;
+      let bytes = 0;
+      for await (const chunk of incoming) {
+        bytes += chunk.length;
+        if (bytes > limit) {
+          outgoing.writeHead(413, privateHeaders());
+          outgoing.end("Request too large.");
+          return;
+        }
+        chunks.push(chunk);
       }
-      chunks.push(chunk);
+      if (!["GET", "HEAD"].includes(incoming.method))
+        init.body = Buffer.concat(chunks);
     }
-    const request = new Request(url, {
-      method: incoming.method,
-      headers,
-      ...(["GET", "HEAD"].includes(incoming.method)
-        ? {}
-        : { body: Buffer.concat(chunks) }),
-    });
+    const request = new Request(url, init);
     let response = await protect(request);
     if (!response && url.pathname === "/api/security")
       response = await handleSecurity(request);
     if (!response && url.pathname === "/api/billing")
       response = await handleBilling(request);
+    if (!response && url.pathname === "/api/max-capture")
+      response = await handleCapture(request);
     if (!response && url.pathname === "/api/crams")
       response = await handleCrams(request);
     if (!response && url.pathname === "/api/crams-webhook")
