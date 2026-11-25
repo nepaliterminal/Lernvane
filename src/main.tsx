@@ -64,6 +64,7 @@ import {
   mastery,
 } from "./model";
 import {
+  isCardDue,
   nextCardIndex,
   nextReview,
   recentNotes,
@@ -1191,7 +1192,7 @@ function Overview({
   const tasks = s.assignments
     .filter((x) => !x.done)
     .sort((a, b) => a.due.localeCompare(b.due));
-  const due = s.cards.filter((x) => x.due <= today()).length;
+  const due = s.cards.filter((x) => isCardDue(x.due, today())).length;
   const progress = Math.min(100, (minutes / s.goal) * 100);
   const recent = recentNotes(s.notes);
   return (
@@ -2941,7 +2942,8 @@ function Flashcards() {
   const [all, setAll] = useState(false);
   const cards = s.cards.filter(
     (c) =>
-      (subject === "all" || c.subject === subject) && (all || c.due <= today()),
+      (subject === "all" || c.subject === subject) &&
+      (all || isCardDue(c.due, today())),
   );
   const card = cards[index % Math.max(1, cards.length)];
   useEffect(() => {

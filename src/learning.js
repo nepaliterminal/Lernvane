@@ -14,6 +14,13 @@ export function nextReview(interval, rating, pro) {
       ? Math.max(4, Math.round(interval * 2.5))
       : Math.max(1, Math.round(interval * 1.8));
 }
+export function isCardDue(due, day) {
+  // Compare calendar dates without assuming four-digit review years.
+  return (
+    typeof due === "string" &&
+    Number(due.replaceAll("-", "")) <= Number(day.replaceAll("-", ""))
+  );
+}
 export function nextCardIndex(index, count, ratedCardStays) {
   if (count <= 1) return 0;
   const position = index % count;
