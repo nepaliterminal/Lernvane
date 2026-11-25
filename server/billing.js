@@ -135,24 +135,27 @@ export async function handleBilling(request, env = process.env, deps = {}) {
       ? (
           await stripe.subscriptions.list({
             customer: customer.id,
-            price: env.STRIPE_PRICE_ID,
             status: "all",
             limit: 100,
           })
         ).data
       : [];
+    const planItems = (s) =>
+      s.items.data.filter(
+        (i) =>
+          i.price.id === s.metadata?.cramly_pro_price ||
+          i.price.id === env.STRIPE_PRICE_ID,
+      );
     const current = subs.filter(
-      (s) => !["canceled", "incomplete_expired"].includes(s.status),
+      (s) =>
+        !["canceled", "incomplete_expired"].includes(s.status) &&
+        planItems(s).length,
     );
     const expiresAt = Math.max(
       0,
       ...current
         .filter((s) => s.status === "active" && !s.pause_collection)
-        .flatMap((s) =>
-          s.items.data
-            .filter((i) => i.price.id === env.STRIPE_PRICE_ID)
-            .map((i) => i.current_period_end * 1000),
-        ),
+        .flatMap((s) => planItems(s).map((i) => i.current_period_end * 1000)),
     );
     if (action === "status")
       return json({ expiresAt, managed: !!current.length });
@@ -191,9 +194,12 @@ export async function handleBilling(request, env = process.env, deps = {}) {
     ).data;
     if (last?.status === "open" && last.metadata?.cramly_price === price.id)
       return json({ url: last.url });
+    if (last?.status === "open" && last.metadata?.cramly_price)
+      await stripe.checkout.sessions.expire(last.id);
     // A concurrent checkout (including one just completed) must not create a second subscription.
     if (
       last?.status === "complete" &&
+      last.metadata?.cramly_price &&
       !subs.some((s) => s.id === last.subscription)
     )
       return json(
@@ -207,6 +213,7 @@ export async function handleBilling(request, env = process.env, deps = {}) {
         payment_method_types: ["card"],
         line_items: [{ price: price.id, quantity: 1 }],
         metadata: { cramly_price: price.id },
+        subscription_data: { metadata: { cramly_pro_price: price.id } },
         success_url: returnUrl,
         cancel_url: returnUrl,
       },

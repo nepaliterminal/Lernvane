@@ -58,7 +58,7 @@ function fixture() {
     subscriptions: {
       list: async (args) => {
         assert.equal(args.customer, "cus_fixture");
-        assert.equal(args.price, price.id);
+        assert.equal(args.price, undefined);
         return { data: f.subs };
       },
     },
@@ -172,6 +172,7 @@ test("hosted checkout uses the server price, a reusable session and account-boun
   assert.match(hint, /HttpOnly; SameSite=Strict; Secure/);
   const [{ params, options }] = f.creates;
   assert.deepEqual(params.line_items, [{ price: price.id, quantity: 1 }]);
+  assert.equal(params.subscription_data.metadata.cramly_pro_price, price.id);
   assert.equal(params.mode, "subscription");
   assert.equal(params.customer, "cus_fixture");
   assert.equal(params.success_url, origin + "/billing/return");
@@ -250,4 +251,37 @@ test("an active code blocks an accidental purchase, and a return link alone gran
   assert.match(await page.text(), /Continue to Cramly Plans/);
   assert.equal(page.headers.has("set-cookie"), false);
   assert.equal((await call("portal")).status, 404);
+});
+
+test("price rotation preserves existing access and portal while unrelated plans do not grant Pro", async () => {
+  const { call, f } = fixture();
+  f.customers = [{ id: "cus_fixture" }];
+  const sub = {
+    id: "sub_old",
+    status: "active",
+    items: {
+      data: [{ price: { id: "price_old" }, current_period_end: 3000000000 }],
+    },
+  };
+  f.subs = [sub];
+  assert.deepEqual(await (await call("status")).json(), {
+    expiresAt: 0,
+    managed: false,
+  });
+  sub.metadata = { cramly_pro_price: "price_old" };
+  f.last = [
+    {
+      status: "complete",
+      subscription: sub.id,
+      metadata: { cramly_price: "price_old" },
+    },
+  ];
+  assert.deepEqual(await (await call("status")).json(), {
+    expiresAt: 3000000000000,
+    managed: true,
+  });
+  assert.equal((await call("portal")).status, 200);
+  assert.equal((await call("checkout")).status, 409);
+  sub.status = "canceled";
+  assert.equal((await call("checkout")).status, 200);
 });
