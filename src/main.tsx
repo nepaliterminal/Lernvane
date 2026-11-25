@@ -98,7 +98,7 @@ import { createQuizExitGuard } from "./quizExit";
 import { appendNoteFile } from "./noteImport";
 import { withSessionIds } from "./session-history.js";
 import { invalidBackupSection } from "./backup";
-import { moveAssignment } from "./planner.js";
+import { moveAssignment, shiftPlannerMonth } from "./planner.js";
 import WrittenRecall from "./WrittenRecall";
 import PracticeSheet from "./PracticeSheet";
 import QuizDebrief from "./QuizDebrief";
@@ -3963,11 +3963,9 @@ function QuizRunner({
 }
 function Planner({ initialDay = today() }: { initialDay?: string }) {
   const { s, set, subject, pro, form, notify, go } = useApp();
-  const [month, setMonth] = useState(() => {
-    const start = new Date(initialDay + "T12:00:00");
-    return new Date(start.getFullYear(), start.getMonth(), 1);
-  });
   const [day, choose] = useState(initialDay);
+  const month = new Date(day + "T12:00:00");
+  month.setDate(1);
   const events = s.assignments.filter(
     (a) => subject === "all" || a.subject === subject,
   );
@@ -4002,8 +4000,6 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
           });
         });
         if (error) return error;
-        const date = new Date(due + "T12:00:00");
-        setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
         choose(due);
       },
     });
@@ -4096,6 +4092,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                 ],
               },
         );
+        choose(d.date);
       },
     });
   }
@@ -4131,34 +4128,17 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                 className="icon-button"
                 aria-label="Previous month"
                 onClick={() =>
-                  setMonth(
-                    new Date(month.getFullYear(), month.getMonth() - 1, 1),
-                  )
+                  choose((current) => shiftPlannerMonth(current, -1))
                 }
               >
                 <ChevronLeft size={18} />
               </button>
-              <button
-                onClick={() => {
-                  setMonth(
-                    new Date(
-                      new Date().getFullYear(),
-                      new Date().getMonth(),
-                      1,
-                    ),
-                  );
-                  choose(today());
-                }}
-              >
-                Today
-              </button>
+              <button onClick={() => choose(today())}>Today</button>
               <button
                 className="icon-button"
                 aria-label="Next month"
                 onClick={() =>
-                  setMonth(
-                    new Date(month.getFullYear(), month.getMonth() + 1, 1),
-                  )
+                  choose((current) => shiftPlannerMonth(current, 1))
                 }
               >
                 <ChevronRight size={18} />
@@ -4194,6 +4174,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                     (date === today() ? "today" : "")
                   }
                   onClick={() => choose(date)}
+                  aria-pressed={date === day}
                   aria-label={date + ", " + items.length + " events"}
                 >
                   <strong>{i + 1}</strong>
