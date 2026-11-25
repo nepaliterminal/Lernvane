@@ -46,7 +46,7 @@ For a protected local server using `.env.local`, build first, then run `node --e
 | Area | Free | Pro · $5.99/month offer |
 | --- | --- | --- |
 | Workspace | Overview, notes, 5 subjects | Unlimited subjects |
-| Flashcards | 100 cards, daily review | Unlimited cards, written recall, rating-based spaced repetition, CSV export |
+| Flashcards | 100 cards, daily review | Unlimited cards, written recall, printable practice sheets, rating-based spaced repetition, CSV export |
 | Quizzes | Manual creation, scored practice, 5 cloud study sets/day | 100 cloud generations/day fair use, adaptive practice, timed exams |
 | Tutor | 50 messages/day | 500 messages/day and weak-topic context |
 | AI writing | — | Guides, summaries, essay feedback (100 requests/tool/day) |
