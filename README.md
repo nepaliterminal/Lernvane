@@ -78,7 +78,7 @@ Google sign-in uses your own `VITE_FIREBASE_*` settings. Build/start generates p
 
 This remains a static MVP. Data is saved on every edit in local storage, namespaced by Firebase UID or a separate guest workspace. Optional Google sign-in does not sync across devices. Configure your own Firebase Authentication project and authorize your deployment domains and localhost. Sign-in failures are explicit and do not prevent local study.
 
-Classic `cramly:v1` data is never removed. Settings can copy saved classic decks into the first subject; originals remain. Access codes and AI settings remain browser-level. Backups contain study data, **not keys or access credentials**. Clearing browser data removes work and local code grants; signing in with the same Google account restores paid access, not study data. Study tools and quotas still run in the browser; they are not a secure paid API.
+Classic `cramly:v1` data is never removed. Settings can copy saved classic decks into the first subject. Repeating an import skips material already copied; if the Free card limit leaves cards behind, make room and import again. Access codes and AI settings remain browser-level. Backups contain study data, **not keys or access credentials**. Clearing browser data removes work and local code grants; signing in with the same Google account restores paid access, not study data. Study tools and quotas still run in the browser; they are not a secure paid API.
 
 Focus timing uses a wall-clock deadline so a suspended Safari tab catches up. Keep the workspace open until completion is logged; closing/reloading ends the timer.
 
