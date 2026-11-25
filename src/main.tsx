@@ -2881,8 +2881,8 @@ function Plans({
           <div className="price">$11.99<span>/ month</span></div>
           <p>Keep asking, keep practicing. Your tutor and quizzes have no daily Cramly cap.</p>
           <button className="primary wide" onClick={() => bill("max")}
-            disabled={busy || billingLoading || !billingEnabled || (!maxCheckout && !managed)}>
-            {managed ? max ? "Manage Max subscription" : "Change plan in Stripe" : !maxCheckout || !billingEnabled ? "Max checkout unavailable" : billingLoading ? "Checking subscription…" : signedIn ? "Subscribe to Max" : "Sign in for Max"}
+            disabled={busy || billingLoading || !billingEnabled || (!maxCheckout && !max)}>
+            {!billingEnabled || (!maxCheckout && !max) ? "Max checkout unavailable" : billingLoading ? "Checking subscription…" : managed ? max ? "Manage Max subscription" : "Change plan in Stripe" : signedIn ? "Subscribe to Max" : "Sign in for Max"}
           </button>
           <p className="small">Billed monthly until canceled. Provider availability and limits still apply.</p>
           <strong>Everything in Pro, plus:</strong>
