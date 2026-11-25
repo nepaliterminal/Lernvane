@@ -2,15 +2,14 @@ import { createElement, memo, useId } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import GithubSlugger from "github-slugger";
-import type { Root } from "mdast";
-import { toString } from "mdast-util-to-string";
+import type { Element, ElementContent, Root } from "hast";
 import type { Plugin } from "unified";
 import { visit } from "unist-util-visit";
 
 const isDigit = (code: number | null) =>
   code !== null && code >= 48 && code <= 57;
 
-const remarkAnswer: Plugin<[string], Root> = function (prefix) {
+const remarkMultiplication: Plugin = function () {
   const data = this.data();
   // A single * between digits is multiplication. Let CommonMark tokenize
   // every other delimiter, including emphasis surrounding an expression.
@@ -30,28 +29,42 @@ const remarkAnswer: Plugin<[string], Root> = function (prefix) {
       },
     },
   });
+};
 
-  return (tree) => {
-    const slugger = new GithubSlugger();
-    const headingPrefix = prefix + "heading-";
-    const headings = new Set<string>();
-    visit(tree, "heading", (node) => {
-      const slug = slugger.slug(toString(node, { includeHtml: false }));
+function headingText(node: ElementContent): string {
+  if (node.type === "text") return node.value;
+  if (node.type !== "element" || node.properties.dataFootnoteRef) return "";
+  if (node.tagName === "img") return String(node.properties.alt ?? "");
+  return node.children.map(headingText).join("");
+}
+
+// Number duplicate headings in display order, after GFM moves or omits footnotes.
+const rehypeAnswerLinks: Plugin<[string], Root> = (prefix) => (tree) => {
+  const slugger = new GithubSlugger();
+  const headingPrefix = prefix + "heading-";
+  const headings = new Set<string>();
+  const links: Element[] = [];
+  visit(tree, "element", (node) => {
+    if (/^h[1-6]$/.test(node.tagName) && !node.properties.id) {
+      const slug = slugger.slug(headingText(node));
       headings.add(slug);
-      (node.data ??= {}).hProperties = { id: headingPrefix + slug };
-    });
-    visit(tree, (node) => {
-      if (node.type !== "link" && node.type !== "definition") return;
-      if (!node.url.startsWith("#") || node.url.length === 1) return;
-      const fragment = node.url.slice(1);
-      try {
-        if (headings.has(decodeURIComponent(fragment)))
-          node.url = "#" + headingPrefix + fragment;
-      } catch {
-        // An invalid percent escape cannot target a heading.
-      }
-    });
-  };
+      node.properties.id = headingPrefix + slug;
+    } else if (node.tagName === "a") {
+      links.push(node);
+    }
+  });
+  for (const link of links) {
+    const href = link.properties.href;
+    if (typeof href !== "string" || href[0] !== "#" || href.length === 1)
+      continue;
+    const fragment = href.slice(1);
+    try {
+      if (headings.has(decodeURIComponent(fragment)))
+        link.properties.href = "#" + headingPrefix + fragment;
+    } catch {
+      // An invalid percent escape cannot target a heading.
+    }
+  }
 };
 
 function componentsFor(prefix: string): Components {
@@ -96,7 +109,8 @@ export default memo(function AnswerMarkdown({
     { className: "answer-markdown" },
     createElement(Markdown, {
       components: componentsFor(prefix),
-      remarkPlugins: [remarkGfm, [remarkAnswer, prefix]],
+      remarkPlugins: [remarkGfm, remarkMultiplication],
+      rehypePlugins: [[rehypeAnswerLinks, prefix]],
       remarkRehypeOptions: { clobberPrefix: prefix },
       children,
     }),

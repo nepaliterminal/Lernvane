@@ -155,6 +155,31 @@ test("only fragments matching an answer heading are scoped", () => {
   assert.match(html, /href="#%ff">Invalid/);
 });
 
+test("footnote definitions cannot claim a body heading's link before it renders", () => {
+  for (const cited of [false, true]) {
+    const html = render(
+      [
+        "[^note]: ## Summary",
+        "",
+        "[Body](#summary)",
+        "",
+        "# Summary",
+        "",
+        cited ? "[Footnote heading](#summary-1).[^note]" : "",
+      ].join("\n"),
+    );
+    const [, body] = html.match(/href="#([^"]+)">Body/);
+    assert.ok(html.includes(`<h1 id="${body}">Summary</h1>`));
+    if (cited) {
+      const [, note] = html.match(/href="#([^"]+)">Footnote heading/);
+      assert.notEqual(note, body);
+      assert.ok(html.includes(`<h2 id="${note}">Summary</h2>`));
+    } else {
+      assert.doesNotMatch(html, /<h2/);
+    }
+  }
+});
+
 test("worksheet sections resolve shared references without revealing the answer key", () => {
   const { paper, key } = splitWorksheet(
     [
