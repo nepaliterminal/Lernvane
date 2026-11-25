@@ -159,6 +159,12 @@ export async function handleSecurity(request, env = process.env) {
     return json({
       configured: true,
       site: auth.site,
+      billingEnabled: !!(
+        auth.site &&
+        env.STRIPE_SECRET_KEY &&
+        env.STRIPE_PRICE_ID &&
+        env.VITE_FIREBASE_PROJECT_ID
+      ),
       admin: auth.admin,
       ...(auth.admin ? { adminExpiresAt: auth.adminExpiresAt } : {}),
       access: auth.site ? auth.pro : null,

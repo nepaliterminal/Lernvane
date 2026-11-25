@@ -75,6 +75,8 @@ import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import "./styles.css";
 import Admin from "./Admin";
 import { securityRequest, lockWebsite } from "./security";
+import { billingRequest } from "../docs/billing.js";
+import { useBilling } from "./useBilling";
 
 type Field = {
   name: string;
@@ -281,7 +283,9 @@ function App() {
   const workspace = useRef({ key });
   const identity = workspace.current;
   const [s, rawSet] = useState<State>(() => restore("cramly:workspace:guest"));
-  const [page, setPage] = useState("Overview");
+  const [page, setPage] = useState(
+    new URLSearchParams(location.search).has("plans") ? "Plans" : "Overview",
+  );
   const go = useCallback((next: string) => {
     setPage(next);
     if (window.matchMedia("(max-width: 800px)").matches) {
@@ -355,6 +359,12 @@ function App() {
     readJSON("cramly:access", legacy().access),
   );
   const [verifiedRemote, setVerifiedRemote] = useState(false);
+  const [billingEnabled, setBillingEnabled] = useState(false);
+  const billingUser =
+    account && account.uid === authSDK?.instance.currentUser?.uid
+      ? authSDK.instance.currentUser
+      : null;
+  const billing = useBilling(billingEnabled, billingUser);
   useEffect(() => {
     let live = true;
     async function refreshAccess() {
@@ -363,6 +373,7 @@ function App() {
         if (!response.ok) return;
         const result = await response.json();
         if (!live || !result.configured) return;
+        setBillingEnabled(!!result.billingEnabled);
         if (!result.site) {
           location.reload();
           return;
@@ -390,7 +401,9 @@ function App() {
   );
   const [now, setNow] = useState(Date.now());
   const pro =
-    (isPro(access, now) && (!access?.remote || verifiedRemote)) || preview;
+    (isPro(access, now) && (!access?.remote || verifiedRemote)) ||
+    (billing?.expiresAt ?? 0) > now ||
+    preview;
   const set = useCallback(
     (fn: (s: State) => State) =>
       rawSet((old) => {
@@ -475,7 +488,7 @@ function App() {
           rawSet(restore(nextKey));
           setSubject("all");
           form(null);
-          go("Overview");
+          setPage((p) => (p === "Plans" ? p : "Overview"));
           setMobile(false);
           notify("");
         });
@@ -681,6 +694,20 @@ function App() {
     Plans: (
       <Plans
         access={access}
+        billingEnabled={billingEnabled}
+        managed={!!billing?.managed}
+        billingLoading={!!billingUser && !billing}
+        billingError={billing?.error}
+        signedIn={!!billingUser}
+        startBilling={async () => {
+          if (!billingUser) return signIn();
+          const { url } = await billingRequest(
+            billing?.managed ? "portal" : "checkout",
+            billingUser,
+          );
+          if (authSDK.instance.currentUser?.uid === billingUser.uid)
+            location.assign(url);
+        }}
         setAccess={(value) => {
           setAccess(value);
           setVerifiedRemote(!!value?.remote);
@@ -2302,9 +2329,21 @@ const proFeatures = [
 function Plans({
   access,
   setAccess,
+  billingEnabled,
+  managed,
+  billingLoading,
+  billingError,
+  signedIn,
+  startBilling,
 }: {
   access: any;
   setAccess: (v: any) => void;
+  billingEnabled: boolean;
+  managed: boolean;
+  signedIn: boolean;
+  billingLoading: boolean;
+  billingError?: string;
+  startBilling: () => Promise<void>;
 }) {
   const { pro, preview, setPreview, notify } = useApp();
   const [code, setCode] = useState("");
@@ -2313,7 +2352,7 @@ function Plans({
     e.preventDefault();
     setBusy(true);
     try {
-      if (isPro(access))
+      if (isPro(access) || managed)
         throw Error("Pro is already active. Keep your code for renewal.");
       if (!code.trim().startsWith("CRAMLY-PRO-"))
         throw Error("Enter a Pro unlock code from the site owner.");
@@ -2370,16 +2409,41 @@ function Plans({
             $5.99<span>/ month</span>
           </div>
           <p>For students who want a personalized learning experience.</p>
-          <button className="primary wide" disabled>
-            {pro
-              ? preview
-                ? "Trying Pro tools"
-                : "Pro active"
-              : "Subscriptions coming soon"}
+          <button
+            className="primary wide"
+            disabled={
+              !billingEnabled || busy || billingLoading || (!managed && pro)
+            }
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await startBilling();
+              } catch (e) {
+                notify((e as Error).message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {managed
+              ? "Manage subscription"
+              : pro
+                ? preview
+                  ? "Trying Pro tools"
+                  : "Pro active"
+                : !billingEnabled
+                  ? "Subscriptions coming soon"
+                  : billingLoading
+                    ? "Checking subscription…"
+                    : signedIn
+                      ? "Subscribe with Stripe"
+                      : "Sign in to subscribe"}
           </button>
           <p className="muted small">
-            No automatic billing is connected. No charge will be made here.
-            Activate Pro with a code from the site owner.
+            {billingError ||
+              (billingEnabled
+                ? "Billed monthly through Stripe until canceled. Manage billing here with the same Google account."
+                : "You can still activate Pro with a code from the site owner.")}
           </p>
           <strong>Everything in Free, plus:</strong>
           <ul>

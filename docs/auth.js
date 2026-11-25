@@ -97,7 +97,8 @@ export async function mountAuth(document, {
       signIn.disabled = true;
       status.textContent = 'Loading your study workspace…';
       try {
-        await loadWorkspace();
+        const workspaceModule = await loadWorkspace();
+        if (uid === user.uid) workspaceModule?.setBillingUser?.(user);
       } catch {
         status.textContent = 'Could not load Cramly. Reload the page to try again.';
         return;

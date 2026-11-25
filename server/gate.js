@@ -61,6 +61,19 @@ export async function protect(request, env = process.env) {
         }),
       },
     );
+  // A cross-site return from Stripe does not send the Strict website cookie.
+  // This public page exposes no session data; the next navigation is same-site.
+  if (url.pathname === "/billing/return" && request.method === "GET")
+    return new Response(
+      '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="0;url=/?plans"><title>Return to Cramly</title><a href="/?plans">Continue to Cramly Plans</a></html>',
+      {
+        headers: privateHeaders({
+          "Content-Type": "text/html; charset=utf-8",
+          "Content-Security-Policy":
+            "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        }),
+      },
+    );
   // Installers fetch these without the visitor's session; no study content is public.
   if (
     ["GET", "HEAD"].includes(request.method) &&

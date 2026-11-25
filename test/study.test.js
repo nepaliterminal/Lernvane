@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { CASH_APP_PAYMENT_LINK, PAYPAL_EMAIL, STRIPE_PAYMENT_LINK } from '../docs/config.js';
 import { generateOffline, generateStudySet, parseStudySet } from '../docs/generator.js';
 import { dailyCount, exportCSV, isPro, recordGeneration, redeemCode, scoreQuiz } from '../docs/study-data.js';
 
@@ -12,15 +11,11 @@ const fixture = {
   quiz: [{ question: 'What is a cell?', choices: ['Unit of life', 'Tissue', 'Organ', 'Organism'], answerIndex: 0, explanation: 'Cells make up living things.' }],
 };
 
-test('keeps personal payment destinations out of the public configuration while checkout is closed', async () => {
-  assert.equal(CASH_APP_PAYMENT_LINK, '');
-  assert.equal(PAYPAL_EMAIL, '');
-  assert.equal(STRIPE_PAYMENT_LINK, '');
+test('classic checkout points to protected workspace Plans, not a personal payment destination', async () => {
   const page = await readFile(new URL('../docs/index.html', import.meta.url), 'utf8');
   assert.doesNotMatch(page, /cash\.app\/\$|\$[a-z_]+\b/i);
-  assert.match(page, /id="cash-app-link"[^>]*>Pay with Cash App/);
-  assert.match(page, /id="paypal-link"[^>]*>Open PayPal/);
-  assert.match(page, /id="stripe-link"[^>]*>Pay with Stripe/);
+  assert.doesNotMatch(page, /paypal\.com|buy\.stripe\.com/i);
+  assert.match(page, /id="stripe-link"[^>]+href="\/\?plans"/);
 });
 
 test('normalizes fenced AI output, rejects invalid items, and respects the limit', () => {
