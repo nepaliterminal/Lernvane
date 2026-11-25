@@ -66,7 +66,13 @@
   background: var(--sage);
   border-color: var(--sage-text);
 }
-.mock-options input {
+.mock-options input[type="radio"] {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
   accent-color: var(--accent);
 }
 .mock-result,
