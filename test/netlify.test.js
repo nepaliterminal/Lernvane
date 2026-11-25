@@ -66,6 +66,20 @@ test("Netlify dispatches private pages, assets and all release APIs behind the s
     return cookie.split(";")[0];
   };
   const site = await login("site");
+  for (const [path, limit] of [
+    ["/api/security", 8192],
+    ["/api/crams-webhook", 256 * 1024],
+    ["/api/study-groups", 256 * 1024],
+    ["/api/cloud-history", 4 * 1024 * 1024 + 128],
+  ]) {
+    const response = await send(path, {
+      method: "POST",
+      headers: { cookie: site },
+      body: new Uint8Array(limit + 1),
+    });
+    assert.equal(response.status, 413, path);
+    assert.match(response.headers.get("cache-control"), /no-store/);
+  }
   const get = (path, cookie = site) => send(path, { headers: { cookie } });
   for (const [path, body] of [
     ["/", "workspace"],

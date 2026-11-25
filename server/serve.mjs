@@ -3,8 +3,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { privateHeaders } from "./security.js";
 import { serveApplication } from "./application.js";
-import { BACKUP_REQUEST_BYTES } from "../src/max/cloud-history/snapshot.js";
-import { groupBodyLimit } from "./study-groups.js";
+import { readRequestBody } from "./request-body.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../docs");
 const port = Number(process.env.PORT || 4186);
@@ -29,25 +28,13 @@ const server = createServer(async (incoming, outgoing) => {
       if (incoming.method === "POST")
         Object.assign(init, { body: incoming, duplex: "half" });
     } else {
-      const chunks = [];
-      const limit =
-        {
-          "/api/crams-webhook": 256 * 1024,
-          "/api/study-groups": groupBodyLimit,
-          "/api/cloud-history": BACKUP_REQUEST_BYTES,
-        }[url.pathname] ?? 8192;
-      let bytes = 0;
-      for await (const chunk of incoming) {
-        bytes += chunk.length;
-        if (bytes > limit) {
-          outgoing.writeHead(413, privateHeaders());
-          outgoing.end("Request too large.");
-          return;
-        }
-        chunks.push(chunk);
+      const body = await readRequestBody(url.pathname, incoming);
+      if (!body) {
+        outgoing.writeHead(413, privateHeaders());
+        outgoing.end("Request too large.");
+        return;
       }
-      if (!["GET", "HEAD"].includes(incoming.method))
-        init.body = Buffer.concat(chunks);
+      if (!["GET", "HEAD"].includes(incoming.method)) init.body = body;
     }
     const request = new Request(url, init);
     const response = await serveApplication(request, {
