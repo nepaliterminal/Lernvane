@@ -5,6 +5,8 @@ import { fileURLToPath } from "node:url";
 import { handleSecurity, privateHeaders } from "./security.js";
 import { protect } from "./gate.js";
 import { handleBilling } from "./billing.js";
+import { handleCapture } from "./max-capture.js";
+import { audioLimit } from "../src/max/capture/formats.js";
 import { handleCrams, handleCramsWebhook } from "./crams.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../docs");
@@ -36,7 +38,12 @@ const server = createServer(async (incoming, outgoing) => {
     headers.delete("x-vercel-forwarded-for");
     headers.set("x-real-ip", incoming.socket.remoteAddress || "local");
     const chunks = [];
-    const limit = url.pathname === "/api/crams-webhook" ? 256 * 1024 : 8192;
+    const limit =
+      url.pathname === "/api/max-capture"
+        ? audioLimit
+        : url.pathname === "/api/crams-webhook"
+          ? 256 * 1024
+          : 8192;
     let bytes = 0;
     for await (const chunk of incoming) {
       bytes += chunk.length;
@@ -59,6 +66,8 @@ const server = createServer(async (incoming, outgoing) => {
       response = await handleSecurity(request);
     if (!response && url.pathname === "/api/billing")
       response = await handleBilling(request);
+    if (!response && url.pathname === "/api/max-capture")
+      response = await handleCapture(request);
     if (!response && url.pathname === "/api/crams")
       response = await handleCrams(request);
     if (!response && url.pathname === "/api/crams-webhook")

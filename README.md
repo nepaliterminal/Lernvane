@@ -119,3 +119,9 @@ Forest and Lilac themes cost 80 crams each. A 30-cram freeze bridges one missed 
 4. On a separate test-mode deployment, set `CRAMLY_TOPUPS_ENABLED=true`, buy each pack, cancel a Checkout, resend a completed webhook, and sign in from another browser. The signed webhook credits the order even if the student closes Checkout; the return also looks up the session on Stripe. Both verify the original account, amount and currency, and share the same database receipt. Replays cannot mint more crams. After launch approval, set the flag to exactly `true` in production and redeploy; to pause new purchases, set it back to `false` and redeploy. Packs are one-time USD payments (500 for $1.99 or 1,500 for $4.99); no Stripe price IDs are needed. Monitor failed webhook deliveries; refunds and disputes require support review.
 
 For preview only, set `VITE_ENABLE_PRO_PREVIEW=true` when building/serving. Plans then offers an explicit free Pro preview, clearly distinguished from a paid subscription. Ordinary production builds disable it.
+
+### Max capture
+
+Max can scan up to 50 ordered page photos or one chapter PDF locally (including OCR for image-only pages), record a lecture, or make notes from a public YouTube lesson. Students review the notes before saving or generating practice. Live browser transcription, where supported, and pasted transcripts do not require hosted capture.
+
+For hosted audio and video analysis, apply `scripts/max-capture.sql` to the database in `CRAMLY_DATABASE_URL`, set the server-only `CRAMLY_CAPTURE_GEMINI_KEY` to a Gemini API key and redeploy. Do not prefix it with `VITE_`. The endpoint checks the Max entitlement before reading media. Each verified account gets four hosted attempts per UTC day; each is capped at 128,000 input tokens and 4,096 output tokens. The quota table stores only the account hash, date and attempt count. Hosted capture sends the chosen link or audio to Gemini; Cramly does not store these inputs server-side.
