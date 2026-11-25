@@ -92,3 +92,39 @@ test("deleting a Classic card frees space for the next deferred card", () => {
   assert.equal(after.state.cards.length, 100);
   assert.equal(run(after.state, false, decks).state, after.state);
 });
+
+test("deleting the import subject permits importing into its replacement", () => {
+  const { state } = run(fresh());
+  const next = run({
+    ...state,
+    subjects: [{ id: "new", name: "Science" }],
+    cards: [],
+    quizzes: [],
+  });
+  assert.deepEqual(
+    next.state.cards.map((c) => c.subject),
+    ["new", "new"],
+  );
+  assert.equal(next.state.quizzes[0].subject, "new");
+});
+
+test("a newly prepended deck cannot reuse a legacy card matched to an older deck", () => {
+  const s = fresh();
+  const oldDeck = { ...deck, flashcards: [deck.flashcards[0]] };
+  const newDeck = { ...oldDeck, id: "deck-2" };
+  s.cards = [
+    {
+      ...oldDeck.flashcards[0],
+      subject: "math",
+      id: "random-legacy-id",
+      reviews: 4,
+    },
+  ];
+  const first = run(s, false, [oldDeck]);
+  const next = run(first.state, false, [newDeck, oldDeck]);
+  assert.deepEqual(
+    next.state.cards.map((c) => c.id),
+    ["random-legacy-id", "classic:deck-2:card:0"],
+  );
+  assert.equal(run(next.state, false, [newDeck, oldDeck]).state, next.state);
+});

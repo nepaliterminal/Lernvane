@@ -64,19 +64,32 @@ export function importClassicDecks(
   const quizzes: Quiz[] = [];
   let deferred = 0;
   const offsets = new Map(Object.entries(state.classicCardOffsets ?? {}));
+  const offsetKey = (deck: ClassicDeck) =>
+    JSON.stringify([subject.id, deck.id]);
+  const startIndex = (deck: ClassicDeck) => {
+    const n = offsets.get(offsetKey(deck)) ?? 0;
+    return Number.isSafeInteger(n) &&
+      n >= 0 &&
+      n <= (deck.flashcards?.length ?? 0)
+      ? n
+      : 0;
+  };
+  // Reserve legacy matches from prior imports before checking newly added decks.
+  for (const deck of decks) {
+    const start = startIndex(deck);
+    for (let i = 0; i < start; i++) {
+      if (!cardIds.has(`classic:${deck.id}:card:${i}`))
+        hasOldCard(cardKey(deck.flashcards![i]));
+    }
+  }
   let advanced = false;
   for (const deck of decks) {
-    const previous = offsets.get(deck.id) ?? 0;
-    let offset =
-      Number.isSafeInteger(previous) &&
-      previous >= 0 &&
-      previous <= (deck.flashcards?.length ?? 0)
-        ? previous
-        : 0;
+    const previous = startIndex(deck);
+    let offset = previous;
     (deck.flashcards ?? []).forEach((card, index) => {
+      if (index < offset) return;
       const id = `classic:${deck.id}:card:${index}`;
       const exists = cardIds.has(id) || hasOldCard(cardKey(card));
-      if (index < offset) return;
       if (exists) {
         if (index === offset) offset++;
         return;
@@ -99,7 +112,7 @@ export function importClassicDecks(
     });
     if (offset !== previous) {
       advanced = true;
-      offsets.set(deck.id, offset);
+      offsets.set(offsetKey(deck), offset);
     }
     const id = `classic-quiz-${deck.id}`;
     if (!deck.quiz?.length || quizIds.has(id)) continue;
