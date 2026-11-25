@@ -67,9 +67,13 @@ export default function ChapterScan(props: MaxToolProps) {
               disabled={!!status}
               onChange={(e) => {
                 const chosen = Array.from(e.currentTarget.files || []);
-                e.currentTarget.value = "";
-                if (!chosen.length) return;
+                if (!chosen.length) {
+                  setFiles([]);
+                  setError("");
+                  return;
+                }
                 const error = chapterError(chosen);
+                if (error) e.currentTarget.value = "";
                 setFiles(error ? [] : chosen);
                 setError(error);
               }}
