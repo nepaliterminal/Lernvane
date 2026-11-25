@@ -62,6 +62,7 @@ test("Free import counts deferred cards and retries only missing material", () =
 
 test("recognizes matching pre-upgrade imports without consuming other subjects' cards", () => {
   const { state } = run(fresh());
+  delete state.classicCardOffsets;
   state.cards[0].id = "old-card";
   state.quizzes[0].id = "old-quiz";
   state.cards[1] = { ...state.cards[1], id: "other-card", subject: "science" };
@@ -70,4 +71,24 @@ test("recognizes matching pre-upgrade imports without consuming other subjects' 
   assert.equal(next.quizzes.length, 1);
   assert.equal(next.cards[0], state.cards[0]);
   assert.equal(run(next).state, next);
+});
+
+test("deleting a Classic card frees space for the next deferred card", () => {
+  const decks = [
+    {
+      ...deck,
+      flashcards: Array.from({ length: 102 }, (_, i) => ({
+        front: String(i),
+        back: "A",
+      })),
+    },
+  ];
+  const { state } = run(fresh(), false, decks);
+  const after = run({ ...state, cards: state.cards.slice(2) }, false, decks);
+  assert.deepEqual(
+    after.state.cards.slice(-2).map((c) => c.front),
+    ["100", "101"],
+  );
+  assert.equal(after.state.cards.length, 100);
+  assert.equal(run(after.state, false, decks).state, after.state);
 });

@@ -36,7 +36,8 @@ function oldMatches<T extends { id: string; subject: string }>(
 ) {
   const counts = new Map<string, number>();
   for (const item of items) {
-    if (item.subject !== subject || /^(classic:|classic-quiz-)/.test(item.id)) continue;
+    if (item.subject !== subject || /^(classic:|classic-quiz-)/.test(item.id))
+      continue;
     const key = signature(item);
     counts.set(key, (counts.get(key) || 0) + 1);
   }
@@ -62,10 +63,24 @@ export function importClassicDecks(
   const cards: Card[] = [];
   const quizzes: Quiz[] = [];
   let deferred = 0;
+  const offsets = new Map(Object.entries(state.classicCardOffsets ?? {}));
+  let advanced = false;
   for (const deck of decks) {
+    const previous = offsets.get(deck.id) ?? 0;
+    let offset =
+      Number.isSafeInteger(previous) &&
+      previous >= 0 &&
+      previous <= (deck.flashcards?.length ?? 0)
+        ? previous
+        : 0;
     (deck.flashcards ?? []).forEach((card, index) => {
       const id = `classic:${deck.id}:card:${index}`;
-      if (cardIds.has(id) || hasOldCard(cardKey(card))) return;
+      const exists = cardIds.has(id) || hasOldCard(cardKey(card));
+      if (index < offset) return;
+      if (exists) {
+        if (index === offset) offset++;
+        return;
+      }
       cardIds.add(id);
       if (!pro && state.cards.length + cards.length >= 100) {
         deferred++;
@@ -80,7 +95,12 @@ export function importClassicDecks(
         interval: 0,
         reviews: 0,
       });
+      if (index === offset) offset++;
     });
+    if (offset !== previous) {
+      advanced = true;
+      offsets.set(deck.id, offset);
+    }
     const id = `classic-quiz-${deck.id}`;
     if (!deck.quiz?.length || quizIds.has(id)) continue;
     const quiz = {
@@ -104,13 +124,15 @@ export function importClassicDecks(
     ? `Added ${cards.length} ${cards.length === 1 ? "card" : "cards"} and ${quizzes.length} ${quizzes.length === 1 ? "quiz" : "quizzes"} to ${subject.name}.`
     : "No new cards or quizzes added.";
   return {
-    state: changed
-      ? {
-          ...state,
-          cards: [...state.cards, ...cards],
-          quizzes: [...state.quizzes, ...quizzes],
-        }
-      : state,
+    state:
+      changed || advanced
+        ? {
+            ...state,
+            classicCardOffsets: Object.fromEntries(offsets),
+            cards: [...state.cards, ...cards],
+            quizzes: [...state.quizzes, ...quizzes],
+          }
+        : state,
     message: deferred
       ? `${message} Free card limit: ${deferred} still in Classic. Make room and import again.`
       : message,
