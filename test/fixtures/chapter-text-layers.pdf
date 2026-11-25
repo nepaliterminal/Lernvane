@@ -3,7 +3,7 @@
 << /Type /Catalog /Pages 2 0 R >>
 endobj
 2 0 obj
-<< /Type /Pages /Count 6 /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R] >>
+<< /Type /Pages /Count 7 /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R 17 0 R] >>
 endobj
 3 0 obj
 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
@@ -84,27 +84,40 @@ BT /F 12 Tf 36 450 Td (Exact short body) Tj ET
 
 endstream
 endobj
+17 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F 3 0 R >> /XObject << /Scan 4 0 R >> >> /Contents 18 0 R >>
+endobj
+18 0 obj
+<< /Length 97 >>
+stream
+q 540 0 0 140 36 10 cm /Scan Do Q
+BT /F 25 Tf 3 Tr 48 83 Td (Department of plant sciences) Tj ET
+
+endstream
+endobj
 xref
-0 17
+0 19
 0000000000 65535 f 
 0000000009 00000 n 
 0000000058 00000 n 
-0000000148 00000 n 
-0000000218 00000 n 
-0000002748 00000 n 
-0000002900 00000 n 
-0000003034 00000 n 
-0000003186 00000 n 
-0000003309 00000 n 
-0000003462 00000 n 
-0000003562 00000 n 
-0000003716 00000 n 
-0000003803 00000 n 
-0000003957 00000 n 
-0000004090 00000 n 
-0000004244 00000 n 
+0000000155 00000 n 
+0000000225 00000 n 
+0000002755 00000 n 
+0000002907 00000 n 
+0000003041 00000 n 
+0000003193 00000 n 
+0000003316 00000 n 
+0000003469 00000 n 
+0000003569 00000 n 
+0000003723 00000 n 
+0000003810 00000 n 
+0000003964 00000 n 
+0000004097 00000 n 
+0000004251 00000 n 
+0000004382 00000 n 
+0000004536 00000 n 
 trailer
-<< /Size 17 /Root 1 0 R >>
+<< /Size 19 /Root 1 0 R >>
 startxref
-4375
+4684
 %%EOF

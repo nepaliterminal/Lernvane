@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { createWorker, OEM } from "tesseract.js";
+import { fileURLToPath } from "node:url";
 import { getDocument, OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { readPageText } from "../src/max/chapter-scan/pdfText.ts";
 
@@ -32,41 +34,50 @@ test("a footer on a scanned chapter page does not suppress OCR", async (t) => {
     footer,
   );
   assert.equal(
-    await readPageText(mixed, OPS, async (mask) => {
-      const viewport = mixed.getViewport({ scale: 2 });
-      const { context } = pdf.canvasFactory.create(
-        viewport.width,
-        viewport.height,
-      );
-      await mixed.render({ canvasContext: context, viewport }).promise;
-      const footerInk = () =>
-        context
-          .getImageData(0, viewport.height - 100, viewport.width, 100)
-          .data.some((v) => v < 128);
-      const raster = () =>
-        Buffer.from(context.getImageData(0, 200, viewport.width, 1000).data);
-      assert.equal(
-        footerInk(),
-        true,
-        "precondition: selectable footer rendered",
-      );
-      const before = raster();
-      assert.ok(before.includes(0), "precondition: raster contains ink");
-      mask(context, viewport);
-      assert.equal(
-        footerInk(),
-        false,
-        "OCR never sees vector footer pixels, regardless of line wrapping",
-      );
-      assert.deepEqual(
-        raster(),
-        before,
-        "no pixels in the scanned excerpt were erased",
-      );
-      return "A body line can repeat a footer.\n\n" + footer;
-    }),
-    "A body line can repeat a footer.\n\n" + footer + "\n\n" + footer,
-    "equal body and footer lines remain distinct",
+    await readPageText(mixed, OPS, async () => "Scanned chapter.\n\n" + footer),
+    "Scanned chapter.\n\n" + footer,
+    "a clearly recognized footer needs no extra copy",
+  );
+  assert.equal(
+    await readPageText(
+      mixed,
+      OPS,
+      async () => footer + "\n\nThis repeated line belongs to the study image.",
+    ),
+    footer + "\n\nThis repeated line belongs to the study image.\n\n" + footer,
+    "a body line matching marginal text is never removed",
+  );
+
+  const overlap = await pdf.getPage(7);
+  const worker = await createWorker("eng", OEM.LSTM_ONLY, {
+    langPath: fileURLToPath(
+      new URL(
+        "../node_modules/@tesseract.js-data/eng/4.0.0_best_int",
+        import.meta.url,
+      ),
+    ),
+    cacheMethod: "none",
+  });
+  t.after(() => worker.terminate());
+  const notes = await readPageText(overlap, OPS, async () => {
+    const viewport = overlap.getViewport({ scale: 2400 / 792 });
+    const { canvas, context } = pdf.canvasFactory.create(
+      Math.ceil(viewport.width),
+      Math.ceil(viewport.height),
+    );
+    await overlap.render({ canvasContext: context, viewport }).promise;
+    return (await worker.recognize(canvas.toBuffer("image/png"))).data.text;
+  });
+  assert.match(
+    notes,
+    /Chloroplasts use sunlight to make sugars/i,
+    "study words underneath the selectable margin survive real OCR",
+  );
+  assert.match(notes, /plant releases oxygen/i);
+  assert.match(
+    notes,
+    /Department of plant sciences/,
+    "the overlapping invisible selectable footer is retained",
   );
 
   const vector = await pdf.getPage(2);
