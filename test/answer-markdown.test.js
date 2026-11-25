@@ -3,6 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import AnswerMarkdown from "../src/AnswerMarkdown.ts";
+import { splitWorksheet } from "../src/max/mock-exams/worksheet.ts";
 
 const render = (children) =>
   renderToStaticMarkup(createElement(AnswerMarkdown, { children }));
@@ -98,4 +99,30 @@ test("each reply's footnotes and backreferences resolve within that reply", () =
     assert.equal(refs.length, 3);
     for (const [, id] of refs) assert.ok(answer.includes(`id="${id}"`));
   }
+});
+
+test("worksheet sections resolve shared references without revealing the answer key", () => {
+  const { paper, key } = splitWorksheet(
+    [
+      "Compare [notes][source] with [class].[^context]",
+      "",
+      "[class]: https://example.org/class",
+      "",
+      "ANSWER KEY",
+      "Private solution: see [class].",
+      "",
+      "[source]:",
+      "  https://example.org/notes",
+      "",
+      "[^context]: Last week's topic.",
+      "",
+      "```",
+      "[example]: https://example.org/example",
+      "```",
+    ].join("\n"),
+  );
+  assert.match(render(paper), /href="https:\/\/example.org\/notes"/);
+  assert.match(render(paper), /Last week/);
+  assert.doesNotMatch(paper, /Private solution|example.org\/example/);
+  assert.match(render(key), /href="https:\/\/example.org\/class"/);
 });
