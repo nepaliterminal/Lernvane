@@ -121,6 +121,12 @@ The server verifies Firebase ID tokens and matches a project-scoped account hash
 
 Billing is limited to 20 Stripe-backed requests per signed-in account per minute per server instance. For a distributed limit, configure a hosting firewall rule for `/api/billing`.
 
+### Max study groups
+
+In Max, open **Study groups** to create a private group or enter an owner's invite code. Every member needs Max. Share a snapshot of up to 50 subject flashcards at a time; only card fronts and backs leave your workspace. Friends can reveal answers and submit a group quiz generated from the deck. The scoreboard keeps each member's first score; it does not award crams.
+
+Apply `scripts/study-groups.sql` to the same private Postgres database configured by `CRAMLY_DATABASE_URL` in each environment before enabling the panel. The schema is additive and can be reapplied safely. Test with `CRAMLY_TEST_DATABASE_URL` pointing to a disposable database.
+
 ### Crams wallet and one-time top-ups
 
 In the workspace, open **Crams** and sign in with Google. After answering every practice question, solve an optional bonus question to earn 5 crams (once per distinct quiz, first 3 per UTC day). Practice scores stay on your device: a local score alone never earns currency. The server issues and grades the single-use bonus question, enforces daily caps, and checks elapsed focus time. Finishing a focus timer earns 1 cram per minute (up to 60 minutes/day). Continuing a streak earns another 5 once per day. Verified Max subscribers earn twice these amounts, not double purchased top-ups. Rewards aren’t backfilled from local backups or guest activity.

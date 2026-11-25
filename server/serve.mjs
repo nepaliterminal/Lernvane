@@ -6,6 +6,7 @@ import { handleSecurity, privateHeaders } from "./security.js";
 import { protect } from "./gate.js";
 import { handleBilling } from "./billing.js";
 import { handleCrams, handleCramsWebhook } from "./crams.js";
+import { handleStudyGroups, groupBodyLimit } from "./study-groups.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../docs");
 const port = Number(process.env.PORT || 4186);
@@ -36,7 +37,12 @@ const server = createServer(async (incoming, outgoing) => {
     headers.delete("x-vercel-forwarded-for");
     headers.set("x-real-ip", incoming.socket.remoteAddress || "local");
     const chunks = [];
-    const limit = url.pathname === "/api/crams-webhook" ? 256 * 1024 : 8192;
+    const limit =
+      url.pathname === "/api/crams-webhook"
+        ? 256 * 1024
+        : url.pathname === "/api/study-groups"
+          ? groupBodyLimit
+          : 8192;
     let bytes = 0;
     for await (const chunk of incoming) {
       bytes += chunk.length;
@@ -63,6 +69,8 @@ const server = createServer(async (incoming, outgoing) => {
       response = await handleCrams(request);
     if (!response && url.pathname === "/api/crams-webhook")
       response = await handleCramsWebhook(request);
+    if (!response && url.pathname === "/api/study-groups")
+      response = await handleStudyGroups(request);
     if (!response) {
       let pathname = decodeURIComponent(url.pathname);
       if (["/", "/admin", "/admin/"].includes(pathname))
