@@ -10,6 +10,13 @@ test("recall keeps original choices, recovering older entries only from matching
     { subject: "math", questions: [q] },
   ];
   assert.deepEqual(recallOptions(item, quizzes), ["1", "2"]);
+  assert.deepEqual(
+    recallOptions(item, [
+      ...quizzes,
+      { subject: "math", questions: [q, { ...q, options: ["4", "2"] }] },
+    ]),
+    [],
+  );
   assert.deepEqual(recallOptions({ ...item, answer: "3" }, quizzes), []);
   assert.deepEqual(recallOptions({ ...item, options: ["9", "2"] }, quizzes), [
     "9",

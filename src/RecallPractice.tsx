@@ -123,7 +123,14 @@ function RecallQuestion({
   return (
     <div className="recall-question">
       {options.length > 0 && (
-        <ol type="A" aria-label="Original answer choices">
+        <ol
+          type="A"
+          aria-label={
+            item.options?.length
+              ? "Original answer choices"
+              : "Matching quiz choices"
+          }
+        >
           {options.map((option, index) => (
             <li key={index}>{option}</li>
           ))}

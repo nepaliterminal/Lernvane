@@ -4,14 +4,22 @@ export const roundLimit = 5;
 
 export function recallOptions(item: Mistake, quizzes: Quiz[]) {
   if (item.options?.length) return item.options;
+  let choices: string[] | undefined;
   for (const quiz of quizzes) {
     if (quiz.subject !== item.subject) continue;
-    const question = quiz.questions.find(
-      (q) => q.prompt === item.question && q.options[q.answer] === item.answer,
-    );
-    if (question) return question.options;
+    for (const q of quiz.questions) {
+      if (q.prompt !== item.question || q.options[q.answer] !== item.answer)
+        continue;
+      if (
+        choices &&
+        (choices.length !== q.options.length ||
+          choices.some((c, i) => c !== q.options[i]))
+      )
+        return [];
+      choices = q.options;
+    }
   }
-  return [];
+  return choices || [];
 }
 
 export function pickRecallRound(items: Mistake[], random = Math.random) {
