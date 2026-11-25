@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import pg from "pg";
+import { grade, finished, chooseAnswer } from "../src/max/mock-exams/exam.ts";
 import { initialState } from "../src/model.ts";
 import {
   studySnapshot,
@@ -50,6 +51,62 @@ const state = () => ({
     { id: "one", date: "2026-11-24", minutes: 25 },
     { id: "two", date: "2026-11-24", minutes: 25 },
   ],
+});
+
+const submittedExam = {
+  id: "paper",
+  label: "Biology",
+  deadline: 4102444800000,
+  submitted: true,
+  questions: [
+    {
+      prompt: "First?",
+      options: ["A", "B"],
+      answer: 1,
+      explanation: "Because B.",
+    },
+    { prompt: "Second?", options: ["A", "B"], answer: 0 },
+  ],
+  answers: [1, null],
+};
+
+test("cloud snapshots preserve completed mock papers but not a running exam or unknown fields", () => {
+  const s = state();
+  const paper = {
+    ...submittedExam,
+    privateValue: "omit",
+    questions: submittedExam.questions.map((q) => ({
+      ...q,
+      internalNote: "omit",
+    })),
+  };
+  assert.deepEqual(
+    studySnapshot({ ...s, mockExam: paper }).mockExam,
+    submittedExam,
+  );
+  assert.deepEqual(
+    studySnapshot({ ...s, mockExam: { ...paper, submitted: false } }),
+    s,
+  );
+  const premature = { ...paper, submitted: false, expired: true };
+  assert.deepEqual(studySnapshot({ ...s, mockExam: premature }), s);
+  const expired = { ...submittedExam, submitted: false, deadline: 1 };
+  assert.deepEqual(studySnapshot({ ...s, mockExam: expired }).mockExam, {
+    ...expired,
+    expired: true,
+  });
+  const archived = studySnapshot({ ...s, mockExam: expired }).mockExam;
+  assert.equal(finished(archived, 0), true);
+  assert.equal(chooseAnswer(archived, 1, 1, 0), archived);
+  assert.equal(
+    studySnapshot({ ...s, mockExam: premature }, { trustArchivedExpiry: true })
+      .mockExam.submitted,
+    false,
+  );
+  assert.throws(
+    () => studySnapshot({ ...s, mockExam: { ...paper, answers: [2, null] } }),
+    /Invalid workspace/,
+  );
 });
 
 test("cloud snapshots are allowlisted and reject invalid imports before writing", async () => {
@@ -227,6 +284,29 @@ test(
       await db.query(sql);
       await db.query(sql);
       const store = postgresCloudStore(db);
+      const deps = {
+        requireMax: async () => ({ account: "exam-owner" }),
+        store,
+      };
+      const deviceA = { ...state(), mockExam: submittedExam };
+      assert.equal(
+        (await call({ action: "save", workspace: deviceA }, deps)).status,
+        200,
+      );
+      const versions = await (await call({ action: "backups" }, deps)).json();
+      const response = await call(
+        { action: "restore", id: versions.rows[0].id },
+        deps,
+      );
+      assert.equal(response.status, 200);
+      const deviceB = studySnapshot((await response.json()).workspace);
+      assert.deepEqual(deviceB.mockExam, deviceA.mockExam);
+      assert.deepEqual(grade(deviceB.mockExam), {
+        correct: 1,
+        skipped: 1,
+        percent: 50,
+        letter: "F",
+      });
       const original = { ...state(), classicCardOffsets: { larger: 4, x: 8 } };
       assert.deepEqual(await store.save("reordered", original, "0"), {
         created: true,

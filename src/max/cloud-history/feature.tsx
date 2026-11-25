@@ -279,7 +279,11 @@ function ArchivePanel({ s, user, restoreBackup }: MaxToolProps) {
                           signal,
                         );
                         if (!signal.aborted)
-                          restoreBackup(studySnapshot(data.workspace));
+                          restoreBackup(
+                            studySnapshot(data.workspace, {
+                              trustArchivedExpiry: true,
+                            }),
+                          );
                       })
                     }
                   >

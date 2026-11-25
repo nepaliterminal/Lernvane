@@ -1,3 +1,5 @@
+import { validExam } from "./max/mock-exams/schema.js";
+
 const string = (value) => typeof value === "string";
 const bool = (value) => typeof value === "boolean";
 const finite = Number.isFinite;
@@ -134,6 +136,8 @@ const collections = {
   }),
 };
 export function invalidBackupSection(workspace) {
+  if (workspace.mockExam !== undefined && !validExam(workspace.mockExam))
+    return "mockExam";
   if (!string(workspace.theme)) return "theme";
   if (
     !optional(

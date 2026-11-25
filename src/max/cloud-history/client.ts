@@ -64,7 +64,9 @@ export async function cloud<T>(
 }
 
 export function backupBody(s: State, uid: string) {
-  const data = JSON.stringify(withSessionIds(studySnapshot(s), uid));
+  const data = JSON.stringify(
+    withSessionIds(studySnapshot(s, { trustArchivedExpiry: true }), uid),
+  );
   if (new Blob([data]).size > MAX_BACKUP_BYTES)
     throw Error(
       "Cloud backups must be 4 MiB or smaller. Use Settings for a file backup.",
