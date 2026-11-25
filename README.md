@@ -17,6 +17,18 @@ npm run preview -- --port 4173
 
 Development and production preview serve the app at `/workspace/`. Vite builds into `docs/workspace/` without overwriting the classic `docs/` files. Vercel serves `docs/` and rewrites `/` to the new workspace. Opening a PR does not change a production deployment.
 
+## Shipping on Vercel
+
+Only pushes to `main` trigger a Git deployment. Test feature branches locally or in GitHub Actions; don't start manual Vercel previews for routine PR checks.
+
+To ship several PRs in one production deployment:
+
+1. Create a shared `release/<name>` branch from current `main`. Update older feature branches with the main-only deploy policy before pushing more changes.
+2. Target the feature PRs at that release branch. Merge each only after CI and review pass against the new base.
+3. Open one PR from the release branch into `main`. Check the combined changes, then merge once. Merging each feature straight into `main`, even back-to-back, sends separate deployment triggers.
+
+If Vercel rate-limits a release, leave the current deployment serving and wait for the stated reset before retrying the latest `main` once.
+
 ## Website password and owner dashboard
 
 The hosted site is password protected **on the server**, including classic pages and application assets. Only the app manifest and its three icon files are publicly readable so browsers can install Cramly before sign-in. `/admin` requires a separate owner password. Missing or invalid server configuration fails closed with HTTP 503; there are no default deployment passwords. Plain `npm start` / `npm run preview` are unprotected development tools, not the protected deployment server.
@@ -46,7 +58,7 @@ For a protected local server using `.env.local`, build first, then run `node --e
 | Area | Free | Pro · $5.99/month offer |
 | --- | --- | --- |
 | Workspace | Overview, notes, 5 subjects | Unlimited subjects |
-| Flashcards | 100 cards, daily review | Unlimited cards, written recall, rating-based spaced repetition, CSV export |
+| Flashcards | 100 cards, daily review | Unlimited cards, written recall, printable practice sheets, rating-based spaced repetition, CSV export |
 | Quizzes | Manual creation, scored practice, 5 cloud study sets/day | 100 cloud generations/day fair use, adaptive practice, timed exams |
 | Tutor | 50 messages/day | 500 messages/day and weak-topic context |
 | AI writing | — | Guides, summaries, essay feedback (100 requests/tool/day) |
@@ -97,19 +109,27 @@ The manifest and icons are available before sign-in; study pages, scripts, runti
 
 ## Billing and preview
 
-Plans uses Stripe-hosted Checkout for **US $5.99/month**. After website sign-in, students use their Google account to subscribe, restore access on another device, or open the Stripe customer portal. The classic app shares this entitlement. Codes still work offline from billing (they require the Cramly server).
+Plans uses Stripe-hosted Checkout for **Pro ($5.99/month)** and **Max ($11.99/month)**. Both use the same Google account across devices. Max includes Pro, removes Cramly's daily AI caps, doubles earned crams, and opens the black-and-gold Max desk. Provider limits still apply. Pro access codes remain independent of Stripe and do not grant Max.
 
 1. In Stripe, create a Cramly Pro product with a fixed, licensed US $5.99 recurring monthly price. Enable payment method updates and subscription cancellation in a customer portal configuration.
 2. In Vercel, set server-only `STRIPE_SECRET_KEY` and `STRIPE_PRICE_ID`. Set `STRIPE_PORTAL_CONFIGURATION_ID` for a dedicated portal, or configure the account’s default portal. The key, price and portal must be in the same Stripe account and mode. Use test mode in preview, live mode only in production. Firebase project settings must be configured for Google sign-in.
 3. Redeploy. Without billing configuration the subscription button stays disabled and code redemption still works. In a test-mode deployment, check Subscribe → Checkout → Plans, reload, sign in from a second browser, and cancel through Manage subscription.
 
+For Max, create a second product with a fixed, licensed US $11.99 monthly price. Set server-only `STRIPE_MAX_PRICE_ID` and allow the two prices in the portal's subscription update settings. Existing subscribers switch plans in the portal rather than buying twice. Without a Max price, Pro billing and codes still work.
+
 The server verifies Firebase ID tokens and matches a project-scoped account hash in Stripe customer metadata. Stripe is the source of truth: on sign-in, focus and periodic refresh, the server reads the subscription directly; no webhook endpoint or separate billing database is needed. Active subscriptions unlock through the paid period; overdue, paused and canceled subscriptions do not. The return URL itself never grants access.
 
 Billing is limited to 20 Stripe-backed requests per signed-in account per minute per server instance. For a distributed limit, configure a hosting firewall rule for `/api/billing`.
 
+### Max study groups
+
+In Max, open **Study groups** to create a private group or enter an owner's invite code. Every member needs Max. Share a snapshot of up to 50 subject flashcards at a time; only card fronts and backs leave your workspace. Friends can reveal answers and submit a group quiz generated from the deck. The scoreboard keeps each member's first score; it does not award crams.
+
+Apply `scripts/study-groups.sql` to the same private Postgres database configured by `CRAMLY_DATABASE_URL` in each environment before enabling the panel. The schema is additive and can be reapplied safely. Test with `CRAMLY_TEST_DATABASE_URL` pointing to a disposable database.
+
 ### Crams wallet and one-time top-ups
 
-In the workspace, open **Crams** and sign in with Google. After answering every practice question, solve an optional bonus question to earn 5 crams (once per distinct quiz, first 3 per UTC day). Practice scores stay on your device: a local score alone never earns currency. The server issues and grades the single-use bonus question, enforces daily caps, and checks elapsed focus time. Finishing a focus timer earns 1 cram per minute (up to 60/day). Continuing a streak earns another 5 once per day. Rewards aren’t backfilled from local backups or guest activity. Free and Pro earn at the same rate; Max is not enabled.
+In the workspace, open **Crams** and sign in with Google. After answering every practice question, solve an optional bonus question to earn 5 crams (once per distinct quiz, first 3 per UTC day). Practice scores stay on your device: a local score alone never earns currency. The server issues and grades the single-use bonus question, enforces daily caps, and checks elapsed focus time. Finishing a focus timer earns 1 cram per minute (up to 60 minutes/day). Continuing a streak earns another 5 once per day. Verified Max subscribers earn twice these amounts, not double purchased top-ups. Rewards aren’t backfilled from local backups or guest activity.
 
 Forest and Lilac themes cost 80 crams each. A 30-cram freeze bridges one missed study day; only one can be equipped. After the normal daily allowance, students can confirm 5 crams per successful tutor message or 10 per successful cloud-generated quiz. Local/fallback generation and failed AI requests do not spend crams.
 

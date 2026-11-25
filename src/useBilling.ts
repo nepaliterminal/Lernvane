@@ -6,6 +6,7 @@ type Billing = {
   uid: string;
   expiresAt: number;
   managed: boolean;
+  plan: "free" | "pro" | "max";
   error?: string;
 };
 export function useBilling(enabled: boolean, user: User | null) {
@@ -28,6 +29,7 @@ export function useBilling(enabled: boolean, user: User | null) {
             uid: account.uid,
             expiresAt: 0,
             managed: false,
+            plan: "free",
             error:
               "Could not verify your subscription. Refresh Plans to retry.",
           });
