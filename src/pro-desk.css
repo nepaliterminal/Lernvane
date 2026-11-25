@@ -195,6 +195,7 @@
   font-size: 12px;
 }
 .pro-report-head select {
+  color: var(--text);
   min-width: 0;
   max-width: 100%;
 }
