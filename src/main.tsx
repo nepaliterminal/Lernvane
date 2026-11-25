@@ -91,7 +91,7 @@ type Field = {
 type FormSpec = {
   title: string;
   fields: Field[];
-  save: (data: Record<string, string>) => void;
+  save: (data: Record<string, string>, workspace: State) => false | void;
   description?: string;
 };
 type Usage = Record<string, Record<string, number>>;
@@ -1041,6 +1041,7 @@ function App() {
   );
 }
 function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
+  const { s } = useApp();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const opener = document.activeElement;
@@ -1061,13 +1062,14 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          spec.save(
+          const saved = spec.save(
             Object.fromEntries(new FormData(e.currentTarget)) as Record<
               string,
               string
             >,
+            s,
           );
-          close();
+          if (saved !== false) close();
         }}
       >
         <div className="section-head">
@@ -1700,31 +1702,45 @@ function Notes() {
             }
           : subjectField(s, subject === "all" ? undefined : subject),
       ],
-      save: (d) => {
+      save: (d, current) => {
         const title = d.title.trim();
         if (!title) {
           notify("Give your note a title.");
           return;
         }
-        const id = uid();
-        const firstSubject: Subject = {
+        const name = d.firstSubject?.trim() || "General study";
+        const existing = current.subjects.find((x) =>
+          needsSubject
+            ? x.name.toLowerCase() === name.toLowerCase()
+            : x.id === d.subject,
+        );
+        if (!existing && !needsSubject) {
+          notify(
+            "This subject was removed. Reopen New note to choose another.",
+          );
+          return false;
+        }
+        if (!existing && !pro && current.subjects.length >= 5) {
+          notify(
+            "Free includes 5 subjects. Enter the name of an existing subject.",
+          );
+          return false;
+        }
+        const home = existing ?? {
           id: uid(),
-          name: d.firstSubject?.trim() || "General study",
+          name,
           color: colors[0],
           exam: "",
         };
-        set((old) => {
-          const subjects = old.subjects.length ? old.subjects : [firstSubject];
-          const home = subjects.find((x) => x.id === d.subject) || subjects[0];
-          return {
-            ...old,
-            subjects,
-            notes: [
-              ...old.notes,
-              { id, title, subject: home.id, body: "", updated: today() },
-            ],
-          };
-        });
+        const id = uid();
+        set((old) => ({
+          ...old,
+          subjects: existing ? old.subjects : [...old.subjects, home],
+          notes: [
+            ...old.notes,
+            { id, title, subject: home.id, body: "", updated: today() },
+          ],
+        }));
         if (subject !== "all" && subject !== d.subject) setSubject("all");
         setSearch("");
         select(id);
