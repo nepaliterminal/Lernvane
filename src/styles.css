@@ -188,6 +188,34 @@
   background: var(--bg);
   font-synthesis: none;
 }
+:root[data-theme="forest"] {
+  --bg: #e8efe8;
+  --surface: #f6faf5;
+  --sidebar: #edf5e9;
+  --border: #cbd8cb;
+  --accent: #385e42;
+  --hero: #d0e4ce;
+}
+:root[data-theme="lilac"] {
+  --bg: #efebf5;
+  --surface: #fcf9ff;
+  --sidebar: #f4eff8;
+  --border: #d9d1e2;
+  --accent: #684787;
+  --hero: #e5dcef;
+}
+.crams-page { display: grid; gap: 16px; max-width: 820px; }
+.cram-nav-balance { margin-left: auto; font-variant-numeric: tabular-nums; }
+.crams-page .panel > :first-child { margin-top: 0; }
+.crams-page .panel > :last-child { margin-bottom: 0; }
+.crams-page li + li { margin-top: 6px; }
+.cram-balance { background: var(--hero); }
+.cram-balance .eyebrow, .cram-item > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cram-balance h2 { font: 2.5rem var(--reading); margin: 8px 0; }
+.cram-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.cram-item small { width: 100%; color: var(--text-muted); }
+.cram-item button { flex-shrink: 0; }
+.crams-page [role="status"]:empty { display: none; }
 :root[data-theme="dark"] {
   --bg: #1d211e;
   --surface: #262c27;
