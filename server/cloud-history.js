@@ -62,6 +62,19 @@ export async function handleCloudHistory(
           400,
         );
       }
+      if (body.workspace.mockExam?.expired === true && !data.mockExam) {
+        return json(
+          {
+            error:
+              "The archive clock has not reached this exam’s deadline. Try again after it expires.",
+            retryAfterMs: Math.max(
+              1,
+              body.workspace.mockExam.deadline - Date.now(),
+            ),
+          },
+          409,
+        );
+      }
       if (Buffer.byteLength(JSON.stringify(data)) > MAX_BACKUP_BYTES)
         return large();
       const result = await store.save(account, data, epoch);

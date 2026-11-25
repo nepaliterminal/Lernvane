@@ -137,6 +137,40 @@ test("cloud snapshots preserve completed mock papers but not a running exam or u
   );
 });
 
+test("a fast device cannot silently save a backup missing its expired result", async () => {
+  const paper = { ...submittedExam, submitted: false, expired: true };
+  const deps = {
+    requireMax: async () => ({ account: "owner" }),
+    store: {
+      save() {
+        assert.fail("partial backup written");
+      },
+    },
+  };
+  const response = await call(
+    { action: "save", workspace: { ...state(), mockExam: paper } },
+    deps,
+  );
+  assert.equal(response.status, 409);
+  assert.ok((await response.json()).retryAfterMs > 0);
+  const stored = [];
+  deps.store.save = (_account, s) => {
+    stored.push(s);
+    return { created: true };
+  };
+  const elapsed = { ...paper, deadline: 1 };
+  assert.equal(
+    (
+      await call(
+        { action: "save", workspace: { ...state(), mockExam: elapsed } },
+        deps,
+      )
+    ).status,
+    200,
+  );
+  assert.deepEqual(stored[0].mockExam, elapsed);
+});
+
 test("cloud snapshots are allowlisted and reject invalid imports before writing", async () => {
   const s = state();
   assert.deepEqual(

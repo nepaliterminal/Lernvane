@@ -37,6 +37,13 @@ export function useAutomatic(uid: string) {
   );
 }
 
+class ExpiryPending extends Error {
+  retryAfterMs: number;
+  constructor(message: string, retryAfterMs: number) {
+    super(message);
+    this.retryAfterMs = retryAfterMs;
+  }
+}
 export async function cloud<T>(
   user: User,
   body: string,
@@ -58,6 +65,12 @@ export async function cloud<T>(
     body,
   });
   const result = await res.json().catch(() => null);
+  if (
+    res.status === 409 &&
+    Number.isSafeInteger(result?.retryAfterMs) &&
+    result.retryAfterMs > 0
+  )
+    throw new ExpiryPending(result.error, result.retryAfterMs);
   if (!res.ok || !result)
     throw Error(result?.error || "Cloud storage is unavailable. Try again.");
   return result as T;
@@ -74,11 +87,42 @@ export function backupBody(s: State, uid: string) {
   return '{"action":"save","workspace":' + data + "}";
 }
 
-export async function upload(user: User, body: string, signal: AbortSignal) {
+function delayExpiry(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    signal.throwIfAborted();
+    const stop = () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    };
+    const timer = setTimeout(
+      () => {
+        signal.removeEventListener("abort", stop);
+        resolve();
+      },
+      Math.min(ms, 2147483647),
+    );
+    signal.addEventListener("abort", stop, { once: true });
+  });
+}
+
+export async function upload(
+  user: User,
+  body: string,
+  signal: AbortSignal,
+  waitForExpiry = false,
+) {
   const { epoch } = await cloud<{ epoch: string }>(
     user,
     JSON.stringify({ action: "epoch" }),
     signal,
   );
-  return cloud<{ created: boolean }>(user, body, signal, epoch);
+  for (;;) {
+    try {
+      return await cloud<{ created: boolean }>(user, body, signal, epoch);
+    } catch (e) {
+      if (!(waitForExpiry && e instanceof ExpiryPending)) throw e;
+      // Retry this exact result in its original archive generation.
+      await delayExpiry(e.retryAfterMs, signal);
+    }
+  }
 }

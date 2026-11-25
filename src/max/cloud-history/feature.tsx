@@ -48,7 +48,7 @@ export function Background({ s, user, notify }: MaxToolProps) {
       try {
         const body = backupBody(s, user.uid);
         if (body === last.current.body) return;
-        await upload(user, body, signal);
+        await upload(user, body, signal, true);
         if (!signal.aborted) {
           last.current = { body, at: Date.now() };
           window.dispatchEvent(new Event(saved));
