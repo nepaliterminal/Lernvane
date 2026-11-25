@@ -37,7 +37,7 @@ function Conversation({ user }: Pick<MaxToolProps, "user">) {
     try {
       const data = await supportRequest(
         "send",
-        { message },
+        { message, ...(ticket ? { id: ticket.id } : {}) },
         await user.getIdToken(),
       );
       setTicket(data.ticket ?? null);

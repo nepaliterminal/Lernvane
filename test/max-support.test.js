@@ -41,6 +41,10 @@ test("priority support only queries the verified account", async () => {
   );
   assert.equal(params[0], "verified-account");
   assert.equal(params[2], "question");
+  assert.equal(params[3], null);
+  const seen = "00000000-0000-4000-8000-000000000001";
+  await run("send", { message: "follow-up", id: seen }, deps);
+  assert.equal(params[3], seen);
   assert.equal(
     (
       await run(

@@ -40,7 +40,7 @@ export async function handleSupport(request, env = process.env, deps = {}) {
       )
         return invalid();
       if (
-        action === "reply" &&
+        (action === "reply" || body.id !== undefined) &&
         (typeof body.id !== "string" ||
           !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(body.id))
       )
@@ -74,9 +74,9 @@ export async function handleSupport(request, env = process.env, deps = {}) {
     const result =
       action === "send"
         ? await db.query(
-            "INSERT INTO cramly_max_support (account,id,message) VALUES ($1,$2,$3) ON CONFLICT (account) DO UPDATE SET id=EXCLUDED.id,message=EXCLUDED.message,reply=NULL,created_at=now() WHERE cramly_max_support.reply IS NOT NULL RETURNING " +
+            "INSERT INTO cramly_max_support (account,id,message) VALUES ($1,$2,$3) ON CONFLICT (account) DO UPDATE SET id=EXCLUDED.id,message=EXCLUDED.message,reply=NULL,created_at=now() WHERE cramly_max_support.reply IS NOT NULL AND cramly_max_support.id=$4 RETURNING " +
               fields,
-            [account, randomUUID(), body.message.trim()],
+            [account, randomUUID(), body.message.trim(), body.id ?? null],
           )
         : await db.query(
             "UPDATE cramly_max_support SET reply=$1 WHERE id=$2 AND reply IS NULL RETURNING " +
