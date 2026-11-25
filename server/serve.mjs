@@ -6,6 +6,8 @@ import { handleSecurity, privateHeaders } from "./security.js";
 import { protect } from "./gate.js";
 import { handleBilling } from "./billing.js";
 import { handleCrams, handleCramsWebhook } from "./crams.js";
+import { handleCloudHistory } from "./cloud-history.js";
+import { BACKUP_REQUEST_BYTES } from "../src/max/cloud-history/snapshot.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../docs");
 const port = Number(process.env.PORT || 4186);
@@ -36,7 +38,12 @@ const server = createServer(async (incoming, outgoing) => {
     headers.delete("x-vercel-forwarded-for");
     headers.set("x-real-ip", incoming.socket.remoteAddress || "local");
     const chunks = [];
-    const limit = url.pathname === "/api/crams-webhook" ? 256 * 1024 : 8192;
+    const limit =
+      url.pathname === "/api/cloud-history"
+        ? BACKUP_REQUEST_BYTES
+        : url.pathname === "/api/crams-webhook"
+          ? 256 * 1024
+          : 8192;
     let bytes = 0;
     for await (const chunk of incoming) {
       bytes += chunk.length;
@@ -61,6 +68,8 @@ const server = createServer(async (incoming, outgoing) => {
       response = await handleBilling(request);
     if (!response && url.pathname === "/api/crams")
       response = await handleCrams(request);
+    if (!response && url.pathname === "/api/cloud-history")
+      response = await handleCloudHistory(request);
     if (!response && url.pathname === "/api/crams-webhook")
       response = await handleCramsWebhook(request);
     if (!response) {

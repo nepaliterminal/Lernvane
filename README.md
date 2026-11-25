@@ -35,7 +35,7 @@ Sessions use signed, HttpOnly, SameSite=Strict cookies, Secure over HTTPS. Visit
 
 The owner dashboard generates batches of 1–20 signed Pro codes, with 1–365 days of access and a 1–90 day activation window. Copy individual/all codes, reveal/hide them, or download a private CSV. Codes are **shareable, not single-use**, and cannot be individually revoked or counted. Generated batches stay in that tab’s memory only; copy/download before leaving. Redemption creates a verified Pro cookie independently of Stripe. Previously activated browser-local access and study data are retained.
 
-The dashboard also shows access settings, links to hosting password configuration, opens the study/classic apps, and signs out or locks this browser. It does not expose student notes, grades or activity, which remain browser-local. The password gate controls access to the website; it does not encrypt local study data or downloaded backups. Vercel’s existing preview sign-in, if enabled, remains an additional outer gate.
+The dashboard also shows access settings, links to hosting password configuration, opens the study/classic apps, and signs out or locks this browser. It does not expose student notes, grades or activity. The password gate controls access to the website; it does not encrypt local study data or downloaded backups. Vercel’s existing preview sign-in, if enabled, remains an additional outer gate.
 
 There are no pre-commit hooks. CI runs TypeScript, existing auth/generator tests, learning-policy tests and a production build. Generated output is not committed.
 
@@ -78,9 +78,13 @@ Google sign-in uses your own `VITE_FIREBASE_*` settings. Build/start generates p
 
 ## Accounts and local data
 
-Study data is saved on every edit in local storage, namespaced by Firebase UID or a separate guest workspace. Optional Google sign-in does not sync study data across devices. The crams wallet is separate: balances, shop unlocks and reward counters are stored on the server and follow the Google account. Configure your own Firebase Authentication project and authorize your deployment domains and localhost. Sign-in failures do not prevent local study.
+Study data is saved on every edit in local storage, namespaced by Firebase UID or a separate guest workspace. Google sign-in alone does not sync study data across devices. The crams wallet is separate: balances, shop unlocks and reward counters are stored on the server and follow the Google account. Configure your own Firebase Authentication project and authorize your deployment domains and localhost. Sign-in failures do not prevent local study.
 
-Classic `cramly:v1` data is never removed. Settings can copy saved classic decks into the first subject. Repeating an import skips material already copied; if the Free card limit leaves cards behind, make room and import again. Access codes and AI settings remain browser-level. Backups contain study data, **not keys or access credentials**. Clearing browser data removes work and local code grants; signing in with the same Google account restores paid access, not study data. Study tools and quotas still run in the browser; they are not a secure paid API.
+Classic `cramly:v1` data is never removed. Settings can copy saved classic decks into the first subject. Repeating an import skips material already copied; if the Free card limit leaves cards behind, make room and import again. Access codes and AI settings remain browser-level. Backups contain study data, **not keys or access credentials**. Clearing browser data removes work and local code grants; signing in with the same Google account restores paid access, not a local workspace. Study tools and quotas still run in the browser; they are not a secure paid API.
+
+**Max cloud history and backups.** Open **Cloud history & backups** in the Max workspace to save a version or opt this account and device into automatic backups. Only study fields are sent. The same signed-in Max account can browse all saved versions and the combined quiz/focus history, restore a version with confirmation, or erase its cloud archive. No count or retention cap; each version is limited to 4 MiB to fit serverless transport. Oversized workspaces can still use the local file backup. Restoring replaces only the current device’s workspace; it never merges edits, grants crams or restores subscriptions. Devices with automatic backups enabled may create new versions after erasure.
+
+Deploy: apply `scripts/cloud-history.sql` in each environment’s existing private `CRAMLY_DATABASE_URL` database. Do not use production for tests; CI uses a disposable PostgreSQL schema.
 
 Focus timers are saved in the current workspace on this device. Returning after a timer ends logs study minutes on the day it finished. Only a start recorded by the wallet server can earn crams; a recovered timer counts against the UTC cap on the day the server receives the claim. Backups include completed study sessions, not active timers or wallet claims.
 
@@ -91,7 +95,7 @@ Open your HTTPS Cramly site in a browser, rather than a messaging app's embedded
 - **Android Chrome:** open the three-dot menu, choose **Add to Home screen**, then **Install**. Some Chrome versions show **Install app** directly.
 - **iPhone Safari:** open **Share**, choose **Add to Home Screen**, keep **Open as Web App** enabled if shown, then tap **Add**.
 
-Launch Cramly from its new icon. The installed app opens the study workspace in its own window, and the website/admin passwords still apply. Sign in again if prompted. Study data stays local to the browser or installed app you use; Google sign-in does not sync it.
+Launch Cramly from its new icon. The installed app opens the study workspace in its own window, and the website/admin passwords still apply. Sign in again if prompted. Study data stays on the device unless you explicitly use Max cloud backups.
 
 The manifest and icons are available before sign-in; study pages, scripts, runtime configuration, and admin tools remain protected. No service worker is registered and no private pages are cached for offline use; an internet connection is required to load the app.
 

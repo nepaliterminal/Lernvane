@@ -1,0 +1,123 @@
+import { createHash } from "node:crypto";
+import pg from "pg";
+
+let pool;
+export function cloudStore(env) {
+  if (!env.CRAMLY_DATABASE_URL) throw Error("Database unavailable");
+  if (!pool) {
+    pool = new pg.Pool({
+      connectionString: env.CRAMLY_DATABASE_URL,
+      max: 3,
+      connectionTimeoutMillis: 5000,
+    });
+    pool.on("error", () =>
+      console.warn("Cloud history database connection closed."),
+    );
+  }
+  return postgresCloudStore(pool);
+}
+
+const hash = (text) => createHash("sha256").update(text).digest("hex");
+const PAGE = 20;
+
+export function studyEvents(s) {
+  const quizzes = new Map(s.quizzes.map((q) => [q.id, q.title.slice(0, 160)]));
+  const subjects = new Map(s.subjects.map((q) => [q.id, q.name.slice(0, 100)]));
+  const events = s.attempts.map((a) => ({
+    key: hash("quiz:" + a.id),
+    day: a.date,
+    detail: {
+      kind: "quiz",
+      title: quizzes.get(a.quiz) || "Previous quiz",
+      subject: subjects.get(a.subject) || "General",
+      correct: a.correct,
+      total: a.total,
+    },
+  }));
+  const legacy = new Map();
+  for (const session of s.sessions) {
+    // Pre-ID backups distinguish repeated, identical sessions by occurrence.
+    const tuple = JSON.stringify([session.date, session.minutes]);
+    const n = legacy.get(tuple) || 0;
+    if (!session.id) legacy.set(tuple, n + 1);
+    events.push({
+      key: hash(
+        session.id ? "focus:" + session.id : "legacy:" + tuple + ":" + n,
+      ),
+      day: session.date,
+      detail: { kind: "focus", minutes: session.minutes },
+    });
+  }
+  return events;
+}
+
+export function postgresCloudStore(db) {
+  return {
+    async save(account, workspace) {
+      const data = JSON.stringify(workspace);
+      const tx = await db.connect();
+      try {
+        await tx.query("BEGIN");
+        const saved = await tx.query(
+          "INSERT INTO max_backups(account,digest,workspace) VALUES ($1,$2,$3) ON CONFLICT (account,digest) DO NOTHING RETURNING id",
+          [account, hash(data), data],
+        );
+        if (saved.rowCount) {
+          const events = studyEvents(workspace);
+          if (events.length)
+            await tx.query(
+              `INSERT INTO max_study_history(account,event_key,day,detail)
+             SELECT $1,key,day,detail FROM jsonb_to_recordset($2::jsonb) AS e(key text,day text,detail jsonb)
+             ON CONFLICT (account,event_key) DO NOTHING`,
+              [account, JSON.stringify(events)],
+            );
+        }
+        await tx.query("COMMIT");
+        return { created: !!saved.rowCount };
+      } catch (err) {
+        await tx.query("ROLLBACK");
+        throw err;
+      } finally {
+        tx.release();
+      }
+    },
+    async backups(account, before) {
+      const { rows } = await db.query(
+        `SELECT id,created_at AS "createdAt",jsonb_array_length(workspace->'notes') AS notes,
+           jsonb_array_length(workspace->'cards') AS cards FROM max_backups
+           WHERE account=$1 AND ($2::bigint IS NULL OR id<$2) ORDER BY id DESC LIMIT $3`,
+        [account, before, PAGE + 1],
+      );
+      return {
+        rows: rows.slice(0, PAGE),
+        next: rows.length > PAGE ? rows[PAGE - 1].id : null,
+      };
+    },
+    async history(account, before) {
+      const { rows } = await db.query(
+        `SELECT event_key AS key,day,detail FROM max_study_history WHERE account=$1
+           AND ($2::text IS NULL OR (day,event_key)<($2,$3)) ORDER BY day DESC,event_key DESC LIMIT $4`,
+        [account, before?.day ?? null, before?.key ?? null, PAGE + 1],
+      );
+      const last = rows[PAGE - 1];
+      return {
+        rows: rows.slice(0, PAGE),
+        next: rows.length > PAGE ? { day: last.day, key: last.key } : null,
+      };
+    },
+    async read(account, id) {
+      const { rows } = await db.query(
+        "SELECT workspace FROM max_backups WHERE account=$1 AND id=$2",
+        [account, id],
+      );
+      return rows[0]?.workspace;
+    },
+    async erase(account) {
+      await db.query(
+        `WITH cleared AS (DELETE FROM max_backups WHERE account=$1)
+        DELETE FROM max_study_history WHERE account=$1`,
+        [account],
+      );
+    },
+  };
+}

@@ -133,7 +133,7 @@ const collections: Record<string, Check> = {
     resolved: bool,
     options: optional(strings),
   }),
-  sessions: fields({ date: day, minutes: finite }),
+  sessions: fields({ id: optional(string), date: day, minutes: finite }),
   plans: fields({
     ...studyItem,
     title: string,

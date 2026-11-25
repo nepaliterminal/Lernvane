@@ -660,7 +660,7 @@ function App() {
         new authSDK.GoogleAuthProvider(),
       );
       notify(
-        "Signed in. This account’s workspace is stored on this device, not synced.",
+        "Signed in. This device’s workspace is ready.",
       );
     } catch {
       notify(
@@ -3086,10 +3086,9 @@ function Preferences({
       </Section>
       <Section title="Your work stays yours">
         <p className="muted">
-          Workspaces are stored locally, separated by Google account on this
-          device. They are not synced or backed up in the cloud. Clearing
-          browser data removes your work and Pro access. Export a backup
-          regularly.
+          Workspaces are saved on this device, separately for each Google
+          account. Export a file backup before clearing browser data. Max
+          members can also save and restore private cloud backups in the Max workspace.
         </p>
         <div className="row wrap">
           <button
