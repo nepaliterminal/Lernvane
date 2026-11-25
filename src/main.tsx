@@ -288,7 +288,9 @@ function App() {
   const [page, setPage] = useState(
     new URLSearchParams(location.search).has("plans") ? "Plans" : "Overview",
   );
-  const go = useCallback((next: string) => {
+  const [plannerDay, setPlannerDay] = useState<string>();
+  const go = useCallback((next: string, day?: string) => {
+    setPlannerDay(next === "Planner" ? day : undefined);
     setPage(next);
     if (window.matchMedia("(max-width: 800px)").matches) {
       window.scrollTo(0, 0);
@@ -685,9 +687,9 @@ function App() {
   const views: Record<string, React.ReactNode> = {
     Overview: (
       <Overview
-        openStep={(page) => {
+        openStep={(page, day) => {
           setSubject("all");
-          go(page);
+          go(page, day);
         }}
       />
     ),
@@ -695,7 +697,7 @@ function App() {
     Notes: <Notes />,
     Flashcards: <Flashcards />,
     Quizzes: <Quizzes />,
-    Planner: <Planner />,
+    Planner: <Planner initialDay={plannerDay} />,
     Focus: null,
     "Mistake bank": <Mistakes />,
     Insights: <Insights />,
@@ -1158,7 +1160,7 @@ function subjectField(s: State, value?: string): Field {
 function Overview({
   openStep,
 }: {
-  openStep: (page: string) => void;
+  openStep: (page: string, day?: string) => void;
 }) {
   const { s, set, go, form, pro } = useApp();
   const minutes = s.sessions
@@ -3470,12 +3472,13 @@ function QuizRunner({
     </div>
   );
 }
-function Planner() {
+function Planner({ initialDay = today() }: { initialDay?: string }) {
   const { s, set, subject, pro, form, notify } = useApp();
-  const [month, setMonth] = useState(
-    () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
-  );
-  const [day, choose] = useState(today());
+  const [month, setMonth] = useState(() => {
+    const start = new Date(initialDay + "T12:00:00");
+    return new Date(start.getFullYear(), start.getMonth(), 1);
+  });
+  const [day, choose] = useState(initialDay);
   const events = s.assignments.filter(
     (a) => subject === "all" || a.subject === subject,
   );

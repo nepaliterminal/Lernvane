@@ -11,6 +11,7 @@ export function nextStudyStep(s: State, today: string) {
       detail: `Your revision plan has a ${plan.minutes}-minute session ready.`,
       action: "Open revision plan",
       page: "Planner",
+      date: plan.date,
     };
   const due = s.cards.filter((c) => c.due <= today).length;
   if (due)

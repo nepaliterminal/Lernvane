@@ -8,7 +8,7 @@ export default function ProDesk({
   open,
 }: {
   state: State;
-  open: (page: string) => void;
+  open: (page: string, day?: string) => void;
 }) {
   const date = today();
   const next = nextStudyStep(state, date);
@@ -28,7 +28,7 @@ export default function ProDesk({
           <span className="pro-kicker">Your next study step</span>
           <h2 id="pro-desk-title">{next.title}</h2>
           <p>{next.detail}</p>
-          <button onClick={() => open(next.page)}>
+          <button onClick={() => open(next.page, next.date)}>
             {next.action} <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>

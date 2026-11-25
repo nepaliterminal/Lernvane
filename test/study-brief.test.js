@@ -34,6 +34,7 @@ test("the next step prioritizes outstanding work, not completed or future items"
   s.mistakes = [{ resolved: true }, { resolved: false }];
   const first = nextStudyStep(s, day);
   assert.equal(first.title, "Earliest");
+  assert.equal(first.date, "2026-01-01");
   s.plans = s.plans.slice(0, 2);
   assert.equal(nextStudyStep(s, day).page, "Flashcards");
   s.cards.shift();
