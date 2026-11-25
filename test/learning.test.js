@@ -45,10 +45,10 @@ test("recent notes prefer the newest edit, with a stable fallback for old backup
 });
 test("an upgrade gives full Pro credit without erasing exhausted Free usage", () => {
   const day = "2026-11-22";
-  let usage = { [day]: { quiz: 5, tutor: 10 } };
+  let usage = { [day]: { quiz: 5, tutor: 50 } };
   for (const [kind, freeLimit, proLimit] of [
     ["quiz", 5, 100],
-    ["tutor", 10, 300],
+    ["tutor", 50, 500],
   ]) {
     const free = aiAllowance(kind, false, "student");
     const pro = aiAllowance(kind, true, "student");
@@ -70,8 +70,8 @@ test("a Free request finishing after activation charges only Free credit", () =>
   const proRequest = aiAllowance("tutor", true, "student");
   const day = "2026-11-22";
   const usage = recordAIUse(recordAIUse({}, proRequest, day), freeRequest, day);
-  assert.equal(remaining(usage, proRequest, day), 299);
-  assert.equal(remaining(usage, freeRequest, day), 9);
+  assert.equal(remaining(usage, proRequest, day), 499);
+  assert.equal(remaining(usage, freeRequest, day), 49);
 });
 test("Pro usage stays with its account and tool on a shared device", () => {
   const day = "2026-11-22";
