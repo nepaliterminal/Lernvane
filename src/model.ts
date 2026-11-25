@@ -1,3 +1,5 @@
+import type { MockExam } from "./max/mock-exams/exam";
+
 export type Subject = { id: string; name: string; color: string; exam: string };
 export type Note = {
   id: string;
@@ -72,6 +74,7 @@ export type StudyPlan = {
   done: boolean;
 };
 export type State = {
+  mockExam?: MockExam;
   classicCardOffsets?: Record<string, number>;
   focusTimer?: {
     mode: "focus" | "break";

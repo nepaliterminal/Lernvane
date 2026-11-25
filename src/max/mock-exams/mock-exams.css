@@ -1,0 +1,114 @@
+.mock-stack {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.mock-studio {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.mock-studio h3 {
+  font: 500 1.3rem/1.4 var(--reading);
+  margin: 0.25rem 0;
+}
+.mock-controls,
+.mock-bank {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.mock-controls .field {
+  margin: 0;
+  min-width: 0;
+}
+.mock-controls [aria-pressed="true"] {
+  background: var(--sage);
+  color: var(--sage-text);
+  border-color: var(--sage-text);
+}
+.mock-bank {
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.mock-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.mock-options {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.mock-options legend {
+  padding: 0 0 0.7rem;
+  font: 500 1.2rem/1.4 var(--reading);
+}
+.mock-options label {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  padding: 0.7rem;
+  cursor: pointer;
+}
+.mock-options label:has(:checked) {
+  background: var(--sage);
+  border-color: var(--sage-text);
+}
+.mock-options input {
+  accent-color: var(--accent);
+}
+.mock-result,
+.mock-sheet {
+  padding: 1rem;
+  border-radius: var(--radius);
+}
+.mock-result {
+  background: var(--hero);
+  color: var(--hero-ink);
+}
+.mock-result h3 {
+  font-size: 1.8rem;
+}
+.mock-result small {
+  font-size: 0.95rem;
+}
+.mock-sheet {
+  border: 1px solid var(--border);
+}
+.mock-review {
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.mock-review summary {
+  cursor: pointer;
+}
+.mock-review[open] > summary {
+  margin-bottom: 0.5rem;
+}
+.mock-text {
+  white-space: pre-wrap;
+  line-height: 1.65;
+}
+.mock-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.mock-studio input[type="file"] {
+  width: 100%;
+  min-width: 0;
+}

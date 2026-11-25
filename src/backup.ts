@@ -1,3 +1,5 @@
+import { validExam } from "./max/mock-exams/exam.ts";
+
 type Row = Record<string, unknown>;
 type Check = (value: unknown) => boolean;
 const string: Check = (value) => typeof value === "string";
@@ -144,6 +146,8 @@ const collections: Record<string, Check> = {
 };
 
 export function invalidBackupSection(workspace: Row) {
+  if (workspace.mockExam !== undefined && !validExam(workspace.mockExam))
+    return "mockExam";
   if (!string(workspace.theme)) return "theme";
   return Object.keys(collections).find((key) => {
     const rows = workspace[key];
