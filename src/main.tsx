@@ -91,6 +91,7 @@ import { plannerCalendar } from "./plannerCalendar";
 import RecallPractice from "./RecallPractice";
 import { importClassicDecks } from "./classicImport";
 import { noteSearch } from "./noteSearch";
+import { createQuizExitGuard } from "./quizExit";
 import { invalidBackupSection } from "./backup";
 import { moveAssignment } from "./planner.js";
 import WrittenRecall from "./WrittenRecall";
@@ -142,6 +143,7 @@ type Usage = Record<string, Record<string, number>>;
 const AI_USAGE_KEY = "cramly:ai-usage";
 type StudyDestination = { noteId?: string; day?: string; subject: string };
 type Context = {
+  quizExit: ReturnType<typeof createQuizExitGuard>;
   wallet: ReturnType<typeof useCrams>["wallet"];
   walletAction: ReturnType<typeof useCrams>["act"];
   reward: (
@@ -341,6 +343,7 @@ function App() {
     key,
   });
   const identity = workspace.current;
+  const [quizExit] = useState(createQuizExitGuard);
   const [s, rawSet] = useState<State>(() => restore("cramly:workspace:guest"));
   const [page, setPage] = useState(
     new URLSearchParams(location.search).has("crams")
@@ -497,13 +500,14 @@ function App() {
   );
   const go = useCallback(
     (next: string, target?: StudyDestination) => {
+      if (next !== "Quizzes" && !quizExit.canLeave()) return;
       setDestination(target);
       setPage(next);
       if (pro || window.matchMedia("(max-width: 800px)").matches) {
         window.scrollTo(0, 0);
       }
     },
-    [pro],
+    [pro, quizExit],
   );
   const set = useCallback(
     (fn: (s: State) => State) =>
@@ -656,6 +660,7 @@ function App() {
       );
       return;
     }
+    if (!quizExit.canLeave()) return;
     setAuthBusy(true);
     try {
       await authSDK.signInWithPopup(
@@ -882,6 +887,7 @@ function App() {
   }
   const displayName = account?.name.split(" ")[0] || s.name.trim() || "friend";
   const ctx = {
+    quizExit,
     wallet: crams.wallet,
     reward,
     walletAction: crams.act,
@@ -1120,6 +1126,7 @@ function App() {
                 onClick={
                   account
                     ? async () => {
+                        if (!quizExit.canLeave()) return;
                         try {
                           await authSDK.signOut(authSDK.instance);
                           notify("Signed out.");
@@ -3459,7 +3466,7 @@ function Flashcards() {
   );
 }
 function Quizzes() {
-  const { s, set, subject, pro, form, notify, go, wallet, walletAction } =
+  const { s, set, subject, pro, form, notify, go, wallet, walletAction, quizExit } =
     useApp();
   const [active, setActive] = useState<{
     quiz: Quiz;
@@ -3597,8 +3604,7 @@ function Quizzes() {
         {...active}
         finish={(answers) => complete(active.quiz, answers)}
         cancel={() => {
-          if (confirm("Leave this quiz? Your answers will not be saved."))
-            setActive(null);
+          if (quizExit.canLeave()) setActive(null);
         }}
       />
     );
@@ -3801,6 +3807,11 @@ function QuizRunner({
     quiz.questions.map(() => null),
   );
   const [checked, check] = useState(false);
+  const { quizExit } = useApp();
+  const hasProgress = exam || answers.some((answer) => answer !== null);
+  useEffect(() => {
+    if (hasProgress) return quizExit.protect(window);
+  }, [quizExit, hasProgress]);
   const [seconds, setSeconds] = useState(minutes * 60);
   const deadline = useRef(Date.now() + minutes * 60000);
   const done = useRef(false);
