@@ -7,6 +7,7 @@ import React, {
   useState,
 } from "react";
 import { createRoot } from "react-dom/client";
+import AnswerMarkdown from "./AnswerMarkdown";
 import {
   ArrowUpRight,
   ArrowRight,
@@ -2580,7 +2581,11 @@ function Studio() {
                       }
                     >
                       <strong>{c.role}</strong>
-                      <p>{c.text}</p>
+                      {c.role === "You" ? (
+                        <p>{c.text}</p>
+                      ) : (
+                        <AnswerMarkdown>{c.text}</AnswerMarkdown>
+                      )}
                     </div>
                   ))}
                   {busy && <TypingIndicator />}
@@ -2637,7 +2642,7 @@ function Studio() {
               </div>
               {output && (
                 <div className="ai-output" aria-live="polite">
-                  {output}
+                  <AnswerMarkdown>{output}</AnswerMarkdown>
                 </div>
               )}
               {busy && tool !== "tutor" && (
@@ -2696,7 +2701,9 @@ function Studio() {
                     {subjectName(s, g.subject)} · {dateLabel(g.updated)}
                   </span>
                 </summary>
-                <div className="ai-output">{g.body}</div>
+                <div className="ai-output">
+                  <AnswerMarkdown>{g.body}</AnswerMarkdown>
+                </div>
                 <div className="row">
                   <button onClick={() => downloadNote(g)}>
                     <Download size={15} />

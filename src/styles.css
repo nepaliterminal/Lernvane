@@ -1844,16 +1844,65 @@ button.selected {
   margin-left: auto;
   background: var(--sage);
 }
-.chat-message strong {
+.chat-message > strong {
   font-size: 10px;
   font-weight: 550;
   color: var(--text-muted);
 }
-.chat-message p {
+.chat-message > p {
   white-space: pre-wrap;
   font-size: 13px;
   margin-top: 7px;
   overflow-wrap: anywhere;
+}
+.chat-message .answer-markdown {
+  margin-top: 7px;
+  font-size: 13px;
+}
+.answer-markdown {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.answer-markdown :where(h1, h2, h3, h4, h5, h6) {
+  font-size: 1.1em;
+  font-weight: 650;
+  letter-spacing: normal;
+  line-height: 1.4;
+}
+.answer-markdown h1 { font-size: 1.4em; }
+.answer-markdown h2 { font-size: 1.25em; }
+.answer-markdown :where(p, ul, ol, blockquote, pre, table, h1, h2, h3, h4, h5, h6) {
+  margin: 0.7em 0;
+}
+.answer-markdown > :first-child { margin-top: 0; }
+.answer-markdown > :last-child { margin-bottom: 0; }
+.answer-markdown p { white-space: pre-line; }
+.answer-markdown :where(ol, ul) { padding-inline-start: 1.6em; }
+.answer-markdown blockquote {
+  border-inline-start: 3px solid var(--border);
+  padding-inline-start: 1em;
+}
+.answer-markdown code {
+  background: var(--surface);
+  border-radius: 3px;
+  padding: 0.1em 0.3em;
+  white-space: pre-wrap;
+}
+.answer-markdown pre {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.75em;
+  background: var(--surface);
+}
+.answer-markdown pre code { white-space: pre; padding: 0; }
+.answer-markdown table { border-collapse: collapse; }
+.answer-markdown :where(th, td) {
+  border: 1px solid var(--border);
+  padding: 0.25em 0.6em;
 }
 .typing-indicator {
   width: fit-content;
@@ -1929,7 +1978,6 @@ button.selected {
   font-size: 12px;
 }
 .ai-output {
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
   background: var(--bg);
   border-radius: 8px;
@@ -3290,9 +3338,6 @@ button.selected {
   .chat-message {
     max-width: 98%;
     padding: 14px;
-  }
-  .chat-message p {
-    font-size: 13px;
   }
   .studio-layout .toolbar {
     align-items: center;

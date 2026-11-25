@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import AnswerMarkdown from "./AnswerMarkdown";
 import { markPaid, resultKey, savedResults } from "./paidStudy.js";
 import type { Quiz } from "./model";
 import type { useCrams } from "./useCrams";
@@ -69,7 +70,7 @@ export default function PaidResults({
           </summary>
           {entry.paid ? (
             entry.output.kind === "tutor" ? (
-              <p style={{ whiteSpace: "pre-wrap" }}>{entry.output.reply}</p>
+              <AnswerMarkdown>{entry.output.reply}</AnswerMarkdown>
             ) : (
               <button
                 onClick={() => {

@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import MarkdownBody from "../src/MarkdownBody.ts";
+
+const render = (children) =>
+  renderToStaticMarkup(createElement(MarkdownBody, { children }));
+
+test("formats an AI study explanation as semantic Markdown", () => {
+  const html = render(
+    [
+      "## Study plan",
+      "",
+      "Review **terms** and *examples*.",
+      "",
+      "1. Recall",
+      "2. Check",
+      "   - Explain `why`",
+      "",
+      "> Try again tomorrow.",
+      "",
+      "```js",
+      "const focus = true;",
+      "```",
+      "",
+      "| Term | Meaning |",
+      "| --- | --- |",
+      "| ATP | Energy carrier |",
+    ].join("\n"),
+  );
+  for (const markup of [
+    "<h2>Study plan</h2>",
+    "<strong>terms</strong>",
+    "<em>examples</em>",
+    "<ol>",
+    "<ul>",
+    "<code>why</code>",
+    "<blockquote>",
+    '<pre><code class="language-js">const focus = true;',
+    "<th>Term</th>",
+    "<td>Energy carrier</td>",
+  ])
+    assert.ok(html.includes(markup), markup);
+});
+
+test("keeps ordinary multiline answers readable without markup", () => {
+  assert.equal(
+    render("First line.\nSecond line.\n\nNext paragraph."),
+    "<p>First line.\nSecond line.</p>\n<p>Next paragraph.</p>",
+  );
+});
+
+test("renders study links but treats HTML, unsafe links and remote images as inert text", () => {
+  const html = render(
+    [
+      "[Source](https://example.org/notes)",
+      "[Not a source](data:text/plain,hello)",
+      "![Figure](https://example.org/figure.png)",
+      "<button>Not a control</button>",
+    ].join("\n\n"),
+  );
+  assert.match(html, /href="https:\/\/example\.org\/notes"/);
+  assert.match(html, /rel="noopener noreferrer"/);
+  assert.match(html, /Not a source/);
+  assert.match(html, /Figure/);
+  assert.match(html, /&lt;button&gt;Not a control&lt;\/button&gt;/);
+  assert.doesNotMatch(html, /data:text|<img|figure\.png|<button>/);
+});

@@ -1,3 +1,4 @@
+import AnswerMarkdown from "../../AnswerMarkdown";
 import { useState } from "react";
 import type { MaxToolProps } from "../../maxTools";
 import { readStudyFile } from "../../studyFile";
@@ -148,11 +149,11 @@ export default function Teacher({
             <span className="eyebrow">Practice paper</span>
             <h3>Your teacher-style practice</h3>
           </div>
-          <div className="mock-text">{sheet.paper}</div>
+          <AnswerMarkdown>{sheet.paper}</AnswerMarkdown>
           {sheet.key && (
             <details key={output} className="mock-review">
               <summary>Show answer key</summary>
-              <div className="mock-text">{sheet.key}</div>
+              <AnswerMarkdown>{sheet.key}</AnswerMarkdown>
             </details>
           )}
           <p className="small muted">

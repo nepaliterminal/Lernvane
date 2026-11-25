@@ -103,10 +103,6 @@
 .mock-review[open] > summary {
   margin-bottom: 0.5rem;
 }
-.mock-text {
-  white-space: pre-wrap;
-  line-height: 1.65;
-}
 .mock-sr {
   position: absolute;
   width: 1px;
