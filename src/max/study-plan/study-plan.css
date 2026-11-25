@@ -1,0 +1,43 @@
+.max-study-plan {
+  overflow-wrap: anywhere;
+}
+.max-study-plan h3 {
+  margin: 18px 0 4px;
+}
+.max-study-plan .field {
+  max-width: 22rem;
+}
+.max-plan-summary,
+.max-plan-blocks li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.max-plan-blocks {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0;
+}
+.max-plan-blocks li {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.max-plan-blocks strong {
+  min-width: 4rem;
+  color: var(--accent);
+}
+.max-plan-blocks span {
+  flex: 1 1 12rem;
+}
+.max-plan-reminder {
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.max-plan-reminder summary {
+  cursor: pointer;
+}
+.max-plan-reminder summary svg {
+  vertical-align: middle;
+}

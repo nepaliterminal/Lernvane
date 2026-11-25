@@ -45,6 +45,7 @@ import {
   Upload,
   Lock,
   Play,
+  Printer,
   Pause,
   RotateCcw,
   LogOut,
@@ -68,6 +69,7 @@ import {
 } from "./model";
 import {
   aiAllowance,
+  appendQuizMistakes,
   isCardDue,
   TUTOR_MESSAGES_PER_DAY,
   nextCardIndex,
@@ -90,9 +92,11 @@ import { plannerCalendar } from "./plannerCalendar";
 import RecallPractice from "./RecallPractice";
 import { importClassicDecks } from "./classicImport";
 import { noteSearch } from "./noteSearch";
+import { createQuizExitGuard } from "./quizExit";
 import { invalidBackupSection } from "./backup";
 import { moveAssignment } from "./planner.js";
 import WrittenRecall from "./WrittenRecall";
+import PracticeSheet from "./PracticeSheet";
 import QuizDebrief from "./QuizDebrief";
 import PhotoStudy from "./PhotoStudy";
 import { securityRequest, lockWebsite } from "./security";
@@ -140,6 +144,7 @@ type Usage = Record<string, Record<string, number>>;
 const AI_USAGE_KEY = "cramly:ai-usage";
 type StudyDestination = { noteId?: string; day?: string; subject: string };
 type Context = {
+  quizExit: ReturnType<typeof createQuizExitGuard>;
   wallet: ReturnType<typeof useCrams>["wallet"];
   walletAction: ReturnType<typeof useCrams>["act"];
   reward: (
@@ -340,6 +345,7 @@ function App() {
     key,
   });
   const identity = workspace.current;
+  const [quizExit] = useState(createQuizExitGuard);
   const [s, rawSet] = useState<State>(() => restore("cramly:workspace:guest"));
   const [page, setPage] = useState(
     new URLSearchParams(location.search).has("crams")
@@ -499,13 +505,14 @@ function App() {
   );
   const go = useCallback(
     (next: string, target?: StudyDestination) => {
+      if (next !== "Quizzes" && !quizExit.canLeave()) return;
       setDestination(target);
       setPage(next);
       if (pro || window.matchMedia("(max-width: 800px)").matches) {
         window.scrollTo(0, 0);
       }
     },
-    [pro],
+    [pro, quizExit],
   );
   const set = useCallback(
     (fn: (s: State) => State) =>
@@ -658,6 +665,7 @@ function App() {
       );
       return;
     }
+    if (!quizExit.canLeave()) return;
     setAuthBusy(true);
     try {
       await authSDK.signInWithPopup(
@@ -885,6 +893,7 @@ function App() {
   }
   const displayName = account?.name.split(" ")[0] || s.name.trim() || "friend";
   const ctx = {
+    quizExit,
     wallet: crams.wallet,
     reward,
     walletAction: crams.act,
@@ -1129,6 +1138,7 @@ function App() {
                 onClick={
                   account
                     ? async () => {
+                        if (!quizExit.canLeave()) return;
                         try {
                           await authSDK.signOut(authSDK.instance);
                           notify("Signed out.");
@@ -3196,6 +3206,8 @@ function Flashcards() {
   const [index, setIndex] = useState(0);
   const [all, setAll] = useState(false);
   const [written, setWritten] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const sheetTrigger = useRef<HTMLButtonElement>(null);
   const cards = s.cards.filter(
     (c) =>
       (subject === "all" || c.subject === subject) &&
@@ -3269,6 +3281,7 @@ function Flashcards() {
     setIndex(nextCardIndex(index, cards.length, all || interval === 0));
     flip(false);
   }
+  const sheetOpen = pro && sheet;
   const ratings = card && (
     <div className="rating-row">
       {["again", "hard", "good", "easy"].map((r) => (
@@ -3289,7 +3302,22 @@ function Flashcards() {
   );
   return (
     <>
-      <div className="toolbar">
+      {sheetOpen && (
+        <PracticeSheet
+          key={subject}
+          cards={cards}
+          scope={
+            (subject === "all" ? "All subjects" : subjectName(s, subject)) +
+            " · " +
+            (all ? "All cards" : "Due now")
+          }
+          close={() => {
+            setSheet(false);
+            requestAnimationFrame(() => sheetTrigger.current?.focus());
+          }}
+        />
+      )}
+      <div className="toolbar" style={sheetOpen ? { display: "none" } : undefined}>
         <div className="segmented">
           <button
             className={!all ? "selected" : ""}
@@ -3329,7 +3357,7 @@ function Flashcards() {
           </button>
         </div>
       </div>
-      <div className="study-center">
+      <div className="study-center" hidden={sheetOpen}>
         <div className="study-top">
           <Tag>
             {all && card
@@ -3353,6 +3381,15 @@ function Flashcards() {
               >
                 <NotebookPen size={16} aria-hidden="true" /> Pro · Written recall
                 {written && <Check size={16} aria-hidden="true" />}
+              </button>
+            )}
+            {pro && (
+              <button
+                className="sheet-entry"
+                ref={sheetTrigger}
+                onClick={() => setSheet(true)}
+              >
+                <Printer size={16} aria-hidden="true" /> Practice sheet
               </button>
             )}
             {pro && written ? (
@@ -3455,7 +3492,7 @@ function Flashcards() {
   );
 }
 function Quizzes() {
-  const { s, set, subject, pro, form, notify, go, wallet, walletAction } =
+  const { s, set, subject, pro, form, notify, go, wallet, walletAction, quizExit } =
     useApp();
   const [active, setActive] = useState<{
     quiz: Quiz;
@@ -3575,13 +3612,7 @@ function Quizzes() {
     set((old) => ({
       ...old,
       attempts: [...old.attempts, attempt],
-      mistakes: [
-        ...old.mistakes,
-        ...wrong.filter(
-          (w) =>
-            !old.mistakes.some((x) => x.question === w.question && !x.resolved),
-        ),
-      ],
+      mistakes: appendQuizMistakes(old.mistakes, wrong),
     }));
     setResult({
       ...attempt,
@@ -3599,8 +3630,7 @@ function Quizzes() {
         {...active}
         finish={(answers) => complete(active.quiz, answers)}
         cancel={() => {
-          if (confirm("Leave this quiz? Your answers will not be saved."))
-            setActive(null);
+          if (quizExit.canLeave()) setActive(null);
         }}
       />
     );
@@ -3803,6 +3833,11 @@ function QuizRunner({
     quiz.questions.map(() => null),
   );
   const [checked, check] = useState(false);
+  const { quizExit } = useApp();
+  const hasProgress = exam || answers.some((answer) => answer !== null);
+  useEffect(() => {
+    if (hasProgress) return quizExit.protect();
+  }, [quizExit, hasProgress]);
   const [seconds, setSeconds] = useState(minutes * 60);
   const deadline = useRef(Date.now() + minutes * 60000);
   const done = useRef(false);

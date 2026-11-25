@@ -1,21 +1,8 @@
-import pg from "pg";
+import { database } from "./database.js";
 import { emptyWallet } from "./cram-economy.js";
 
-let pool;
-export function databasePool(env) {
-  if (!pool) {
-    pool = new pg.Pool({
-      connectionString: env.CRAMLY_DATABASE_URL,
-      max: 3,
-      connectionTimeoutMillis: 5000,
-    });
-    // pg removes the disconnected idle client; don't let its error exit the web server.
-    pool.on("error", () => console.warn("Crams database connection closed."));
-  }
-  return pool;
-}
 export function walletStore(env) {
-  return postgresWallet(databasePool(env));
+  return postgresWallet(database(env));
 }
 
 export function postgresWallet(db) {

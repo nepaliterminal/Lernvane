@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { databasePool } from "./cram-store.js";
+import { database } from "./database.js";
 import { requireMax } from "./max.js";
 import { privateHeaders, sessions } from "./security.js";
 
@@ -50,7 +50,7 @@ export async function handleSupport(request, env = process.env, deps = {}) {
     }
   }
   try {
-    const db = deps.db ?? databasePool(env);
+    const db = deps.db ?? database(env);
     if (action === "mine")
       return json({
         ticket:

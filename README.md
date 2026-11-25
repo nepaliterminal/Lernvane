@@ -17,6 +17,18 @@ npm run preview -- --port 4173
 
 Development and production preview serve the app at `/workspace/`. Vite builds into `docs/workspace/` without overwriting the classic `docs/` files. Vercel serves `docs/` and rewrites `/` to the new workspace. Opening a PR does not change a production deployment.
 
+## Shipping on Vercel
+
+Only pushes to `main` trigger a Git deployment. Test feature branches locally or in GitHub Actions; don't start manual Vercel previews for routine PR checks.
+
+To ship several PRs in one production deployment:
+
+1. Create a shared `release/<name>` branch from current `main`. Update older feature branches with the main-only deploy policy before pushing more changes.
+2. Target the feature PRs at that release branch. Merge each only after CI and review pass against the new base.
+3. Open one PR from the release branch into `main`. Check the combined changes, then merge once. Merging each feature straight into `main`, even back-to-back, sends separate deployment triggers.
+
+If Vercel rate-limits a release, leave the current deployment serving and wait for the stated reset before retrying the latest `main` once.
+
 ## Website password and owner dashboard
 
 The hosted site is password protected **on the server**, including classic pages and application assets. Only the app manifest and its three icon files are publicly readable so browsers can install Cramly before sign-in. `/admin` requires a separate owner password. Missing or invalid server configuration fails closed with HTTP 503; there are no default deployment passwords. Plain `npm start` / `npm run preview` are unprotected development tools, not the protected deployment server.
@@ -46,7 +58,7 @@ For a protected local server using `.env.local`, build first, then run `node --e
 | Area | Free | Pro · $5.99/month offer |
 | --- | --- | --- |
 | Workspace | Overview, notes, 5 subjects | Unlimited subjects |
-| Flashcards | 100 cards, daily review | Unlimited cards, written recall, rating-based spaced repetition, CSV export |
+| Flashcards | 100 cards, daily review | Unlimited cards, written recall, printable practice sheets, rating-based spaced repetition, CSV export |
 | Quizzes | Manual creation, scored practice, 5 cloud study sets/day | 100 cloud generations/day fair use, adaptive practice, timed exams |
 | Tutor | 50 messages/day | 500 messages/day and weak-topic context |
 | AI writing | — | Guides, summaries, essay feedback (100 requests/tool/day) |
@@ -110,6 +122,12 @@ The server verifies Firebase ID tokens and matches a project-scoped account hash
 Billing is limited to 20 Stripe-backed requests per signed-in account per minute per server instance. For a distributed limit, configure a hosting firewall rule for `/api/billing`.
 
 Max members can send one priority support request at a time and read the owner's reply in their Max desk. Owners can answer pending requests under **Max priority support** in the admin dashboard. Apply `scripts/max-support.sql` to the same database as the crams wallet. Each account retains only its latest request and response.
+
+### Max study groups
+
+In Max, open **Study groups** to create a private group or enter an owner's invite code. Every member needs Max. Share a snapshot of up to 50 subject flashcards at a time; only card fronts and backs leave your workspace. Friends can reveal answers and submit a group quiz generated from the deck. The scoreboard keeps each member's first score; it does not award crams.
+
+Apply `scripts/study-groups.sql` to the same private Postgres database configured by `CRAMLY_DATABASE_URL` in each environment before enabling the panel. The schema is additive and can be reapplied safely. Test with `CRAMLY_TEST_DATABASE_URL` pointing to a disposable database.
 
 ### Crams wallet and one-time top-ups
 
