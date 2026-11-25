@@ -685,8 +685,8 @@ function App() {
   const views: Record<string, React.ReactNode> = {
     Overview: (
       <Overview
-        openStep={(page, filter = "all") => {
-          setSubject(filter);
+        openStep={(page) => {
+          setSubject("all");
           go(page);
         }}
       />
@@ -1158,7 +1158,7 @@ function subjectField(s: State, value?: string): Field {
 function Overview({
   openStep,
 }: {
-  openStep: (page: string, subject?: string) => void;
+  openStep: (page: string) => void;
 }) {
   const { s, set, go, form, pro } = useApp();
   const minutes = s.sessions
