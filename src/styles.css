@@ -3015,6 +3015,7 @@ button.selected {
     gap: 10px;
   }
   .note-list-item {
+    flex: 0 0 190px;
     min-width: 190px;
     max-width: 190px;
     min-height: 140px;
