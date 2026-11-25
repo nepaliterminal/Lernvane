@@ -109,12 +109,12 @@ test("worksheet sections resolve shared references without revealing the answer 
       "[class]: https://example.org/class",
       "",
       "ANSWER KEY",
-      "Private solution: see [class].",
+      "Private solution.[^context]",
       "",
       "[source]:",
       "  https://example.org/notes",
       "",
-      "[^context]: Last week's topic.",
+      "[^context]: Worked solution from [class].",
       "",
       "```",
       "[example]: https://example.org/example",
@@ -122,7 +122,12 @@ test("worksheet sections resolve shared references without revealing the answer 
     ].join("\n"),
   );
   assert.match(render(paper), /href="https:\/\/example.org\/notes"/);
-  assert.match(render(paper), /Last week/);
-  assert.doesNotMatch(paper, /Private solution|example.org\/example/);
-  assert.match(render(key), /href="https:\/\/example.org\/class"/);
+  assert.doesNotMatch(
+    paper,
+    /Private solution|Worked solution|example.org\/example/,
+  );
+  assert.match(
+    render(key),
+    /Worked solution from <a href="https:\/\/example.org\/class"/,
+  );
 });

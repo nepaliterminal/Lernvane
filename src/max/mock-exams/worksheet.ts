@@ -9,16 +9,17 @@ const markdown = unified().use(remarkParse).use(remarkGfm).use(remarkStringify);
 export const teacherLimits = { pages: 40, characters: 60000 };
 
 export function worksheetRequest(count: number) {
-  return `Briefly describe the style you observed, then write ${count} original, numbered practice questions in that style. Include all material needed to answer them. Use Markdown. Put column arithmetic and other spacing-sensitive work in fenced code blocks. Do not give solutions beside the questions. After the last question, write ANSWER KEY on a line by itself, followed by numbered worked answers or a marking guide.`;
+  return `Briefly describe the style you observed, then write ${count} original, numbered practice questions in that style. Include all material needed to answer them. Use Markdown. Put column arithmetic and other spacing-sensitive work in fenced code blocks. Keep footnotes in the same section as their citations. Do not give solutions beside the questions. After the last question, write ANSWER KEY on a line by itself, followed by numbered worked answers or a marking guide.`;
 }
 
-// Each half is rendered independently, but links can use definitions from either.
+// Share link destinations only. Footnote bodies may contain worked solutions.
 function withDefinitions(section: string, other: string) {
   if (!section.includes("[") || !other.includes("]:")) return section;
   const tree = markdown.parse(other);
   const definitions: typeof tree.children = [];
   visit(tree, (node) => {
-    if (node.type === "definition" || node.type === "footnoteDefinition") {
+    if (node.type === "footnoteDefinition") return SKIP;
+    if (node.type === "definition") {
       definitions.push(node);
       return SKIP;
     }
