@@ -14,7 +14,16 @@ export async function billingCustomer(request, account, env, stripe, store) {
     readCookie(request, "cramly_billing"),
     env,
   );
-  if (hint?.account === account) return { id: hint.customer };
+  const retrieve = async (id) => {
+    try {
+      return await stripe.customers.retrieve(id);
+    } catch (error) {
+      if (error.code === "resource_missing") return { id, deleted: true };
+      throw error;
+    }
+  };
+  const hinted = hint?.account === account && (await retrieve(hint.customer));
+  if (hinted && !hinted.deleted) return hinted;
   const [customer] = (
     await stripe.customers.search({
       query: "metadata['cramly_account']:'" + account + "'",
@@ -24,8 +33,10 @@ export async function billingCustomer(request, account, env, stripe, store) {
   if (customer) return customer;
   if (store) {
     const { billingCustomerId } = await store.read(account);
-    if (billingCustomerId) return { id: billingCustomerId };
+    if (billingCustomerId && billingCustomerId !== hinted?.id)
+      return retrieve(billingCustomerId);
   }
+  return hinted;
 }
 
 function itemPlan(item, metadata, env) {
@@ -47,15 +58,16 @@ export async function subscriptionState(
   env,
   now = Date.now(),
 ) {
-  const subs = customer
-    ? (
-        await stripe.subscriptions.list({
-          customer: customer.id,
-          status: "all",
-          limit: 100,
-        })
-      ).data
-    : [];
+  const subs =
+    customer && !customer.deleted
+      ? (
+          await stripe.subscriptions.list({
+            customer: customer.id,
+            status: "all",
+            limit: 100,
+          })
+        ).data
+      : [];
   const periods = { max: 0, pro: 0 };
   let managed = false;
   for (const sub of subs) {

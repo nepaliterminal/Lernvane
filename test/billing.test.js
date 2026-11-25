@@ -144,6 +144,24 @@ test("first reward on another device gets Max before Stripe search indexes Check
   assert.equal((await call("checkout", { config })).status, 409);
 });
 
+test("a removed wallet customer can resubscribe without reusing the deleted customer creation", async () => {
+  const wallet = { billingCustomerId: "cus_removed" };
+  const store = {
+    read: async () => wallet,
+    change: async (_a, _e, apply) => apply(wallet),
+  };
+  const { stripe, call } = fixture(store);
+  stripe.customers.retrieve = async (id) => ({ id, deleted: true });
+  stripe.customers.create = async (_params, options) => {
+    assert.ok(options.idempotencyKey.endsWith("-cus_removed"));
+    return { id: "cus_fixture" };
+  };
+  const config = { ...env, CRAMLY_DATABASE_URL: "fixture" };
+  assert.equal((await (await call("status", { config })).json()).plan, "free");
+  assert.equal((await call("checkout&plan=max", { config })).status, 200);
+  assert.equal(wallet.billingCustomerId, "cus_fixture");
+});
+
 function fixture(store) {
   const allowRequest = billingLimiter();
   const f = {
@@ -163,6 +181,7 @@ function fixture(store) {
   };
   const stripe = {
     customers: {
+      retrieve: async (id) => ({ id }),
       search: async (args) => {
         assert.equal(
           args.query,

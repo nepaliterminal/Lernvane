@@ -126,10 +126,18 @@ export async function handleBilling(request, env = process.env, deps = {}) {
     const store = env.CRAMLY_DATABASE_URL && (deps.store ?? walletStore(env));
     let customer = await billingCustomer(request, account, env, stripe, store);
     const codeCoversPlan = auth.pro && plan === "pro";
-    if (!customer && action === "checkout" && !codeCoversPlan) {
+    if (
+      (!customer || customer.deleted) &&
+      action === "checkout" &&
+      !codeCoversPlan
+    ) {
       customer = await stripe.customers.create(
         { metadata: { cramly_account: account } },
-        { idempotencyKey: "cramly-customer-" + account },
+        {
+          idempotencyKey: ["cramly-customer", account, customer?.id]
+            .filter(Boolean)
+            .join("-"),
+        },
       );
     }
     const { subs, status } = await subscriptionState(customer, stripe, env);
