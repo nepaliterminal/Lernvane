@@ -64,9 +64,11 @@ import {
   mastery,
 } from "./model";
 import {
+  aiAllowance,
   nextCardIndex,
   nextReview,
   recentNotes,
+  recordAIUse,
   remaining,
   requiredFinal,
   revisionSchedule,
@@ -100,6 +102,7 @@ type FormSpec = {
   description?: string;
 };
 type Usage = Record<string, Record<string, number>>;
+const AI_USAGE_KEY = "cramly:ai-usage";
 type StudyDestination = { noteId?: string; day?: string; subject: string };
 type Context = {
   s: State;
@@ -114,7 +117,7 @@ type Context = {
   form: (f: FormSpec) => void;
   settings: AISettings;
   setSettings: (s: AISettings) => void;
-  usage: Usage;
+  remainingAI: (kind: string) => number;
   runAI: (kind: string, context: string, message: string) => Promise<string>;
   makeSet: (
     context: string,
@@ -356,8 +359,9 @@ function App() {
     ...readJSON("cramly:ai", {}),
   }));
   const [usage, setUsage] = useState<Usage>(() =>
-    readJSON("cramly:ai-usage", {}),
+    readJSON(AI_USAGE_KEY, {}),
   );
+  const latestUsage = useRef(usage);
   const reservations = useRef<Record<string, number>>({});
   const [access, setAccess] = useState<any>(() =>
     readJSON("cramly:access", legacy().access),
@@ -455,6 +459,10 @@ function App() {
   }, [settings]);
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
+      if (event.key === AI_USAGE_KEY || event.key === null) {
+        latestUsage.current = readJSON(AI_USAGE_KEY, {});
+        setUsage(latestUsage.current);
+      }
       if (event.key === key && event.newValue) {
         try {
           const next = JSON.parse(event.newValue);
@@ -544,39 +552,50 @@ function App() {
       setAuthBusy(false);
     }
   }
+  function remainingAI(kind: string) {
+    return remaining(usage, aiAllowance(kind, pro, account?.uid));
+  }
   function reserve(kind: string) {
-    const left = remaining(usage, kind, pro);
-    if (left - (reservations.current[kind] || 0) <= 0)
+    const allowance = aiAllowance(kind, pro, account?.uid);
+    const { counter } = allowance;
+    const pending = reservations.current;
+    if (remaining(latestUsage.current, allowance) <= (pending[counter] || 0))
       throw Error(
         "Daily " +
           kind +
           " limit reached. It resets at midnight on this device.",
       );
-    reservations.current[kind] = (reservations.current[kind] || 0) + 1;
-  }
-  function release(kind: string, consume: boolean) {
-    reservations.current[kind] = Math.max(
-      0,
-      (reservations.current[kind] || 1) - 1,
-    );
-    if (consume)
-      setUsage((old) => {
-        const d = today();
-        const next = {
-          [d]: { ...(old[d] || {}), [kind]: (old[d]?.[kind] || 0) + 1 },
-        };
+    pending[counter] = (pending[counter] || 0) + 1;
+    return async (consume: boolean) => {
+      const save = () => {
+        const next = recordAIUse(
+          latestUsage.current,
+          allowance,
+          today(),
+          readJSON(AI_USAGE_KEY, {}),
+        );
+        latestUsage.current = next;
+        setUsage(next);
         try {
-          localStorage.setItem("cramly:ai-usage", JSON.stringify(next));
+          localStorage.setItem(AI_USAGE_KEY, JSON.stringify(next));
         } catch {
           notify("Could not save daily usage.");
         }
-        return next;
-      });
+      };
+      try {
+        if (!consume || identity !== workspace.current) return;
+        if (navigator.locks) await navigator.locks.request(AI_USAGE_KEY, save);
+        else save();
+      } finally {
+        pending[counter]--;
+      }
+    };
   }
   async function runAI(kind: string, context: string, message: string) {
     if (!pro && !["tutor"].includes(kind))
       throw Error("This tool requires Cramly Pro.");
-    reserve(kind);
+    const release = reserve(kind);
+    let consume = false;
     try {
       const result = await priority(pro, () =>
         textAI(kind, context, message, settings),
@@ -585,11 +604,10 @@ function App() {
         throw Error(
           "The workspace changed. Run the request again in this workspace.",
         );
-      release(kind, true);
+      consume = true;
       return result;
-    } catch (e) {
-      if (identity === workspace.current) release(kind, false);
-      throw e;
+    } finally {
+      await release(consume);
     }
   }
   async function makeSet(
@@ -600,7 +618,8 @@ function App() {
   ) {
     if (!context.trim()) throw Error("Add study notes first.");
     const cloudRequested = settings.provider !== "offline";
-    if (cloudRequested) reserve("quiz");
+    const release = cloudRequested ? reserve("quiz") : null;
+    let cloud = false;
     try {
       const recent = s.attempts.filter((a) => a.subject === sub).slice(-3);
       const ratio = recent.length
@@ -625,8 +644,7 @@ function App() {
         weak,
       );
       if (identity !== workspace.current) return;
-      const cloud = !["offline", "fallback"].includes(result.source);
-      if (cloudRequested) release("quiz", cloud);
+      cloud = !["offline", "fallback"].includes(result.source);
       const questions: Question[] = result.quiz.map((q: any) => ({
         id: uid(),
         prompt: q.question,
@@ -667,14 +685,8 @@ function App() {
       go(questions.length ? "Quizzes" : "Flashcards", {
         subject: sub || "all",
       });
-    } catch (e) {
-      if (
-        identity === workspace.current &&
-        cloudRequested &&
-        reservations.current.quiz
-      )
-        release("quiz", false);
-      throw e;
+    } finally {
+      await release?.(cloud);
     }
   }
   const selected = s.subjects.find((x) => x.id === subject);
@@ -695,7 +707,7 @@ function App() {
     form: (f: FormSpec) => form(f),
     settings,
     setSettings,
-    usage,
+    remainingAI,
     runAI,
     makeSet,
   };
@@ -2081,7 +2093,7 @@ function TypingIndicator({ label = "Cramly is typing" }: { label?: string }) {
   );
 }
 function Studio() {
-  const { s, set, subject, pro, notify, runAI, makeSet, usage, settings } =
+  const { s, set, subject, pro, notify, runAI, makeSet, remainingAI, settings } =
     useApp();
   const [tool, setTool] = useState("tutor");
   const [noteId, setNoteId] = useState("");
@@ -2307,7 +2319,7 @@ function Studio() {
               )}
               <div className="toolbar">
                 <span className="muted small">
-                  {remaining(usage, tool === "practice" ? "quiz" : tool, pro)}{" "}
+                  {remainingAI(tool === "practice" ? "quiz" : tool)}{" "}
                   {tool === "tutor" ? "messages" : "requests"} left today
                 </span>
                 <button className="primary" disabled={busy} onClick={run}>
@@ -2532,7 +2544,10 @@ function Plans({
           <div className="price">
             $5.99<span>/ month</span>
           </div>
-          <p>For students who want a personalized learning experience.</p>
+          <p>
+            Upgrade for a full daily AI allowance, even if you’ve used all your
+            Free credits today.
+          </p>
           <button
             className="primary wide"
             disabled={
