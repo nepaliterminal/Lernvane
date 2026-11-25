@@ -31,7 +31,7 @@ test("formats an AI study explanation as semantic Markdown", () => {
     ].join("\n"),
   );
   for (const markup of [
-    "<h2>Study plan</h2>",
+    ">Study plan</h2>",
     "<strong>terms</strong>",
     "<em>examples</em>",
     "<ol>",
@@ -61,6 +61,29 @@ test("preserves operators and alignment in a fenced arithmetic exercise", () => 
   );
 });
 
+test("digit-to-digit multiplication stays literal without consuming Markdown delimiters", () => {
+  const html = render(
+    [
+      "*Important:* 2*3*4 = 24, and **2*3** = *6*.",
+      "",
+      "Compare *1.5*2*3* with `2*3*4`.",
+      "",
+      "```text",
+      "*important* 2*3*4",
+      "```",
+    ].join("\n"),
+  );
+  assert.match(
+    html,
+    /<em>Important:<\/em> 2\*3\*4 = 24, and <strong>2\*3<\/strong> = <em>6<\/em>/,
+  );
+  assert.match(html, /<em>1\.5\*2\*3<\/em> with <code>2\*3\*4<\/code>/);
+  assert.match(
+    html,
+    /<pre><code class="language-text">\*important\* 2\*3\*4\n<\/code><\/pre>/,
+  );
+});
+
 test("renders study links but treats HTML, unsafe links and remote images as inert text", () => {
   const html = render(
     [
@@ -78,8 +101,17 @@ test("renders study links but treats HTML, unsafe links and remote images as ine
   assert.doesNotMatch(html, /data:text|<img|figure\.png|<button>/);
 });
 
-test("each reply's footnotes and backreferences resolve within that reply", () => {
-  const reply = "Studying helps.[^1]\n\n[^1]: Class notes.";
+test("heading links and footnotes resolve within their reply, even with duplicate names", () => {
+  const reply = [
+    "[First](#chapter) / [Second][again] / [Source](#fn-1)",
+    "# Chapter",
+    "## *Chapter*",
+    "### fn-1",
+    "Studying helps.[^1]",
+    "",
+    "[again]: #chapter-1",
+    "[^1]: Class notes.",
+  ].join("\n");
   const html = renderToStaticMarkup(
     createElement(
       "main",
@@ -90,15 +122,37 @@ test("each reply's footnotes and backreferences resolve within that reply", () =
     ),
   );
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(ids.length, 6);
+  assert.equal(ids.length, 12);
   assert.equal(new Set(ids).size, ids.length);
   for (const answer of html.split('<div class="answer-markdown">').slice(1)) {
     const refs = [
       ...answer.matchAll(/(?:href="#|aria-describedby=")([^"]+)"/g),
     ];
-    assert.equal(refs.length, 3);
+    assert.equal(refs.length, 6);
     for (const [, id] of refs) assert.ok(answer.includes(`id="${id}"`));
+    for (const [link, heading, contents] of [
+      ["First", "h1", "Chapter"],
+      ["Second", "h2", "<em>Chapter</em>"],
+      ["Source", "h3", "fn-1"],
+    ]) {
+      const [, target] = answer.match(
+        new RegExp(`href="#([^"]+)">${link}</a>`),
+      );
+      assert.ok(
+        answer.includes(`<${heading} id="${target}">${contents}</${heading}>`),
+      );
+    }
   }
+});
+
+test("only fragments matching an answer heading are scoped", () => {
+  const html = render(
+    "## Café\n\n[Read](#caf%C3%A9) [Main](#main) [Invalid](#%ff)",
+  );
+  const [, href] = html.match(/href="#([^"]+)">Read/);
+  assert.ok(html.includes(`id="${decodeURIComponent(href)}"`));
+  assert.match(html, /href="#main">Main/);
+  assert.match(html, /href="#%ff">Invalid/);
 });
 
 test("worksheet sections resolve shared references without revealing the answer key", () => {
