@@ -21,6 +21,14 @@ const fields = (schema: Record<string, Check>) => {
 };
 
 const studyItem = { id: string, subject: string };
+const uniqueIds = (rows: Row[]) => {
+  const ids = new Set<unknown>();
+  return rows.every(({ id }) => {
+    if (typeof id !== "string" || !id.trim() || ids.has(id)) return false;
+    ids.add(id);
+    return true;
+  });
+};
 const note = fields({
   ...studyItem,
   title: string,
@@ -68,7 +76,10 @@ const collections: Record<string, Check> = {
     reviews: finite,
   }),
   quizzes: (value) =>
-    quiz(value) && Array.isArray(value.questions) && value.questions.length > 0,
+    quiz(value) &&
+    Array.isArray(value.questions) &&
+    value.questions.length > 0 &&
+    uniqueIds(value.questions),
   attempts: fields({
     ...studyItem,
     quiz: string,
@@ -110,7 +121,12 @@ const collections: Record<string, Check> = {
 
 export function invalidBackupSection(workspace: Row) {
   if (!string(workspace.theme)) return "theme";
-  return Object.keys(collections).find(
-    (key) => !list(collections[key])(workspace[key]),
-  );
+  return Object.keys(collections).find((key) => {
+    const rows = workspace[key];
+    return (
+      !Array.isArray(rows) ||
+      !rows.every(collections[key]) ||
+      (key !== "sessions" && !uniqueIds(rows))
+    );
+  });
 }

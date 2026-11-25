@@ -14,6 +14,29 @@ const question = {
   topic: "Math",
 };
 const quiz = { ...item, title: "Quiz", questions: [question] };
+test("IDs must be distinct within a collection, not across collections", () => {
+  assert.equal(
+    invalidBackupSection({
+      ...full,
+      subjects: [full.subjects[0], full.subjects[0]],
+    }),
+    "subjects",
+  );
+  assert.equal(
+    invalidBackupSection({
+      ...full,
+      quizzes: [{ ...quiz, questions: [question, question] }],
+    }),
+    "quizzes",
+  );
+  assert.equal(
+    invalidBackupSection({
+      ...full,
+      sessions: [full.sessions[0], full.sessions[0]],
+    }),
+    undefined,
+  );
+});
 const full = {
   ...initialState(),
   subjects: [{ id: "math", name: "Math", color: "sage", exam: "" }],
