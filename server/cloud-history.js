@@ -45,7 +45,12 @@ export async function handleCloudHistory(
   const { account } = gate;
   try {
     const store = deps.store ?? cloudStore(env);
+    if (body.action === "epoch")
+      return json({ epoch: await store.epoch(account) });
     if (body.action === "save") {
+      const epoch = request.headers.get("x-archive-epoch");
+      if (epoch !== "0" && !validId(epoch))
+        return json({ error: "Missing or invalid archive version." }, 400);
       let data;
       try {
         data = studySnapshot(body.workspace);
@@ -57,7 +62,16 @@ export async function handleCloudHistory(
       }
       if (Buffer.byteLength(JSON.stringify(data)) > MAX_BACKUP_BYTES)
         return large();
-      return json(await store.save(account, data));
+      const result = await store.save(account, data, epoch);
+      return result.stale
+        ? json(
+            {
+              error:
+                "The archive was cleared during backup. Nothing was uploaded.",
+            },
+            409,
+          )
+        : json(result);
     }
     if (
       body.action === "backups" &&

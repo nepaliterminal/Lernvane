@@ -52,12 +52,40 @@ export function studyEvents(s) {
 }
 
 export function postgresCloudStore(db) {
+  async function change(account, apply) {
+    const tx = await db.connect();
+    try {
+      await tx.query("BEGIN");
+      await tx.query(
+        "INSERT INTO max_archive_epochs(account) VALUES ($1) ON CONFLICT DO NOTHING",
+        [account],
+      );
+      const { rows } = await tx.query(
+        "SELECT epoch FROM max_archive_epochs WHERE account=$1 FOR UPDATE",
+        [account],
+      );
+      const result = await apply(tx, rows[0].epoch);
+      await tx.query("COMMIT");
+      return result;
+    } catch (err) {
+      await tx.query("ROLLBACK");
+      throw err;
+    } finally {
+      tx.release();
+    }
+  }
   return {
-    async save(account, workspace) {
+    async epoch(account) {
+      const { rows } = await db.query(
+        "SELECT epoch FROM max_archive_epochs WHERE account=$1",
+        [account],
+      );
+      return rows[0]?.epoch ?? "0";
+    },
+    async save(account, workspace, epoch) {
       const data = JSON.stringify(workspace);
-      const tx = await db.connect();
-      try {
-        await tx.query("BEGIN");
+      return change(account, async (tx, current) => {
+        if (current !== epoch) return { stale: true };
         const saved = await tx.query(
           "INSERT INTO max_backups(account,digest,workspace) VALUES ($1,$2,$3) ON CONFLICT (account,digest) DO NOTHING RETURNING id",
           [account, hash(data), data],
@@ -72,14 +100,8 @@ export function postgresCloudStore(db) {
               [account, JSON.stringify(events)],
             );
         }
-        await tx.query("COMMIT");
         return { created: !!saved.rowCount };
-      } catch (err) {
-        await tx.query("ROLLBACK");
-        throw err;
-      } finally {
-        tx.release();
-      }
+      });
     },
     async backups(account, before) {
       const { rows } = await db.query(
@@ -113,11 +135,16 @@ export function postgresCloudStore(db) {
       return rows[0]?.workspace;
     },
     async erase(account) {
-      await db.query(
-        `WITH cleared AS (DELETE FROM max_backups WHERE account=$1)
-        DELETE FROM max_study_history WHERE account=$1`,
-        [account],
-      );
+      await change(account, async (tx) => {
+        await tx.query(
+          "UPDATE max_archive_epochs SET epoch=epoch+1 WHERE account=$1",
+          [account],
+        );
+        await tx.query("DELETE FROM max_backups WHERE account=$1", [account]);
+        await tx.query("DELETE FROM max_study_history WHERE account=$1", [
+          account,
+        ]);
+      });
     },
   };
 }

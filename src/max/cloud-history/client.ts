@@ -7,7 +7,6 @@ export type User = MaxToolProps["user"];
 const preference = (uid: string) => "cramly:max:auto-backup:" + uid;
 const changed = "cramly:cloud-backup-setting";
 export const saved = "cramly:cloud-backup-saved";
-export const pendingAuto = new Map<string, Promise<unknown>>();
 
 export function setAutomatic(uid: string, on: boolean) {
   if (on) localStorage.setItem(preference(uid), "on");
@@ -41,6 +40,7 @@ export async function cloud<T>(
   user: User,
   body: string,
   signal?: AbortSignal,
+  epoch?: string,
 ): Promise<T> {
   const token = await user.getIdToken();
   const timeout = AbortSignal.timeout(30000);
@@ -51,6 +51,7 @@ export async function cloud<T>(
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     headers: {
       "Content-Type": "application/json",
+      ...(epoch ? { "X-Archive-Epoch": epoch } : {}),
       Authorization: "Bearer " + token,
     },
     body,
@@ -68,4 +69,13 @@ export function backupBody(s: State) {
       "Cloud backups must be 4 MiB or smaller. Use Settings for a file backup.",
     );
   return '{"action":"save","workspace":' + data + "}";
+}
+
+export async function upload(user: User, body: string, signal: AbortSignal) {
+  const { epoch } = await cloud<{ epoch: string }>(
+    user,
+    JSON.stringify({ action: "epoch" }),
+    signal,
+  );
+  return cloud<{ created: boolean }>(user, body, signal, epoch);
 }

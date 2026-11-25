@@ -5,7 +5,7 @@ import { studySnapshot } from "./snapshot";
 import {
   backupBody,
   cloud,
-  pendingAuto,
+  upload,
   saved,
   setAutomatic,
   useAutomatic,
@@ -39,17 +39,10 @@ export function Background({ s, user, notify }: MaxToolProps) {
         try {
           const body = backupBody(s);
           if (body === last.current.body) return;
-          const request = cloud<{ created: boolean }>(user, body, abort.signal);
-          pendingAuto.set(user.uid, request);
-          try {
-            await request;
-            if (!abort.signal.aborted) {
-              last.current = { body, at: Date.now() };
-              window.dispatchEvent(new Event(saved));
-            }
-          } finally {
-            if (pendingAuto.get(user.uid) === request)
-              pendingAuto.delete(user.uid);
+          await upload(user, body, abort.signal);
+          if (!abort.signal.aborted) {
+            last.current = { body, at: Date.now() };
+            window.dispatchEvent(new Event(saved));
           }
         } catch (e) {
           if (!abort.signal.aborted)
@@ -160,7 +153,7 @@ function ArchivePanel({ s, user, restoreBackup }: MaxToolProps) {
       return;
     void act(async (signal) => {
       if (automatic) setAutomatic(user.uid, false);
-      await pendingAuto.get(user.uid)?.catch(() => {});
+
       await cloud(
         user,
         JSON.stringify({ action: "erase", confirm: true }),
@@ -191,11 +184,7 @@ function ArchivePanel({ s, user, restoreBackup }: MaxToolProps) {
           disabled={busy}
           onClick={() =>
             void act(async (signal) => {
-              const result = await cloud<{ created: boolean }>(
-                user,
-                backupBody(s),
-                signal,
-              );
+              const result = await upload(user, backupBody(s), signal);
               if (!signal.aborted) {
                 setTab("backups");
                 first();

@@ -15,7 +15,7 @@ const call = (body, deps, headers) =>
   handleCloudHistory(
     new Request("https://example.test/api/cloud-history", {
       method: "POST",
-      headers,
+      headers: { "x-archive-epoch": "0", ...headers },
       body: JSON.stringify(body),
     }),
     {},
@@ -186,17 +186,17 @@ test(
       await db.query(sql);
       const store = postgresCloudStore(db);
       const [a, b] = await Promise.all([
-        store.save("owner", state()),
-        store.save("owner", state()),
+        store.save("owner", state(), "0"),
+        store.save("owner", state(), "0"),
       ]);
       assert.notEqual(a.created, b.created);
       for (let i = 0; i < 23; i++) {
         const s = state();
         s.attempts[0].id = "quiz-" + i;
         s.name = "device-" + i;
-        await store.save("owner", s);
+        await store.save("owner", s, "0");
       }
-      await store.save("other", state());
+      await store.save("other", state(), "0");
       const newer = await store.backups("owner", null),
         older = await store.backups("owner", newer.next);
       assert.equal(newer.rows.length, 20);
@@ -213,7 +213,12 @@ test(
         26,
       );
       assert.equal(earlier.next, null);
+      const oldEpoch = await store.epoch("owner");
       await store.erase("owner");
+      assert.notEqual(await store.epoch("owner"), oldEpoch);
+      assert.deepEqual(await store.save("owner", state(), oldEpoch), {
+        stale: true,
+      });
       assert.deepEqual(await store.history("owner", null), {
         rows: [],
         next: null,

@@ -17,3 +17,9 @@ CREATE TABLE IF NOT EXISTS max_study_history (
   PRIMARY KEY (account, event_key)
 );
 CREATE INDEX IF NOT EXISTS max_study_history_page ON max_study_history (account, day DESC, event_key DESC);
+
+-- A stale upload cannot recreate a cloud archive after erasure.
+CREATE TABLE IF NOT EXISTS max_archive_epochs (
+  account text PRIMARY KEY,
+  epoch bigint NOT NULL DEFAULT 0
+);
