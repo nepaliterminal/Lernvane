@@ -2561,6 +2561,7 @@ button.selected {
     flex-shrink: 0;
   }
   .phone-task > div,
+  .mobile-home .note-row > div,
   .phone-subject > span {
     min-width: 0;
     overflow-wrap: anywhere;
@@ -2573,11 +2574,13 @@ button.selected {
     border-radius: 5px;
   }
   .phone-task strong,
+  .mobile-home .note-row strong,
   .phone-subject strong {
     font-size: 14px;
     font-weight: 600;
   }
   .phone-task p,
+  .mobile-home .note-row p,
   .phone-subject small {
     display: block;
     margin-top: 4px;

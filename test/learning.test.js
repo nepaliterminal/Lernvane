@@ -3,11 +3,29 @@ import assert from "node:assert/strict";
 import {
   localDay,
   nextReview,
+  recentNotes,
   remaining,
   requiredFinal,
   revisionSchedule,
   weightedAverage,
 } from "../src/learning.js";
+test("recent notes prefer the newest edit, with a stable fallback for old backups", () => {
+  const notes = [
+    { id: "older", updated: "2026-11-20", editedAt: 100 },
+    { id: "edited", updated: "2026-11-22", editedAt: 40 },
+    { id: "same-day", updated: "2026-11-22", editedAt: 30 },
+    { id: "legacy", updated: "2026-11-22" },
+  ];
+  assert.deepEqual(
+    recentNotes(notes).map((n) => n.id),
+    ["edited", "same-day"],
+  );
+  assert.equal(notes[0].id, "older");
+  assert.deepEqual(
+    recentNotes([{ id: "a" }, { id: "b" }]).map((n) => n.id),
+    ["b", "a"],
+  );
+});
 test("daily limits distinguish Free and fair-use Pro and reset by date", () => {
   const usage = { "2026-11-22": { quiz: 5, tutor: 9 } };
   assert.equal(remaining(usage, "quiz", false, "2026-11-22"), 0);

@@ -5,6 +5,7 @@ export type Note = {
   title: string;
   body: string;
   updated: string;
+  editedAt?: number;
 };
 export type Card = {
   id: string;
@@ -58,6 +59,7 @@ export type Mistake = {
   subject: string;
   question: string;
   answer: string;
+  options?: string[];
   explanation: string;
   resolved: boolean;
 };
