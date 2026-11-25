@@ -635,7 +635,7 @@ function App() {
         options: q.choices,
         answer: q.answerIndex,
         explanation: q.explanation,
-        topic: adaptive && weak.length ? weak[0] : title,
+        topic: title,
       }));
       const cards: Card[] = result.flashcards.map((c: any) => ({
         id: uid(),
@@ -655,7 +655,15 @@ function App() {
             : cards.slice(0, Math.max(0, 100 - old.cards.length))),
         ],
         quizzes: questions.length
-          ? [...old.quizzes, { id: uid(), title, subject: sub, questions }]
+          ? [
+              ...old.quizzes,
+              {
+                id: uid(),
+                title: adaptive ? "Personalized: " + title : title,
+                subject: sub,
+                questions,
+              },
+            ]
           : old.quizzes,
       }));
       notify(
@@ -2132,12 +2140,7 @@ function Studio() {
     setOutput("");
     try {
       if (tool === "practice") {
-        await makeSet(
-          note!.body,
-          note!.subject,
-          "Personalized: " + note!.title,
-          true,
-        );
+        await makeSet(note!.body, note!.subject, note!.title, true);
       } else {
         const history =
           tool === "tutor"
