@@ -98,6 +98,20 @@
   flex-wrap: wrap;
 }
 @media (max-width: 760px) {
+  .admin-shell :is(a, button) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .admin-shell .field input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  .admin-shell .text-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+  }
   .admin-top {
     flex-wrap: wrap;
     padding: 18px 22px;
@@ -107,6 +121,7 @@
   }
   .admin-top > .row {
     width: 100%;
+    flex-wrap: wrap;
     justify-content: space-between;
   }
   .admin-main {
