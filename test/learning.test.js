@@ -76,6 +76,16 @@ test("Pro usage stays with its account and tool on a shared device", () => {
   assert.equal(remaining(usage, aiAllowance("quiz", true, "second"), day), 100);
   assert.equal(remaining(usage, aiAllowance("quiz", true, null), day), 100);
 });
+test("a stale tab preserves newer daily counts when recording a request", () => {
+  const day = "2026-11-22";
+  const first = aiAllowance("quiz", true, "first");
+  const second = aiAllowance("quiz", true, "second");
+  const stale = recordAIUse({}, second, day);
+  const newer = recordAIUse(recordAIUse(stale, second, day), first, day);
+  const updated = recordAIUse(stale, second, day, newer);
+  assert.equal(remaining(updated, first, day), 99);
+  assert.equal(remaining(updated, second, day), 97);
+});
 test("review intervals preserve daily Free review and expand with Pro ratings", () => {
   assert.equal(nextReview(10, "again", true), 0);
   assert.equal(nextReview(10, "easy", false), 1);

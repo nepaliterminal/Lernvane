@@ -38,8 +38,11 @@ export function aiAllowance(kind, pro, uid) {
 export function remaining(usage, { counter, limit }, date = localDay()) {
   return Math.max(0, limit - (usage[date]?.[counter] || 0));
 }
-export function recordAIUse(usage, { counter }, date = localDay()) {
-  const counts = usage[date] || {};
+export function recordAIUse(usage, { counter }, date = localDay(), stored = {}) {
+  const counts = { ...usage[date] };
+  for (const [key, value] of Object.entries(stored[date] || {})) {
+    counts[key] = Math.max(counts[key] || 0, value);
+  }
   return { [date]: { ...counts, [counter]: (counts[counter] || 0) + 1 } };
 }
 export function weightedAverage(grades) {

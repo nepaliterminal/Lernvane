@@ -102,6 +102,7 @@ type FormSpec = {
   description?: string;
 };
 type Usage = Record<string, Record<string, number>>;
+const AI_USAGE_KEY = "cramly:ai-usage";
 type StudyDestination = { noteId?: string; day?: string; subject: string };
 type Context = {
   s: State;
@@ -358,8 +359,9 @@ function App() {
     ...readJSON("cramly:ai", {}),
   }));
   const [usage, setUsage] = useState<Usage>(() =>
-    readJSON("cramly:ai-usage", {}),
+    readJSON(AI_USAGE_KEY, {}),
   );
+  const latestUsage = useRef(usage);
   const reservations = useRef<Record<string, number>>({});
   const [access, setAccess] = useState<any>(() =>
     readJSON("cramly:access", legacy().access),
@@ -457,6 +459,10 @@ function App() {
   }, [settings]);
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
+      if (event.key === AI_USAGE_KEY || event.key === null) {
+        latestUsage.current = readJSON(AI_USAGE_KEY, {});
+        setUsage(latestUsage.current);
+      }
       if (event.key === key && event.newValue) {
         try {
           const next = JSON.parse(event.newValue);
@@ -553,25 +559,36 @@ function App() {
     const allowance = aiAllowance(kind, pro, account?.uid);
     const { counter } = allowance;
     const pending = reservations.current;
-    if (remaining(usage, allowance) <= (pending[counter] || 0))
+    if (remaining(latestUsage.current, allowance) <= (pending[counter] || 0))
       throw Error(
         "Daily " +
           kind +
           " limit reached. It resets at midnight on this device.",
       );
     pending[counter] = (pending[counter] || 0) + 1;
-    return (consume: boolean) => {
-      pending[counter]--;
-      if (!consume || identity !== workspace.current) return;
-      setUsage((old) => {
-        const next = recordAIUse(old, allowance);
+    return async (consume: boolean) => {
+      const save = () => {
+        const next = recordAIUse(
+          latestUsage.current,
+          allowance,
+          today(),
+          readJSON(AI_USAGE_KEY, {}),
+        );
+        latestUsage.current = next;
+        setUsage(next);
         try {
-          localStorage.setItem("cramly:ai-usage", JSON.stringify(next));
+          localStorage.setItem(AI_USAGE_KEY, JSON.stringify(next));
         } catch {
           notify("Could not save daily usage.");
         }
-        return next;
-      });
+      };
+      try {
+        if (!consume || identity !== workspace.current) return;
+        if (navigator.locks) await navigator.locks.request(AI_USAGE_KEY, save);
+        else save();
+      } finally {
+        pending[counter]--;
+      }
     };
   }
   async function runAI(kind: string, context: string, message: string) {
@@ -590,7 +607,7 @@ function App() {
       consume = true;
       return result;
     } finally {
-      release(consume);
+      await release(consume);
     }
   }
   async function makeSet(
@@ -669,7 +686,7 @@ function App() {
         subject: sub || "all",
       });
     } finally {
-      release?.(cloud);
+      await release?.(cloud);
     }
   }
   const selected = s.subjects.find((x) => x.id === subject);
