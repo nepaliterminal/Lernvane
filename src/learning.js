@@ -26,6 +26,17 @@ export function nextCardIndex(index, count, ratedCardStays) {
   const position = index % count;
   return ratedCardStays ? (position + 1) % count : position % (count - 1);
 }
+export function appendQuizMistakes(existing, missed) {
+  const key = (m) => JSON.stringify([m.subject, m.question, m.answer]);
+  const open = new Set(existing.filter((m) => !m.resolved).map(key));
+  const additions = missed.filter((m) => {
+    const k = key(m);
+    if (open.has(k)) return false;
+    open.add(k);
+    return true;
+  });
+  return additions.length ? [...existing, ...additions] : existing;
+}
 export function recentNotes(notes) {
   return [...notes]
     .reverse()

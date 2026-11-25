@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   aiAllowance,
+  appendQuizMistakes,
   isCardDue,
   localDay,
   nextReview,
@@ -13,6 +14,34 @@ import {
   revisionSchedule,
   weightedAverage,
 } from "../src/learning.js";
+test("a repeated quiz prompt keeps each subject and correct answer in the mistake bank", () => {
+  const old = {
+    id: "1",
+    subject: "art",
+    question: "Primary color?",
+    answer: "Yellow",
+    resolved: false,
+  };
+  const otherSubject = { ...old, subject: "physics", id: "2" };
+  const otherAnswer = { ...old, answer: "Red", id: "3" };
+  assert.deepEqual(
+    appendQuizMistakes([old], [otherSubject, otherAnswer, old, otherSubject]),
+    [old, otherSubject, otherAnswer],
+  );
+});
+test("missing an understood concept again adds one entry without erasing history", () => {
+  const missed = {
+    id: "new",
+    subject: "math",
+    question: "1+1?",
+    answer: "2",
+    resolved: false,
+  };
+  const understood = { ...missed, id: "old", resolved: true };
+  const next = appendQuizMistakes([understood], [missed, missed]);
+  assert.deepEqual(next, [understood, missed]);
+  assert.equal(appendQuizMistakes(next, [missed]), next);
+});
 test("due cards use calendar order even when a backed-up card has a five-digit year", () => {
   assert.equal(isCardDue("12346-03-31", "2026-11-25"), false);
   assert.equal(isCardDue("2026-12-31", "2027-01-01"), true);
