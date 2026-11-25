@@ -37,7 +37,7 @@ export function splitWorksheet(text: string) {
   if (
     tree.children.length === 1 &&
     wrapper.type === "code" &&
-    /^(?:md|markdown|text)?$/i.test(wrapper.lang || "")
+    /^(?:md|markdown)$/i.test(wrapper.lang || "")
   ) {
     text = wrapper.value;
     tree = markdown.parse(text);
@@ -55,17 +55,13 @@ export function splitWorksheet(text: string) {
     )
       code.push([position.start.offset, position.end.offset]);
   });
-  // If the model forgot a closing fence, hide the possible key rather than spoil it.
-  const key =
-    candidates.find(
-      (match) =>
-        !code.some(
-          ([start, end]) => match.index! >= start && match.index! < end,
-        ),
-    ) ?? candidates[0];
-  if (!key) return { paper: text.trim(), key: "" };
-  const paper = text.slice(0, key.index).trim();
-  const answers = text.slice(key.index + key[0].length).trim();
+  const key = candidates.find(
+    (match) =>
+      !code.some(([start, end]) => match.index! >= start && match.index! < end),
+  );
+  if (!key) return { paper: text, key: "" };
+  const paper = text.slice(0, key.index).trimEnd();
+  const answers = text.slice(key.index + key[0].length).replace(/^\r?\n/, "");
   return {
     paper: withDefinitions(paper, answers),
     key: withDefinitions(answers, paper),

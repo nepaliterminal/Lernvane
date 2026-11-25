@@ -154,9 +154,11 @@ test("teacher mode requests original style-matched practice and separates the wo
     splitWorksheet("```markdown\n" + paper + "\nANSWER KEY\n" + key + "\n```"),
     { paper, key },
   );
-  const unclosed = "Calculate:\n\n```\n  27\n+ 15";
-  assert.deepEqual(splitWorksheet(unclosed + "\nANSWER KEY\n42"), {
-    paper: unclosed,
-    key: "42",
-  });
+  for (const literal of [
+    "Calculate:\n\n```\n  27\n+ 15\nANSWER KEY\n42",
+    "```text\n  27\n+ 15\nANSWER KEY\n42\n```",
+    "```\n  27\n+ 15\n```",
+  ]) {
+    assert.deepEqual(splitWorksheet(literal), { paper: literal, key: "" });
+  }
 });
