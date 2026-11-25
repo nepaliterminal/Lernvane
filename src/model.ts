@@ -75,6 +75,7 @@ export type StudyPlan = {
 };
 export type State = {
   mockExam?: MockExam;
+  dailyStudyReminder?: { time: string; startsOn: string };
   classicCardOffsets?: Record<string, number>;
   focusTimer?: {
     mode: "focus" | "break";
