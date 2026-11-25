@@ -51,6 +51,7 @@ import {
 } from "lucide-react";
 import {
   State,
+  Attempt,
   Subject,
   Note,
   Card,
@@ -84,6 +85,7 @@ import Admin from "./Admin";
 import ProDesk from "./ProDesk";
 import { plannerCalendar } from "./plannerCalendar";
 import RecallPractice from "./RecallPractice";
+import QuizDebrief from "./QuizDebrief";
 import PhotoStudy from "./PhotoStudy";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
@@ -725,7 +727,7 @@ function App() {
         options: q.choices,
         answer: q.answerIndex,
         explanation: q.explanation,
-        topic: adaptive && weak.length ? weak[0] : title,
+        topic: title,
       }));
       const cards: Card[] = result.flashcards.map((c: any) => ({
         id: uid(),
@@ -737,7 +739,12 @@ function App() {
         reviews: 0,
       }));
       released = true;
-      const quiz = { id: uid(), title, subject: sub, questions };
+      const quiz = {
+        id: uid(),
+        title: adaptive ? "Personalized: " + title : title,
+        subject: sub,
+        questions,
+      };
       await release?.(cloud, questions.length > 0, { kind: "quiz", quiz });
       if (identity !== workspace.current) return;
       set((old) => ({
@@ -2325,12 +2332,7 @@ function Studio() {
     setOutput("");
     try {
       if (tool === "practice") {
-        await makeSet(
-          note!.body,
-          note!.subject,
-          "Personalized: " + note!.title,
-          true,
-        );
+        await makeSet(note!.body, note!.subject, note!.title, true);
       } else {
         const history =
           tool === "tutor"
@@ -3343,17 +3345,16 @@ function Flashcards() {
   );
 }
 function Quizzes() {
-  const { s, set, subject, pro, form, notify, wallet, walletAction } = useApp();
+  const { s, set, subject, pro, form, notify, go, wallet, walletAction } =
+    useApp();
   const [active, setActive] = useState<{
     quiz: Quiz;
     exam: boolean;
     minutes: number;
   } | null>(null);
-  const [result, setResult] = useState<{
-    right: number;
-    total: number;
-    bonusId?: string;
-  } | null>(null);
+  const [result, setResult] = useState<(Attempt & { bonusId?: string }) | null>(
+    null,
+  );
   const [adaptive, setAdaptive] = useState(false);
   const quizzes = s.quizzes.filter(
     (x) => subject === "all" || x.subject === subject,
@@ -3449,23 +3450,21 @@ function Quizzes() {
             },
           ],
     );
+    const attempt: Attempt = {
+      id: uid(),
+      quiz: quiz.id,
+      subject: quiz.subject,
+      date: today(),
+      correct: right,
+      total: quiz.questions.length,
+      topics: quiz.questions.map((q, i) => ({
+        topic: q.topic,
+        correct: q.answer === answers[i],
+      })),
+    };
     set((old) => ({
       ...old,
-      attempts: [
-        ...old.attempts,
-        {
-          id: uid(),
-          quiz: quiz.id,
-          subject: quiz.subject,
-          date: today(),
-          correct: right,
-          total: quiz.questions.length,
-          topics: quiz.questions.map((q, i) => ({
-            topic: q.topic,
-            correct: q.answer === answers[i],
-          })),
-        },
-      ],
+      attempts: [...old.attempts, attempt],
       mistakes: [
         ...old.mistakes,
         ...wrong.filter(
@@ -3475,8 +3474,7 @@ function Quizzes() {
       ],
     }));
     setResult({
-      right,
-      total: quiz.questions.length,
+      ...attempt,
       bonusId:
         answers.length && answers.every((answer) => answer !== null)
           ? quiz.id
@@ -3496,6 +3494,32 @@ function Quizzes() {
         }}
       />
     );
+  const bonus = wallet && result?.bonusId ? (
+    <QuizBonus key={result.bonusId} id={result.bonusId} act={walletAction} />
+  ) : null;
+  if (pro && result && (subject === "all" || subject === result.subject))
+    return (
+      <QuizDebrief
+        attempt={result}
+        bonus={bonus}
+        title={
+          s.quizzes.find((q) => q.id === result.quiz)?.title ?? "Quiz result"
+        }
+        plans={s.plans}
+        add={(plan) =>
+          set((old) =>
+            old.plans.some((p) => p.id === plan.id)
+              ? old
+              : { ...old, plans: [...old.plans, plan] },
+          )
+        }
+        openPlanner={(plan) =>
+          go("Planner", { day: plan.date, subject: plan.subject })
+        }
+        close={() => setResult(null)}
+      />
+    );
+  const latest = new Map(s.attempts.map((a) => [a.quiz, a]));
   return (
     <>
       <div className="toolbar">
@@ -3560,25 +3584,19 @@ function Quizzes() {
           Create quiz
         </button>
       </div>
-      {result && (
+      {!pro && result && (
         <div className="result-banner">
           <GraduationCap size={30} />
           <div>
             <h2>
-              {result.right} / {result.total} ·{" "}
-              {Math.round((result.right / result.total) * 100)}%
+              {result.correct} / {result.total} ·{" "}
+              {Math.round((result.correct / result.total) * 100)}%
             </h2>
             <p>
               Progress, not perfection. Missed questions are saved in your
               mistake bank.
             </p>
-            {wallet && result.bonusId && (
-              <QuizBonus
-                key={result.bonusId}
-                id={result.bonusId}
-                act={walletAction}
-              />
-            )}
+            {bonus}
           </div>
           <button
             className="icon-button"
@@ -3632,6 +3650,15 @@ function Quizzes() {
                 <Trash2 size={15} />
               </button>
             </div>
+            {pro && latest.has(q.id) && (
+              <button
+                className="text-link"
+                onClick={() => setResult(latest.get(q.id)!)}
+              >
+                View latest debrief{" "}
+                <ArrowUpRight size={14} aria-hidden="true" />
+              </button>
+            )}
           </Section>
         ))}
       </div>
