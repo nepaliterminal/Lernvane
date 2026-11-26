@@ -103,6 +103,25 @@ export function requiredFinal(grades, target, remainingWeight) {
   const earned = grades.reduce((n, g) => n + g.score * g.weight, 0);
   return remainingWeight > 0 ? (target * 100 - earned) / remainingWeight : null;
 }
+export function projectedCourseGrade(grades, remainingWeight, expectedScore) {
+  const percent = (n) => Number.isFinite(n) && n >= 0 && n <= 100;
+  if (
+    !grades.length ||
+    !percent(remainingWeight) ||
+    !remainingWeight ||
+    !percent(expectedScore) ||
+    grades.some((g) => !percent(g.score) || !percent(g.weight) || !g.weight)
+  )
+    return null;
+  const totalWeight = grades.reduce((n, g) => n + g.weight, remainingWeight);
+  if (Math.abs(totalWeight - 100) >= 0.01) return null;
+  return (
+    grades.reduce(
+      (points, g) => points + g.score * g.weight,
+      expectedScore * remainingWeight,
+    ) / totalWeight
+  );
+}
 export function revisionSchedule(subjects, attempts, start = localDay()) {
   const base = new Date(start + "T12:00:00");
   return subjects.flatMap((subject, index) => {
