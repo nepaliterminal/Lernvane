@@ -32,7 +32,7 @@ const notFound = () =>
 
 export async function serveApplication(
   request,
-  { root, env = process.env, clientIp, captureTimeoutMs },
+  { root, env = process.env, clientIp, captureTimeoutMs, fetchAsset },
 ) {
   const gate = await protect(request, env);
   if (gate) return gate;
@@ -51,6 +51,7 @@ export async function serveApplication(
   if (["/", "/admin", "/admin/"].includes(pathname))
     pathname = "/workspace/index.html";
   if (pathname.endsWith("/")) pathname += "index.html";
+  if (fetchAsset) return fetchAsset(pathname, request.method);
   try {
     const file = resolve(root, "." + decodeURIComponent(pathname));
     if (relative(root, file).startsWith("..") || !(await stat(file)).isFile())

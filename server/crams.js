@@ -63,8 +63,8 @@ export async function handleCramsWebhook(
   const stripe = deps.stripe ?? stripeClient(env);
   let event;
   try {
-    event = stripe.webhooks.constructEvent(
-      await request.text(),
+    event = await stripe.webhooks.constructEventAsync(
+      new Uint8Array(await request.arrayBuffer()),
       request.headers.get("stripe-signature"),
       env.STRIPE_CRAMS_WEBHOOK_SECRET,
     );

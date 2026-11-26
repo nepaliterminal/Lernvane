@@ -11,7 +11,8 @@
     "serve": "node server/serve.mjs",
     "check": "tsc --noEmit",
     "format": "prettier --write src server api proxy.js vercel.json index.html vite.config.js tsconfig.json public/manifest.webmanifest test/learning.test.js test/security.test.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "test:worker": "node --test test-worker/*.test.js"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "1.0.0",
@@ -40,6 +41,7 @@
     "prettier": "^3.6.2",
     "react-test-renderer": "18.3.1",
     "typescript": "^5.7.3",
-    "vite": "^6.4.1"
+    "vite": "^6.4.1",
+    "wrangler": "4.156.2"
   }
 }
