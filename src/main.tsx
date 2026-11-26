@@ -108,6 +108,7 @@ import QuizDebrief from "./QuizDebrief";
 import PhotoStudy from "./PhotoStudy";
 import FocusReader from "./FocusReader";
 import FocusRoom from "./FocusRoom";
+import { blankSelection, addClozeCard } from "./clozeCard";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
@@ -2044,6 +2045,86 @@ function Subjects() {
     </>
   );
 }
+function ClozeFromNote({
+  editor,
+  subjectId,
+}: {
+  editor: React.RefObject<HTMLTextAreaElement>;
+  subjectId: string;
+}) {
+  const { set, notify, s } = useApp();
+  const [draft, setDraft] = useState<ReturnType<typeof blankSelection>>(null);
+  function prepare() {
+    const el = editor.current;
+    if (!el) return;
+    const selection = blankSelection(
+      el.value,
+      el.selectionStart,
+      el.selectionEnd,
+    );
+    if (!selection) {
+      notify(
+        "Select the words to hide, leaving some context on the same line of your note.",
+      );
+      el.focus();
+      return;
+    }
+    setDraft(selection);
+  }
+  return (
+    <>
+      <button
+        onClick={prepare}
+        title="Select the words to hide in your note first"
+      >
+        Make fill-in card
+      </button>
+      {draft && (
+        <FormDialog
+          close={() => setDraft(null)}
+          spec={{
+            title: "Make a fill-in-the-blank card",
+            description:
+              "Check the question and answer before adding this card to " +
+              subjectName(s, subjectId) +
+              ". Your note stays unchanged.",
+            fields: [
+              {
+                name: "front",
+                label: "Question",
+                type: "textarea",
+                value: draft.front,
+              },
+              {
+                name: "back",
+                label: "Answer",
+                type: "textarea",
+                value: draft.back,
+              },
+            ],
+            save: (d) =>
+              new Promise<string | void>((resolve) => {
+                const card = {
+                  id: uid(),
+                  subject: subjectId,
+                  front: d.front.trim(),
+                  back: d.back.trim(),
+                  due: today(),
+                  interval: 0,
+                  reviews: 0,
+                };
+                set((old) => {
+                  const result = addClozeCard(old, card);
+                  resolve(result.error);
+                  return result.state;
+                });
+              }),
+          }}
+        />
+      )}
+    </>
+  );
+}
 function Notes({ initialId }: { initialId: string }) {
   const {
     addNoteFile,
@@ -2064,6 +2145,7 @@ function Notes({ initialId }: { initialId: string }) {
   const [busy, setBusy] = useState("");
   const [editing, setEditing] = useState(false);
   const [removed, setRemoved] = useState<RemovedNote | null>(null);
+  const bodyEditor = useRef<HTMLTextAreaElement>(null);
   const { matches: notes, note } = noteSearch(s.notes, subject, search, selected, editing);
   async function deleteNote() {
     if (
@@ -2303,6 +2385,7 @@ function Notes({ initialId }: { initialId: string }) {
               />
             )}
             <textarea
+              ref={bodyEditor}
               className="note-body"
               aria-label="Note content"
               placeholder="Start with what you know. The rest will follow."
@@ -2311,6 +2394,7 @@ function Notes({ initialId }: { initialId: string }) {
             />
             <div className="note-tools">
               {pro && <FocusReader key={note.id} note={note} />}
+              {pro && <ClozeFromNote key={"cloze:" + note.id} editor={bodyEditor} subjectId={note.subject} />}
               <label className="button">
                 <Upload size={15} />
                 {busy === "upload" ? "Reading…" : "Import file"}
