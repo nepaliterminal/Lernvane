@@ -78,7 +78,6 @@ import {
   recentNotes,
   recordAIUse,
   remaining,
-  requiredFinal,
   revisionSchedule,
 } from "./learning.js";
 import { AISettings, defaultSettings, priority, studyAI, textAI } from "./ai";
@@ -88,6 +87,7 @@ import { readStudyFile } from "./studyFile";
 import "./styles.css";
 import Admin from "./Admin";
 import ProDesk from "./ProDesk";
+import GradeOutlook from "./GradeOutlook";
 import MaxDesk, { MaxBackground } from "./MaxDesk";
 import { createToolExitGuard } from "./maxTools";
 import { plannerCalendar } from "./plannerCalendar";
@@ -4749,7 +4749,7 @@ function Mistakes() {
 function Insights() {
   const { s, set, subject, pro, form } = useApp();
   const [target, setTarget] = useState(85);
-  const [finalWeight, setFinalWeight] = useState(30);
+  const [finalWeight, setFinalWeight] = useState("30");
   const attempts = s.attempts.filter(
     (a) => subject === "all" || a.subject === subject,
   );
@@ -4765,7 +4765,6 @@ function Insights() {
   );
   const max = Math.max(s.goal, ...daily, 1);
   const avg = gradeAverage(grades);
-  const required = requiredFinal(grades, target, finalWeight);
   return (
     <>
       <div className="stat-grid">
@@ -4960,46 +4959,20 @@ function Insights() {
                   Remaining assessment weight (%)
                   <input
                     type="number"
-                    min="1"
+                    min="0"
                     max="100"
+                    step="any"
                     value={finalWeight}
-                    onChange={(e) =>
-                      setFinalWeight(
-                        Math.min(100, Math.max(1, Number(e.target.value))),
-                      )
-                    }
+                    onChange={(e) => setFinalWeight(e.target.value)}
                   />
                 </label>
-                <p className="prediction">
-                  {grades.length &&
-                  Math.abs(
-                    grades.reduce((n, g) => n + g.weight, 0) +
-                      finalWeight -
-                      100,
-                  ) < 0.01 ? (
-                    <>
-                      You need approximately{" "}
-                      <strong>{required.toFixed(1)}%</strong> on remaining work.
-                      {required > 100
-                        ? " This target is above the possible score range."
-                        : required < 0
-                          ? " Your entered grades already secure this target."
-                          : ""}
-                      <br />
-                      At your current average, the projected final grade is{" "}
-                      <strong>{avg.toFixed(1)}%</strong>.
-                    </>
-                  ) : (
-                    <>
-                      Enter completed grades whose weights add up to{" "}
-                      {100 - finalWeight}% to see this scenario.
-                    </>
-                  )}
-                </p>
-                <p className="muted small">
-                  Projection assumes your current average continues. Not an
-                  official grade.
-                </p>
+                <GradeOutlook
+                  key={subject}
+                  grades={grades}
+                  target={target}
+                  remaining={Number(finalWeight)}
+                  average={avg}
+                />
               </>
             )}
           </ProGate>
