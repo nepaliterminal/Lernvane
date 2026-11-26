@@ -1,7 +1,29 @@
 import type { State } from "./model";
 import { isCardDue, localDay } from "./learning.js";
+import { utcDay } from "./examCountdown.ts";
 
 export function nextStudyStep(s: State, today: string) {
+  const assignment = s.assignments
+    .filter(
+      (a) =>
+        a.type === "Assignment" &&
+        !a.done &&
+        a.due <= today &&
+        Number.isFinite(utcDay(a.due)),
+    )
+    .sort((a, b) => a.due.localeCompare(b.due))[0];
+  if (assignment) {
+    const subject = s.subjects.find((s) => s.id === assignment.subject);
+    const days = utcDay(today) - utcDay(assignment.due);
+    const timing = days ? `${days} day${days === 1 ? "" : "s"} overdue` : "due today";
+    return {
+      title: assignment.title,
+      detail: `Your assignment${subject ? " for " + subject.name : ""} is ${timing}.`,
+      action: "Open assignment in Planner",
+      page: "Planner",
+      date: assignment.due,
+    };
+  }
   const plan = s.plans
     .filter((p) => !p.done && p.date <= today)
     .sort((a, b) => a.date.localeCompare(b.date))[0];
