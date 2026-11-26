@@ -2100,14 +2100,12 @@ function DraftCardDialog({
   subjectId,
   draft,
   close,
-  onSaved,
 }: {
   title: string;
   description: string;
   subjectId: string;
   draft: Pick<Card, "front" | "back">;
   close: () => void;
-  onSaved?: () => void;
 }) {
   const { set } = useApp();
   return (
@@ -2130,7 +2128,7 @@ function DraftCardDialog({
             value: draft.back,
           },
         ],
-        save: async (d) => {
+        save: (d) => {
           const card = {
             id: uid(),
             subject: subjectId,
@@ -2140,15 +2138,13 @@ function DraftCardDialog({
             interval: 0,
             reviews: 0,
           };
-          const error = await new Promise<string | undefined>((resolve) => {
+          return new Promise<string | undefined>((resolve) => {
             set((old) => {
               const result = addDraftCard(old, card);
               resolve(result.error);
               return result.state;
             });
           });
-          if (!error) onSaved?.();
-          return error;
         },
       }}
     />
@@ -4721,7 +4717,7 @@ function Focus() {
   );
 }
 function MistakeCardButton({ item }: { item: Mistake }) {
-  const { s, notify } = useApp();
+  const { s } = useApp();
   const [draft, setDraft] = useState<Pick<Card, "front" | "back"> | null>(null);
   return (
     <>
@@ -4735,7 +4731,6 @@ function MistakeCardButton({ item }: { item: Mistake }) {
           subjectId={item.subject}
           draft={draft}
           close={() => setDraft(null)}
-          onSaved={() => notify("Review card added to Flashcards.")}
         />
       )}
     </>
