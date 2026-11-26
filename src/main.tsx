@@ -78,7 +78,6 @@ import {
   recentNotes,
   recordAIUse,
   remaining,
-  requiredFinal,
   revisionSchedule,
 } from "./learning.js";
 import { AISettings, defaultSettings, priority, studyAI, textAI } from "./ai";
@@ -88,6 +87,7 @@ import { readStudyFile } from "./studyFile";
 import "./styles.css";
 import Admin from "./Admin";
 import ProDesk from "./ProDesk";
+import GradeOutlook from "./GradeOutlook";
 import MaxDesk, { MaxBackground } from "./MaxDesk";
 import { createToolExitGuard } from "./maxTools";
 import { plannerCalendar } from "./plannerCalendar";
@@ -103,9 +103,11 @@ import { invalidBackupSection } from "./backup";
 import { moveAssignment, shiftPlannerMonth } from "./planner.js";
 import WrittenRecall from "./WrittenRecall";
 import PracticeSheet from "./PracticeSheet";
+import CardMatch from "./CardMatch";
 import QuizDebrief from "./QuizDebrief";
 import PhotoStudy from "./PhotoStudy";
 import FocusReader from "./FocusReader";
+import FocusRoom from "./FocusRoom";
 import { blankSelection, addClozeCard } from "./clozeCard";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
@@ -3498,6 +3500,7 @@ function Flashcards() {
                 <Printer size={16} aria-hidden="true" /> Practice sheet
               </button>
             )}
+            {pro && <CardMatch key={subject + ":" + all} cards={cards} />}
             {pro && written ? (
               <WrittenRecall
                 key={JSON.stringify([
@@ -4516,7 +4519,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
   );
 }
 function Focus() {
-  const { s, set, onFocusElapsed, reward } = useApp();
+  const { s, set, onFocusElapsed, reward, pro, saveLabel } = useApp();
   const pendingStart = useRef<string | null>(null);
   const [starting, setStarting] = useState(false);
   const timer: NonNullable<State["focusTimer"]> = s.focusTimer ?? idleTimer();
@@ -4565,6 +4568,16 @@ function Focus() {
       focusTimer: toggleTimer(rewardId ? { ...timer, rewardId } : timer, time),
     }));
   }
+  const timerControl = (
+    <button className="primary" disabled={starting} onClick={toggle}>
+      {deadline ? <Pause size={18} /> : <Play size={18} />}{" "}
+      {starting ? "Starting…" : deadline
+        ? "Pause"
+        : timer.remainingMs > 0 && timer.remainingMs < duration * 60_000
+          ? "Resume"
+          : "Start " + (mode === "focus" ? "focusing" : "break")}
+    </button>
+  );
   return (
     <div className="focus-layout">
       <section className="focus-card">
@@ -4605,19 +4618,10 @@ function Focus() {
           >
             <RotateCcw size={20} />
           </button>
-          <button
-            className="primary"
-            disabled={starting}
-            onClick={toggle}
-          >
-            {deadline ? <Pause size={18} /> : <Play size={18} />}{" "}
-            {starting ? "Starting…" : deadline
-              ? "Pause"
-              : timer.remainingMs > 0 && timer.remainingMs < duration * 60_000
-                ? "Resume"
-                : "Start " + (mode === "focus" ? "focusing" : "break")}
-          </button>
+          {timerControl}
         </div>
+        {pro && <FocusRoom mode={mode} duration={duration} seconds={seconds}
+          subject={s.subjects.find((item) => item.id === sub)?.name} saveLabel={saveLabel} control={timerControl} />}
         <div className="row center">
           {(mode === "focus" ? [15, 25, 50] : [5, 10, 15]).map((n) => (
             <button
@@ -4829,7 +4833,7 @@ function Mistakes() {
 function Insights() {
   const { s, set, subject, pro, form } = useApp();
   const [target, setTarget] = useState(85);
-  const [finalWeight, setFinalWeight] = useState(30);
+  const [finalWeight, setFinalWeight] = useState("30");
   const attempts = s.attempts.filter(
     (a) => subject === "all" || a.subject === subject,
   );
@@ -4845,7 +4849,6 @@ function Insights() {
   );
   const max = Math.max(s.goal, ...daily, 1);
   const avg = gradeAverage(grades);
-  const required = requiredFinal(grades, target, finalWeight);
   return (
     <>
       <div className="stat-grid">
@@ -5040,46 +5043,20 @@ function Insights() {
                   Remaining assessment weight (%)
                   <input
                     type="number"
-                    min="1"
+                    min="0"
                     max="100"
+                    step="any"
                     value={finalWeight}
-                    onChange={(e) =>
-                      setFinalWeight(
-                        Math.min(100, Math.max(1, Number(e.target.value))),
-                      )
-                    }
+                    onChange={(e) => setFinalWeight(e.target.value)}
                   />
                 </label>
-                <p className="prediction">
-                  {grades.length &&
-                  Math.abs(
-                    grades.reduce((n, g) => n + g.weight, 0) +
-                      finalWeight -
-                      100,
-                  ) < 0.01 ? (
-                    <>
-                      You need approximately{" "}
-                      <strong>{required.toFixed(1)}%</strong> on remaining work.
-                      {required > 100
-                        ? " This target is above the possible score range."
-                        : required < 0
-                          ? " Your entered grades already secure this target."
-                          : ""}
-                      <br />
-                      At your current average, the projected final grade is{" "}
-                      <strong>{avg.toFixed(1)}%</strong>.
-                    </>
-                  ) : (
-                    <>
-                      Enter completed grades whose weights add up to{" "}
-                      {100 - finalWeight}% to see this scenario.
-                    </>
-                  )}
-                </p>
-                <p className="muted small">
-                  Projection assumes your current average continues. Not an
-                  official grade.
-                </p>
+                <GradeOutlook
+                  key={subject}
+                  grades={grades}
+                  target={target}
+                  remaining={Number(finalWeight)}
+                  average={avg}
+                />
               </>
             )}
           </ProGate>

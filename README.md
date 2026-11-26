@@ -17,7 +17,11 @@ npm run preview -- --port 4173
 
 Development and production preview serve the app at `/workspace/`. Vite builds into `docs/workspace/` without overwriting the classic `docs/` files. Vercel serves `docs/` and rewrites `/` to the new workspace. Opening a PR does not change a production deployment.
 
-## Shipping on Netlify Free
+## Shipping on Cloudflare Workers Free
+
+Follow the [Workers staging and cutover checklist](CLOUDFLARE.md). The Worker must run before **every** asset; a static Pages upload would bypass the password gates and omit billing. The checked-in configuration targets staging only.
+
+## Alternative Netlify Free deployment
 
 Use the [Netlify deployment checklist](NETLIFY.md). Do **not** upload `docs/` to Netlify Drop: a static-only deploy would omit both the password gates and the payment handlers. The Netlify build places private assets inside a Node Function; the public directory contains only a fallback 404.
 
@@ -76,7 +80,7 @@ In the Pro note editor, select the answer words within a line and choose **Make 
 
 Missed quiz questions enter the mistake bank automatically; entries can also be added manually. Adaptive generation requests foundational, standard or advanced questions according to the last three subject scores, emphasizing topics below 70%. Adaptive ordering separately brings weaker topics first. Generated questions are attributed to their study-set topic rather than individually classified by AI.
 
-Automatic revision uses more frequent 30-minute sessions for subjects below 60% average accuracy; otherwise it schedules 20-minute reviews at wider intervals, never after the exam date. Grade projection is a transparent scenario based on entered weights and current average, not a trained forecast or official grade. Analytics use actual answers and completed focus sessions; new workspaces start empty, ready for your own subjects, notes, cards, quizzes and assignments.
+Automatic revision uses more frequent 30-minute sessions for subjects below 60% average accuracy; otherwise it schedules 20-minute reviews at wider intervals, never after the exam date. In Pro Insights, select one subject and enter its remaining assessment weight to try different scores without changing saved grades. The projection uses course-percentage weights, not a trained forecast or official grade. Analytics use actual answers and completed focus sessions; new workspaces start empty, ready for your own subjects, notes, cards, quizzes and assignments.
 
 ## AI and privacy
 
@@ -105,6 +109,8 @@ Classic `cramly:v1` data is never removed. Settings can copy saved classic decks
 Deploy: apply `scripts/cloud-history.sql` in each environment’s existing private `CRAMLY_DATABASE_URL` database. Do not use production for tests; CI uses a disposable PostgreSQL schema.
 
 Focus timers are saved in the current workspace on this device. Returning after a timer ends logs study minutes on the day it finished. Only a start recorded by the wallet server can earn crams; a recovered timer counts against the UTC cap on the day the server receives the claim. Backups include completed study sessions, not active timers or wallet claims.
+
+Pro’s **Open focus room** button puts the selected subject, countdown and timer control on a distraction-free screen. It uses the timer already on the Focus page; entering or leaving the room never starts, pauses or resets it.
 
 ## Install Cramly as a web app
 

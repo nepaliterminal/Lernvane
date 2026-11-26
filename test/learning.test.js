@@ -11,9 +11,48 @@ import {
   recordAIUse,
   remaining,
   requiredFinal,
+  projectedCourseGrade,
   revisionSchedule,
   weightedAverage,
 } from "../src/learning.js";
+
+test("what-if scores project weighted course grades without editing coursework", () => {
+  const grades = Object.freeze([
+    Object.freeze({ score: 100, weight: 20 }),
+    Object.freeze({ score: 70, weight: 50 }),
+  ]);
+  assert.equal(projectedCourseGrade(grades, 30, 0), 55);
+  assert.equal(projectedCourseGrade(grades, 30, 80), 79);
+  assert.equal(projectedCourseGrade(grades, 30, 100), 85);
+  assert.equal(
+    projectedCourseGrade([{ score: 50, weight: 62.5 }], 37.5, 90),
+    65,
+  );
+});
+
+test("what-if scenarios reject invalid scores, missing and mismatched course weights", () => {
+  assert.equal(projectedCourseGrade([], 100, 75), null);
+  for (const [weight, score, remaining, expected] of [
+    [60, 80, 30, 85],
+    [80, 80, 30, 85],
+    [70, 101, 30, 85],
+    [70, 80, 30, -1],
+    [100, 80, 0, 85],
+    [NaN, 80, 30, 85],
+  ])
+    assert.equal(
+      projectedCourseGrade([{ weight, score }], remaining, expected),
+      null,
+    );
+});
+test("rounded weights use the same scale for target and what-if scores", () => {
+  for (const weight of [69.995, 70.005]) {
+    const grades = [{ score: 100, weight }];
+    assert.equal(requiredFinal(grades, 100, 30), 100);
+    const required = requiredFinal(grades, 85, 30);
+    assert.ok(Math.abs(projectedCourseGrade(grades, 30, required) - 85) < 1e-10);
+  }
+});
 test("Max has no daily allowance even when Free and Pro counters are exhausted", () => {
   for (const kind of ["quiz", "tutor", "summary", "essay"]) {
     const usage = { today: { [kind]: 1000, ["pro:user:" + kind]: 1000 } };

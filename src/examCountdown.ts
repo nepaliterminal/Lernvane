@@ -1,6 +1,6 @@
 import type { StudyPlan, Subject } from "./model";
 
-function utcDay(date: string) {
+export function utcDay(date: string) {
   const ms = Date.parse(date + "T00:00:00Z");
   return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === date
     ? ms / 86400000

@@ -1,4 +1,4 @@
-import pg from "pg";
+import { database } from "./database.js";
 import { requireMax } from "./max.js";
 import { privateHeaders } from "./security.js";
 import {
@@ -9,20 +9,8 @@ import {
 
 const json = (body, status = 200) =>
   Response.json(body, { status, headers: privateHeaders() });
-let pool;
 export async function reserveCapture(account, env, db) {
-  if (!db) {
-    if (!env.CRAMLY_DATABASE_URL) throw Error("No usage store");
-    if (!pool) {
-      pool = new pg.Pool({
-        connectionString: env.CRAMLY_DATABASE_URL,
-        max: 2,
-        connectionTimeoutMillis: 5000,
-      });
-      pool.on("error", () => console.warn("Capture usage store disconnected."));
-    }
-    db = pool;
-  }
+  db ??= database(env);
   const result = await db.query(
     `INSERT INTO max_capture_usage AS u (account,day,attempts)
     VALUES ($1, (now() AT TIME ZONE 'UTC')::date, 1)
