@@ -17,7 +17,15 @@ npm run preview -- --port 4173
 
 Development and production preview serve the app at `/workspace/`. Vite builds into `docs/workspace/` without overwriting the classic `docs/` files. Vercel serves `docs/` and rewrites `/` to the new workspace. Opening a PR does not change a production deployment.
 
-## Shipping on Vercel
+## Shipping on Cloudflare Workers Free
+
+Follow the [Workers staging and cutover checklist](CLOUDFLARE.md). The Worker must run before **every** asset; a static Pages upload would bypass the password gates and omit billing. The checked-in configuration targets staging only.
+
+## Alternative Netlify Free deployment
+
+Use the [Netlify deployment checklist](NETLIFY.md). Do **not** upload `docs/` to Netlify Drop: a static-only deploy would omit both the password gates and the payment handlers. The Netlify build places private assets inside a Node Function; the public directory contains only a fallback 404.
+
+## Existing Vercel deployment (before cutover)
 
 Only pushes to `main` trigger a Git deployment. Test feature branches locally or in GitHub Actions; don't start manual Vercel previews for routine PR checks.
 
@@ -33,7 +41,7 @@ If Vercel rate-limits a release, leave the current deployment serving and wait f
 
 The hosted site is password protected **on the server**, including classic pages and application assets. Only the app manifest and its three icon files are publicly readable so browsers can install Cramly before sign-in. `/admin` requires a separate owner password. Missing or invalid server configuration fails closed with HTTP 503; there are no default deployment passwords. Plain `npm start` / `npm run preview` are unprotected development tools, not the protected deployment server.
 
-Set these server-only variables in Vercel for each environment you deploy; never prefix them with `VITE_`, commit them, or paste them into chat:
+Set these server-only variables on your host for each environment you deploy; never prefix them with `VITE_`, commit them, or paste them into chat:
 
 | Variable | Purpose |
 | --- | --- |
@@ -47,7 +55,7 @@ Sessions use signed, HttpOnly, SameSite=Strict cookies, Secure over HTTPS. Visit
 
 The owner dashboard generates batches of 1–20 signed Pro codes, with 1–365 days of access and a 1–90 day activation window. Copy individual/all codes, reveal/hide them, or download a private CSV. Codes are **shareable, not single-use**, and cannot be individually revoked or counted. Generated batches stay in that tab’s memory only; copy/download before leaving. Redemption creates a verified Pro cookie independently of Stripe. Previously activated browser-local access and study data are retained.
 
-The dashboard also shows access settings, links to hosting password configuration, opens the study/classic apps, and signs out or locks this browser. It does not expose student notes, grades or activity, which remain browser-local. The password gate controls access to the website; it does not encrypt local study data or downloaded backups. Vercel’s existing preview sign-in, if enabled, remains an additional outer gate.
+The dashboard also shows access settings, links to hosting password configuration, opens the study/classic apps, and signs out or locks this browser. It does not expose student notes, grades or activity. The password gate controls access to the website; it does not encrypt local study data or downloaded backups. Vercel’s existing preview sign-in, if enabled, remains an additional outer gate.
 
 There are no pre-commit hooks. CI runs TypeScript, existing auth/generator tests, learning-policy tests and a production build. Generated output is not committed.
 
@@ -57,20 +65,22 @@ For a protected local server using `.env.local`, build first, then run `node --e
 
 | Area | Free | Pro · $5.99/month offer |
 | --- | --- | --- |
-| Workspace | Overview, notes, 5 subjects | Unlimited subjects |
+| Workspace | Overview, notes, 5 subjects | Unlimited subjects, distraction-free note reader with text sizing and section-by-section reading |
 | Flashcards | 100 cards, daily review | Unlimited cards, written recall, printable practice sheets, rating-based spaced repetition, CSV export |
 | Quizzes | Manual creation, scored practice, 5 cloud study sets/day | 100 cloud generations/day fair use, adaptive practice, timed exams |
 | Tutor | 50 messages/day | 500 messages/day and weak-topic context |
 | AI writing | — | Guides, summaries, essay feedback (100 requests/tool/day) |
 | Files | Text and Markdown | Text-based PDFs (up to 10 MB and 200 pages); single-page worksheet photos |
-| Organization | Goals, streaks, Pomodoro, calendar and assignments | Custom sessions and automatic revision scheduling |
+| Organization | Goals, streaks, Pomodoro, calendar and assignments | Subject exam countdowns with planned revision minutes, custom sessions and automatic revision scheduling |
 | Progress | Study overview, weighted grade calculator | Topic mastery, knowledge maps, attempt history and grade scenarios |
 | Portability | Full JSON backup/restore | Markdown notes/guides, card CSVs and upcoming planner calendar (.ics) exports |
 | Appearance | Responsive light/dark themes, iPhone home-screen icons | Same |
 
+In the Pro note editor, select the answer words within a line and choose **Make fill-in card**. Edit the blanked question and answer, then save a flashcard to the note’s subject. No AI credits are used.
+
 Missed quiz questions enter the mistake bank automatically; entries can also be added manually. Adaptive generation requests foundational, standard or advanced questions according to the last three subject scores, emphasizing topics below 70%. Adaptive ordering separately brings weaker topics first. Generated questions are attributed to their study-set topic rather than individually classified by AI.
 
-Automatic revision uses more frequent 30-minute sessions for subjects below 60% average accuracy; otherwise it schedules 20-minute reviews at wider intervals, never after the exam date. Grade projection is a transparent scenario based on entered weights and current average, not a trained forecast or official grade. Analytics use actual answers and completed focus sessions; new workspaces start empty, ready for your own subjects, notes, cards, quizzes and assignments.
+Automatic revision uses more frequent 30-minute sessions for subjects below 60% average accuracy; otherwise it schedules 20-minute reviews at wider intervals, never after the exam date. In Pro Insights, select one subject and enter its remaining assessment weight to try different scores without changing saved grades. The projection uses course-percentage weights, not a trained forecast or official grade. Analytics use actual answers and completed focus sessions; new workspaces start empty, ready for your own subjects, notes, cards, quizzes and assignments.
 
 ## AI and privacy
 
@@ -90,11 +100,17 @@ Google sign-in uses your own `VITE_FIREBASE_*` settings. Build/start generates p
 
 ## Accounts and local data
 
-Study data is saved on every edit in local storage, namespaced by Firebase UID or a separate guest workspace. Optional Google sign-in does not sync study data across devices. The crams wallet is separate: balances, shop unlocks and reward counters are stored on the server and follow the Google account. Configure your own Firebase Authentication project and authorize your deployment domains and localhost. Sign-in failures do not prevent local study.
+Study data is saved on every edit in local storage, namespaced by Firebase UID or a separate guest workspace. Google sign-in alone does not sync study data across devices. The crams wallet is separate: balances, shop unlocks and reward counters are stored on the server and follow the Google account. Configure your own Firebase Authentication project and authorize your deployment domains and localhost. Sign-in failures do not prevent local study.
 
-Classic `cramly:v1` data is never removed. Settings can copy saved classic decks into the first subject. Repeating an import skips material already copied; if the Free card limit leaves cards behind, make room and import again. Access codes and AI settings remain browser-level. Backups contain study data, **not keys or access credentials**. Clearing browser data removes work and local code grants; signing in with the same Google account restores paid access, not study data. Study tools and quotas still run in the browser; they are not a secure paid API.
+Classic `cramly:v1` data is never removed. Settings can copy saved classic decks into the first subject. Repeating an import skips material already copied; if the Free card limit leaves cards behind, make room and import again. Access codes and AI settings remain browser-level. Backups contain study data, **not keys or access credentials**. Clearing browser data removes work and local code grants; signing in with the same Google account restores paid access, not a local workspace. Study tools and quotas still run in the browser; they are not a secure paid API.
+
+**Max cloud history and backups.** Open **Cloud history & backups** in the Max workspace to save a version or opt this account and device into automatic backups. Only study fields are sent. The same signed-in Max account can browse all saved versions and the combined quiz/focus history, restore a version with confirmation, or erase its cloud archive. No count or retention cap; each version is limited to 4 MiB to fit serverless transport. Oversized workspaces can still use the local file backup. Restoring replaces only the current device’s workspace; it never merges edits, grants crams or restores subscriptions. Devices with automatic backups enabled may create new versions after erasure.
+
+Deploy: apply `scripts/cloud-history.sql` in each environment’s existing private `CRAMLY_DATABASE_URL` database. Do not use production for tests; CI uses a disposable PostgreSQL schema.
 
 Focus timers are saved in the current workspace on this device. Returning after a timer ends logs study minutes on the day it finished. Only a start recorded by the wallet server can earn crams; a recovered timer counts against the UTC cap on the day the server receives the claim. Backups include completed study sessions, not active timers or wallet claims.
+
+Pro’s **Open focus room** button puts the selected subject, countdown and timer control on a distraction-free screen. It uses the timer already on the Focus page; entering or leaving the room never starts, pauses or resets it.
 
 ## Install Cramly as a web app
 
@@ -103,25 +119,35 @@ Open your HTTPS Cramly site in a browser, rather than a messaging app's embedded
 - **Android Chrome:** open the three-dot menu, choose **Add to Home screen**, then **Install**. Some Chrome versions show **Install app** directly.
 - **iPhone Safari:** open **Share**, choose **Add to Home Screen**, keep **Open as Web App** enabled if shown, then tap **Add**.
 
-Launch Cramly from its new icon. The installed app opens the study workspace in its own window, and the website/admin passwords still apply. Sign in again if prompted. Study data stays local to the browser or installed app you use; Google sign-in does not sync it.
+Launch Cramly from its new icon. The installed app opens the study workspace in its own window, and the website/admin passwords still apply. Sign in again if prompted. Study data stays on the device unless you explicitly use Max cloud backups.
 
 The manifest and icons are available before sign-in; study pages, scripts, runtime configuration, and admin tools remain protected. No service worker is registered and no private pages are cached for offline use; an internet connection is required to load the app.
 
 ## Billing and preview
 
-Plans uses Stripe-hosted Checkout for **US $5.99/month**. After website sign-in, students use their Google account to subscribe, restore access on another device, or open the Stripe customer portal. The classic app shares this entitlement. Codes still work offline from billing (they require the Cramly server).
+Plans uses Stripe-hosted Checkout for **Pro ($5.99/month)** and **Max ($11.99/month)**. Both use the same Google account across devices. Max includes Pro, removes Cramly's daily AI caps, doubles earned crams, and opens the black-and-gold Max desk. Provider limits still apply. Pro access codes remain independent of Stripe and do not grant Max.
 
 1. In Stripe, create a Cramly Pro product with a fixed, licensed US $5.99 recurring monthly price. Enable payment method updates and subscription cancellation in a customer portal configuration.
 2. In Vercel, set server-only `STRIPE_SECRET_KEY` and `STRIPE_PRICE_ID`. Set `STRIPE_PORTAL_CONFIGURATION_ID` for a dedicated portal, or configure the account’s default portal. The key, price and portal must be in the same Stripe account and mode. Use test mode in preview, live mode only in production. Firebase project settings must be configured for Google sign-in.
 3. Redeploy. Without billing configuration the subscription button stays disabled and code redemption still works. In a test-mode deployment, check Subscribe → Checkout → Plans, reload, sign in from a second browser, and cancel through Manage subscription.
 
+For Max, create a second product with a fixed, licensed US $11.99 monthly price. Set server-only `STRIPE_MAX_PRICE_ID` and allow the two prices in the portal's subscription update settings. Existing subscribers switch plans in the portal rather than buying twice. Without a Max price, Pro billing and codes still work.
+
 The server verifies Firebase ID tokens and matches a project-scoped account hash in Stripe customer metadata. Stripe is the source of truth: on sign-in, focus and periodic refresh, the server reads the subscription directly; no webhook endpoint or separate billing database is needed. Active subscriptions unlock through the paid period; overdue, paused and canceled subscriptions do not. The return URL itself never grants access.
 
 Billing is limited to 20 Stripe-backed requests per signed-in account per minute per server instance. For a distributed limit, configure a hosting firewall rule for `/api/billing`.
 
+Max members can send one priority support request at a time and read the owner's reply in their Max desk. Owners can answer pending requests under **Max priority support** in the admin dashboard. Apply `scripts/max-support.sql` to the same database as the crams wallet. Each account retains only its latest request and response.
+
+### Max study groups
+
+In Max, open **Study groups** to create a private group or enter an owner's invite code. Every member needs Max. Share a snapshot of up to 50 subject flashcards at a time; only card fronts and backs leave your workspace. Friends can reveal answers and submit a group quiz generated from the deck. The scoreboard keeps each member's first score; it does not award crams.
+
+Apply `scripts/study-groups.sql` to the same private Postgres database configured by `CRAMLY_DATABASE_URL` in each environment before enabling the panel. The schema is additive and can be reapplied safely. Test with `CRAMLY_TEST_DATABASE_URL` pointing to a disposable database.
+
 ### Crams wallet and one-time top-ups
 
-In the workspace, open **Crams** and sign in with Google. After answering every practice question, solve an optional bonus question to earn 5 crams (once per distinct quiz, first 3 per UTC day). Practice scores stay on your device: a local score alone never earns currency. The server issues and grades the single-use bonus question, enforces daily caps, and checks elapsed focus time. Finishing a focus timer earns 1 cram per minute (up to 60/day). Continuing a streak earns another 5 once per day. Rewards aren’t backfilled from local backups or guest activity. Free and Pro earn at the same rate; Max is not enabled.
+In the workspace, open **Crams** and sign in with Google. After answering every practice question, solve an optional bonus question to earn 5 crams (once per distinct quiz, first 3 per UTC day). Practice scores stay on your device: a local score alone never earns currency. The server issues and grades the single-use bonus question, enforces daily caps, and checks elapsed focus time. Finishing a focus timer earns 1 cram per minute (up to 60 minutes/day). Continuing a streak earns another 5 once per day. Verified Max subscribers earn twice these amounts, not double purchased top-ups. Rewards aren’t backfilled from local backups or guest activity.
 
 Forest and Lilac themes cost 80 crams each. A 30-cram freeze bridges one missed study day; only one can be equipped. After the normal daily allowance, students can confirm 5 crams per successful tutor message or 10 per successful cloud-generated quiz. Local/fallback generation and failed AI requests do not spend crams.
 
@@ -131,3 +157,9 @@ Forest and Lilac themes cost 80 crams each. A 30-cram freeze bridges one missed 
 4. On a separate test-mode deployment, set `CRAMLY_TOPUPS_ENABLED=true`, buy each pack, cancel a Checkout, resend a completed webhook, and sign in from another browser. The signed webhook credits the order even if the student closes Checkout; the return also looks up the session on Stripe. Both verify the original account, amount and currency, and share the same database receipt. Replays cannot mint more crams. After launch approval, set the flag to exactly `true` in production and redeploy; to pause new purchases, set it back to `false` and redeploy. Packs are one-time USD payments (500 for $1.99 or 1,500 for $4.99); no Stripe price IDs are needed. Monitor failed webhook deliveries; refunds and disputes require support review.
 
 For preview only, set `VITE_ENABLE_PRO_PREVIEW=true` when building/serving. Plans then offers an explicit free Pro preview, clearly distinguished from a paid subscription. Ordinary production builds disable it.
+
+### Max capture
+
+Max can scan up to 50 ordered page photos or one chapter PDF locally (including OCR for image-only pages), record a lecture, or make notes from a public YouTube lesson. Students review the notes before saving or generating practice. Live browser transcription, where supported, and pasted transcripts do not require hosted capture.
+
+For hosted audio and video analysis, apply `scripts/max-capture.sql` to the database in `CRAMLY_DATABASE_URL`, set the server-only `CRAMLY_CAPTURE_GEMINI_KEY` to a Gemini API key and redeploy. Do not prefix it with `VITE_`. The endpoint checks the Max entitlement before reading media. Each verified account gets four hosted attempts per UTC day; each is capped at 128,000 input tokens and 4,096 output tokens. The quota table stores only the account hash, date and attempt count. Hosted capture sends the chosen link or audio to Gemini; Cramly does not store these inputs server-side.

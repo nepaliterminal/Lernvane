@@ -11,26 +11,38 @@
     "serve": "node server/serve.mjs",
     "check": "tsc --noEmit",
     "format": "prettier --write src server api proxy.js vercel.json index.html vite.config.js tsconfig.json public/manifest.webmanifest test/learning.test.js test/security.test.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "test:worker": "node --test test-worker/*.test.js"
   },
   "dependencies": {
+    "@neondatabase/serverless": "1.1.0",
     "@tesseract.js-data/eng": "1.0.0",
     "@vercel/functions": "^2.2.13",
+    "github-slugger": "2.0.0",
     "jose": "^6.0.11",
     "lucide-react": "^0.468.0",
     "pdfjs-dist": "^4.10.38",
     "pg": "8.16.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
+    "remark-parse": "11.0.0",
+    "remark-stringify": "11.0.0",
     "stripe": "18.5.0",
-    "tesseract.js": "6.0.1"
+    "tesseract.js": "6.0.1",
+    "unified": "11.0.5",
+    "unist-util-visit": "5.2.0"
   },
   "devDependencies": {
+    "@types/hast": "3.0.5",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
     "prettier": "^3.6.2",
+    "react-test-renderer": "18.3.1",
     "typescript": "^5.7.3",
-    "vite": "^6.4.1"
+    "vite": "^6.4.1",
+    "wrangler": "4.156.2"
   }
 }

@@ -7,6 +7,7 @@ import React, {
   useState,
 } from "react";
 import { createRoot } from "react-dom/client";
+import AnswerMarkdown from "./AnswerMarkdown";
 import {
   ArrowUpRight,
   ArrowRight,
@@ -77,26 +78,37 @@ import {
   recentNotes,
   recordAIUse,
   remaining,
-  requiredFinal,
   revisionSchedule,
 } from "./learning.js";
 import { AISettings, defaultSettings, priority, studyAI, textAI } from "./ai";
 import { FIREBASE_CONFIG } from "../docs/firebase-config.js";
 import { isPro, exportCSV } from "../docs/study-data.js";
-import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { readStudyFile } from "./studyFile";
 import "./styles.css";
 import Admin from "./Admin";
 import ProDesk from "./ProDesk";
+import GradeOutlook from "./GradeOutlook";
+import MaxDesk, { MaxBackground } from "./MaxDesk";
+import { createToolExitGuard } from "./maxTools";
 import { plannerCalendar } from "./plannerCalendar";
+import ExamCountdowns from "./ExamCountdowns";
 import RecallPractice from "./RecallPractice";
 import { importClassicDecks } from "./classicImport";
 import { noteSearch } from "./noteSearch";
+import { removeNote, undoNoteDeletion, type RemovedNote } from "./noteDeletion";
+import { createQuizExitGuard } from "./quizExit";
+import { appendNoteFile } from "./noteImport";
+import { withSessionIds } from "./session-history.js";
 import { invalidBackupSection } from "./backup";
-import { moveAssignment } from "./planner.js";
+import { moveAssignment, shiftPlannerMonth } from "./planner.js";
 import WrittenRecall from "./WrittenRecall";
 import PracticeSheet from "./PracticeSheet";
+import CardMatch from "./CardMatch";
 import QuizDebrief from "./QuizDebrief";
 import PhotoStudy from "./PhotoStudy";
+import FocusReader from "./FocusReader";
+import FocusRoom from "./FocusRoom";
+import { blankSelection, addClozeCard } from "./clozeCard";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
@@ -129,8 +141,8 @@ type Field = {
   value?: string | number;
   options?: { value: string; label: string }[];
   required?: boolean;
-  min?: number;
-  max?: number;
+  min?: number | string;
+  max?: number | string;
 };
 type FormSpec = {
   title: string;
@@ -142,6 +154,8 @@ type Usage = Record<string, Record<string, number>>;
 const AI_USAGE_KEY = "cramly:ai-usage";
 type StudyDestination = { noteId?: string; day?: string; subject: string };
 type Context = {
+  quizExit: ReturnType<typeof createQuizExitGuard>;
+  addNoteFile: (id: string, text: string) => void;
   wallet: ReturnType<typeof useCrams>["wallet"];
   walletAction: ReturnType<typeof useCrams>["act"];
   reward: (
@@ -154,6 +168,7 @@ type Context = {
   set: (fn: (s: State) => State) => void;
   onFocusElapsed: (deadline: number, time: number) => void;
   pro: boolean;
+  max: boolean;
   preview: boolean;
   setPreview: (v: boolean) => void;
   go: (p: string, destination?: StudyDestination) => void;
@@ -341,6 +356,8 @@ function App() {
     key,
   });
   const identity = workspace.current;
+  const [quizExit] = useState(createQuizExitGuard);
+  const [toolExit] = useState(createToolExitGuard);
   const [s, rawSet] = useState<State>(() => restore("cramly:workspace:guest"));
   const [page, setPage] = useState(
     new URLSearchParams(location.search).has("crams")
@@ -419,6 +436,7 @@ function App() {
   );
   const [verifiedRemote, setVerifiedRemote] = useState(false);
   const [billingEnabled, setBillingEnabled] = useState(false);
+  const [maxCheckout, setMaxCheckout] = useState(false);
   const [cramsEnabled, setCramsEnabled] = useState(false);
   const billingUser =
     account && account.uid === authSDK?.instance.currentUser?.uid
@@ -451,6 +469,7 @@ function App() {
         const result = await response.json();
         if (!live || !result.configured) return;
         setBillingEnabled(!!result.billingEnabled);
+        setMaxCheckout(!!result.maxCheckoutEnabled);
         setCramsEnabled(!!result.cramsEnabled);
         if (!result.site) {
           location.reload();
@@ -478,6 +497,7 @@ function App() {
       import.meta.env.VITE_ENABLE_PRO_PREVIEW === "true",
   );
   const [now, setNow] = useState(Date.now());
+  const max = billing?.plan === "max" && billing.expiresAt > now;
   const pro =
     (isPro(access, now) && (!access?.remote || verifiedRemote)) ||
     (billing?.expiresAt ?? 0) > now ||
@@ -497,13 +517,15 @@ function App() {
   );
   const go = useCallback(
     (next: string, target?: StudyDestination) => {
+      if (next !== "Quizzes" && !quizExit.canLeave()) return;
+      if (next !== "Max desk" && !toolExit.canLeave()) return;
       setDestination(target);
       setPage(next);
       if (pro || window.matchMedia("(max-width: 800px)").matches) {
         window.scrollTo(0, 0);
       }
     },
-    [pro],
+    [pro, quizExit, toolExit],
   );
   const set = useCallback(
     (fn: (s: State) => State) =>
@@ -656,6 +678,7 @@ function App() {
       );
       return;
     }
+    if (!quizExit.canLeave()) return;
     setAuthBusy(true);
     try {
       await authSDK.signInWithPopup(
@@ -663,7 +686,7 @@ function App() {
         new authSDK.GoogleAuthProvider(),
       );
       notify(
-        "Signed in. This account’s workspace is stored on this device, not synced.",
+        "Signed in. This device’s workspace is ready.",
       );
     } catch {
       notify(
@@ -674,10 +697,11 @@ function App() {
     }
   }
   function remainingAI(kind: string) {
-    return remaining(usage, aiAllowance(kind, pro, account?.uid));
+    return remaining(usage, aiAllowance(kind, pro, account?.uid, max));
   }
   function reserve(kind: string) {
-    const allowance = aiAllowance(kind, pro, account?.uid);
+    const allowance = aiAllowance(kind, pro, account?.uid, max);
+    if (!Number.isFinite(allowance.limit)) return async () => {};
     const { counter } = allowance;
     const pending = reservations.current;
     const left = remaining(latestUsage.current, allowance);
@@ -882,6 +906,17 @@ function App() {
   }
   const displayName = account?.name.split(" ")[0] || s.name.trim() || "friend";
   const ctx = {
+    quizExit,
+    addNoteFile: (id: string, text: string) => {
+      rawSet((current) => {
+        if (workspace.current !== identity) return current;
+        const result = appendNoteFile(
+          current, id, text, today(), Date.now(), persist,
+        );
+        if (result.message) notify(result.message);
+        return result.state;
+      });
+    },
     wallet: crams.wallet,
     reward,
     walletAction: crams.act,
@@ -893,6 +928,7 @@ function App() {
     set,
     onFocusElapsed,
     pro,
+    max,
     preview,
     setPreview: (v: boolean) => {
       setPreview(v);
@@ -909,7 +945,24 @@ function App() {
     runAI,
     makeSet,
   };
+  function restoreBackup(next: State) {
+    if (workspace.current !== identity || !confirm("Replace this account’s workspace on this device with the backup?")) return;
+    const outcome = replaceWorkspace(workspace, identity, next);
+    if (outcome === "stale") return;
+    if (outcome !== "saved") {
+      notify(outcome === "conflict"
+        ? "Backup not restored: another tab changed this workspace. Export your current work before reloading."
+        : "Backup not restored: storage is full or unavailable. Your current workspace is unchanged.");
+      return;
+    }
+    rawSet(next);
+    setSubject("all");
+    setDestination(undefined);
+    notify("Backup restored.");
+  }
+  const maxProps = max && billingUser ? {s, set, restoreBackup, subject, settings, runAI, makeSet, notify, go, toolExit, user: billingUser} : null;
   const views: Record<string, React.ReactNode> = {
+    "Max desk": maxProps ? <MaxDesk {...maxProps} /> : <button onClick={() => go("Plans")}>Explore Cramly Max</button>,
     Overview: (
       <Overview
         openStep={(page, day) => {
@@ -930,6 +983,7 @@ function App() {
       <>
         <Crams
           crams={crams}
+          max={max}
           enabled={cramsEnabled}
           signedIn={!!billingUser}
           signIn={signIn}
@@ -950,15 +1004,17 @@ function App() {
       <Plans
         access={isPro(billing, now) ? billing : access}
         billingEnabled={billingEnabled}
+        maxCheckout={maxCheckout}
         managed={!!billing?.managed}
         billingLoading={!!billingUser && !billing}
         billingError={billing?.error}
         signedIn={!!billingUser}
-        startBilling={async () => {
+        startBilling={async (plan) => {
           if (!billingUser) return signIn();
           const { url } = await billingRequest(
             billing?.managed ? "portal" : "checkout",
             billingUser,
+            plan,
           );
           if (authSDK.instance.currentUser?.uid === billingUser.uid)
             location.assign(url);
@@ -971,26 +1027,8 @@ function App() {
     ),
     Settings: (
       <Preferences
-        restoreBackup={(next) => {
-          if (
-            workspace.current !== identity ||
-            !confirm("Replace this account’s workspace on this device with the backup?")
-          ) return;
-          const outcome = replaceWorkspace(workspace, identity, next);
-          if (outcome === "stale") return;
-          if (outcome !== "saved") {
-            notify(
-              outcome === "conflict"
-                ? "Backup not restored: another tab changed this workspace. Export your current work before reloading."
-                : "Backup not restored: storage is full or unavailable. Your current workspace is unchanged.",
-            );
-            return;
-          }
-          rawSet(next);
-          setSubject("all");
-          setDestination(undefined);
-          notify("Backup restored.");
-        }}
+        uid={account?.uid ?? "guest"}
+        restoreBackup={restoreBackup}
         clearWorkspace={async () => {
           const clear = () => {
             if (workspace.current !== identity) return;
@@ -1018,10 +1056,11 @@ function App() {
   };
   return (
     <Ctx.Provider key={key} value={ctx}>
+      {maxProps && <MaxBackground {...maxProps} />}
       <a className="skip-link" href="#main">
         Skip to study workspace
       </a>
-      <div className={pro ? "app-shell pro-workspace" : "app-shell"}>
+      <div className={max ? "app-shell pro-workspace max-workspace" : pro ? "app-shell pro-workspace" : "app-shell"}>
         <aside
           ref={drawer}
           id="workspace-navigation"
@@ -1044,7 +1083,7 @@ function App() {
               <BookOpen size={22} />
             </span>
             Cramly<span className="brand-dot">.</span>
-            {pro && <span className="pro-brand-seal">Pro</span>}
+            {pro && <span className="pro-brand-seal">{max ? "Max" : "Pro"}</span>}
           </a>
           <div className="mobile-tools-heading">
             <h2 id="mobile-tools-title">Study tools</h2>
@@ -1054,6 +1093,9 @@ function App() {
           </button>
           <div className="workspace-label">YOUR WORKSPACE</div>
           <nav aria-label="Study tools">
+            {max && <button className={"nav-item" + (page === "Max desk" ? " active" : "")}
+              aria-current={page === "Max desk" ? "page" : undefined}
+              onClick={() => {go("Max desk"); setMobile(false);}}><Star size={19}/>Max desk</button>}
             {nav.map(([label, Icon]) => (
               <button
                 key={label}
@@ -1076,7 +1118,7 @@ function App() {
           </nav>
           <div className="sidebar-bottom">
             <div className="upgrade-card">
-              <span className="tiny-caps">Cramly Pro</span>
+              <span className="tiny-caps">{max ? "Cramly Max" : "Cramly Pro"}</span>
               <h3>
                 {pro ? "Your study desk" : "Practice for your next exam."}
               </h3>
@@ -1087,7 +1129,7 @@ function App() {
               </p>
               <button
                 onClick={() => {
-                  go(pro ? "Overview" : "Plans");
+                  go(max ? "Max desk" : pro ? "Overview" : "Plans");
                   setMobile(false);
                 }}
               >
@@ -1109,7 +1151,7 @@ function App() {
               <div>
                 <strong>{account ? displayName : "Your workspace"}</strong>
                 <span>
-                  {preview ? "Pro preview" : pro ? "Pro plan" : "Free plan"} ·
+                  {max ? "Max plan" : preview ? "Pro preview" : pro ? "Pro plan" : "Free plan"} ·
                   on this device
                 </span>
               </div>
@@ -1120,6 +1162,7 @@ function App() {
                 onClick={
                   account
                     ? async () => {
+                        if (!quizExit.canLeave() || !toolExit.canLeave()) return;
                         try {
                           await authSDK.signOut(authSDK.instance);
                           notify("Signed out.");
@@ -1192,7 +1235,7 @@ function App() {
               </button>
               <button className="plan-pill" onClick={() => go("Plans")}>
                 {pro && <Compass size={15} aria-hidden="true" />}
-                {preview ? "Pro preview" : pro ? "Pro" : "Free plan"}
+                {max ? "Max" : preview ? "Pro preview" : pro ? "Pro" : "Free plan"}
               </button>
             </div>
           </header>
@@ -1244,7 +1287,8 @@ function App() {
                           "Ask a question, review a draft or work from your notes.",
                         "Mistake bank":
                           "Revisit missed questions and check your understanding.",
-                        Plans: "Compare Free and Pro study tools.",
+                        Plans: "Compare Free, Pro and Max study tools.",
+                        "Max desk": "Open your Max tools and early-access releases.",
                         Crams:
                           "Earn by studying, spend on your workspace or top up.",
                         Settings:
@@ -1260,6 +1304,7 @@ function App() {
                 "Quizzes",
                 "Planner",
                 "Insights",
+                "Max desk",
               ].includes(page) ||
               (pro && page === "Mistake bank") ? (
                 <label className="subject-filter">
@@ -1282,7 +1327,7 @@ function App() {
                 </label>
               ) : null}
             </div>
-            {preview && (
+            {preview && !max && (
               <div className="notice">
                 You’re trying Pro tools for free in this preview. This is not a
                 paid subscription.
@@ -2000,8 +2045,89 @@ function Subjects() {
     </>
   );
 }
+function ClozeFromNote({
+  editor,
+  subjectId,
+}: {
+  editor: React.RefObject<HTMLTextAreaElement>;
+  subjectId: string;
+}) {
+  const { set, notify, s } = useApp();
+  const [draft, setDraft] = useState<ReturnType<typeof blankSelection>>(null);
+  function prepare() {
+    const el = editor.current;
+    if (!el) return;
+    const selection = blankSelection(
+      el.value,
+      el.selectionStart,
+      el.selectionEnd,
+    );
+    if (!selection) {
+      notify(
+        "Select the words to hide, leaving some context on the same line of your note.",
+      );
+      el.focus();
+      return;
+    }
+    setDraft(selection);
+  }
+  return (
+    <>
+      <button
+        onClick={prepare}
+        title="Select the words to hide in your note first"
+      >
+        Make fill-in card
+      </button>
+      {draft && (
+        <FormDialog
+          close={() => setDraft(null)}
+          spec={{
+            title: "Make a fill-in-the-blank card",
+            description:
+              "Check the question and answer before adding this card to " +
+              subjectName(s, subjectId) +
+              ". Your note stays unchanged.",
+            fields: [
+              {
+                name: "front",
+                label: "Question",
+                type: "textarea",
+                value: draft.front,
+              },
+              {
+                name: "back",
+                label: "Answer",
+                type: "textarea",
+                value: draft.back,
+              },
+            ],
+            save: (d) =>
+              new Promise<string | void>((resolve) => {
+                const card = {
+                  id: uid(),
+                  subject: subjectId,
+                  front: d.front.trim(),
+                  back: d.back.trim(),
+                  due: today(),
+                  interval: 0,
+                  reviews: 0,
+                };
+                set((old) => {
+                  const result = addClozeCard(old, card);
+                  resolve(result.error);
+                  return result.state;
+                });
+              }),
+          }}
+        />
+      )}
+    </>
+  );
+}
 function Notes({ initialId }: { initialId: string }) {
   const {
+    addNoteFile,
     s,
     saveLabel,
     set,
@@ -2018,7 +2144,39 @@ function Notes({ initialId }: { initialId: string }) {
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState("");
   const [editing, setEditing] = useState(false);
+  const [removed, setRemoved] = useState<RemovedNote | null>(null);
+  const bodyEditor = useRef<HTMLTextAreaElement>(null);
   const { matches: notes, note } = noteSearch(s.notes, subject, search, selected, editing);
+  async function deleteNote() {
+    if (
+      !note ||
+      !confirm("Delete this note? You can undo your last deletion until you leave Notes.")
+    ) return;
+    const deleted = await new Promise<RemovedNote | null>((resolve) => {
+      set((current) => {
+        const result = removeNote(current, note.id);
+        resolve(result.removed);
+        return result.state;
+      });
+    });
+    if (deleted) setRemoved(deleted);
+  }
+  async function undoDelete() {
+    if (!removed) return;
+    const error = await new Promise<string | null>((resolve) => {
+      set((current) => {
+        const result = undoNoteDeletion(current, removed);
+        resolve(result.error);
+        return result.state;
+      });
+    });
+    setRemoved(null);
+    if (error) return notify(error);
+    if (subject !== "all" && subject !== removed.note.subject) setSubject("all");
+    select(removed.note.id);
+    setSearch("");
+    setEditing(false);
+  }
   function edit(field: "title" | "body", value: string) {
     if (!note) return;
     select(note.id);
@@ -2142,51 +2300,11 @@ function Notes({ initialId }: { initialId: string }) {
       notify("Create a note first.");
       return;
     }
-    if (file.size > 10 * 1024 * 1024) {
-      notify("Choose a file under 10 MB.");
-      return;
-    }
     setBusy("upload");
     try {
-      let body = "";
-      if (file.name.toLowerCase().endsWith(".pdf")) {
-        if (!pro) throw Error("PDF and textbook upload requires Pro.");
-        const pdfjs = await import("pdfjs-dist");
-        pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
-        const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() })
-          .promise;
-        if (doc.numPages > 200) throw Error("Choose a PDF of up to 200 pages.");
-        for (let i = 1; i <= doc.numPages; i++) {
-          const page = await doc.getPage(i);
-          const content = await page.getTextContent();
-          body += content.items.map((x: any) => x.str || "").join(" ") + "\n\n";
-        }
-        await doc.destroy();
-        if (!body.trim())
-          throw Error(
-            "This PDF has no selectable text. For a single page, use Scan a page with a photo instead.",
-          );
-      } else if (/\.(txt|md)$/i.test(file.name)) {
-        body = await file.text();
-      } else throw Error("Choose a .txt, .md or .pdf file.");
-      if (body.length > 150000)
-        throw Error(
-          "This file is too long. Import a chapter under 150,000 characters.",
-        );
-      set((old) => ({
-        ...old,
-        notes: old.notes.map((n) =>
-          n.id === note.id
-            ? {
-                ...n,
-                body: n.body + (n.body ? "\n\n" : "") + body,
-                updated: today(),
-                editedAt: Date.now(),
-              }
-            : n,
-        ),
-      }));
-      notify("File added to your note.");
+      if (/\.pdf$/i.test(file.name) && !pro) throw Error("PDF and textbook upload requires Pro.");
+      const body = await readStudyFile(file);
+      addNoteFile(note.id, body);
     } catch (e) {
       notify((e as Error).message);
     } finally {
@@ -2213,6 +2331,13 @@ function Notes({ initialId }: { initialId: string }) {
           New note
         </button>
       </div>
+      {removed && (
+        <div className="notice row wrap">
+          <span role="status">Note deleted.</span>
+          <button onClick={undoDelete}>Undo delete</button>
+          <button onClick={() => setRemoved(null)}>Dismiss</button>
+        </div>
+      )}
       <div className="notes-layout">
         <div className="note-list">
           {notes.map((n) => (
@@ -2260,6 +2385,7 @@ function Notes({ initialId }: { initialId: string }) {
               />
             )}
             <textarea
+              ref={bodyEditor}
               className="note-body"
               aria-label="Note content"
               placeholder="Start with what you know. The rest will follow."
@@ -2267,6 +2393,8 @@ function Notes({ initialId }: { initialId: string }) {
               onChange={(e) => edit("body", e.target.value)}
             />
             <div className="note-tools">
+              {pro && <FocusReader key={note.id} note={note} />}
+              {pro && <ClozeFromNote key={"cloze:" + note.id} editor={bodyEditor} subjectId={note.subject} />}
               <label className="button">
                 <Upload size={15} />
                 {busy === "upload" ? "Reading…" : "Import file"}
@@ -2305,13 +2433,7 @@ function Notes({ initialId }: { initialId: string }) {
               <button
                 className="icon-button danger"
                 aria-label="Delete note"
-                onClick={() => {
-                  if (confirm("Delete this note?"))
-                    set((old) => ({
-                      ...old,
-                      notes: old.notes.filter((n) => n.id !== note.id),
-                    }));
-                }}
+                onClick={deleteNote}
               >
                 <Trash2 size={16} />
               </button>
@@ -2362,6 +2484,7 @@ function Studio() {
     set,
     subject,
     pro,
+    max,
     notify,
     runAI,
     makeSet,
@@ -2549,7 +2672,11 @@ function Studio() {
                       }
                     >
                       <strong>{c.role}</strong>
-                      <p>{c.text}</p>
+                      {c.role === "You" ? (
+                        <p>{c.text}</p>
+                      ) : (
+                        <AnswerMarkdown>{c.text}</AnswerMarkdown>
+                      )}
                     </div>
                   ))}
                   {busy && <TypingIndicator />}
@@ -2589,8 +2716,7 @@ function Studio() {
               )}
               <div className="toolbar">
                 <span className="muted small">
-                  {remainingAI(tool === "practice" ? "quiz" : tool)}{" "}
-                  {tool === "tutor" ? "messages" : "requests"} left today
+                  {max ? "Unlimited with Max" : `${remainingAI(tool === "practice" ? "quiz" : tool)} ${tool === "tutor" ? "messages" : "requests"} left today`}
                 </span>
                 <button className="primary" disabled={busy} onClick={run}>
                   <MessageCircle size={16} />
@@ -2607,7 +2733,7 @@ function Studio() {
               </div>
               {output && (
                 <div className="ai-output" aria-live="polite">
-                  {output}
+                  <AnswerMarkdown>{output}</AnswerMarkdown>
                 </div>
               )}
               {busy && tool !== "tutor" && (
@@ -2645,7 +2771,7 @@ function Studio() {
             </div>
           </Section>
           <div className="notice small">
-            {pro
+            {max ? "Max has no daily Cramly AI cap. Provider limits still apply." : pro
               ? `Pro fair use: 100 quiz generations, ${TUTOR_MESSAGES_PER_DAY.pro} tutor messages and 100 requests per other tool daily. Pro requests go first in this browser’s processing queue.`
               : `Free: 5 AI study sets and ${TUTOR_MESSAGES_PER_DAY.free} tutor messages daily. Local generation does not use your AI allowance.`}
           </div>
@@ -2666,7 +2792,9 @@ function Studio() {
                     {subjectName(s, g.subject)} · {dateLabel(g.updated)}
                   </span>
                 </summary>
-                <div className="ai-output">{g.body}</div>
+                <div className="ai-output">
+                  <AnswerMarkdown>{g.body}</AnswerMarkdown>
+                </div>
                 <div className="row">
                   <button onClick={() => downloadNote(g)}>
                     <Download size={15} />
@@ -2737,6 +2865,7 @@ function Plans({
   access,
   setAccess,
   billingEnabled,
+  maxCheckout,
   managed,
   billingLoading,
   billingError,
@@ -2746,15 +2875,22 @@ function Plans({
   access: any;
   setAccess: (v: any) => void;
   billingEnabled: boolean;
+  maxCheckout: boolean;
   managed: boolean;
   signedIn: boolean;
   billingLoading: boolean;
   billingError?: string;
-  startBilling: () => Promise<void>;
+  startBilling: (plan: "max" | "pro") => Promise<void>;
 }) {
-  const { pro, preview, setPreview, notify } = useApp();
+  const { pro, max, preview, setPreview, notify } = useApp();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  async function bill(plan: "max" | "pro") {
+    setBusy(true);
+    try { await startBilling(plan); }
+    catch (e) { notify((e as Error).message); }
+    finally { setBusy(false); }
+  }
   async function unlock(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -2781,15 +2917,15 @@ function Plans({
   return (
     <>
       <div className="pricing-intro">
-        <span className="tiny-caps">Free and Pro</span>
+        <span className="tiny-caps">Free · Pro · Max</span>
         <h2>
           Your study tools,
           <br />
-          <em>with or without Pro.</em>
+          <em>at your own pace.</em>
         </h2>
-        <p>Keep the essentials free or compare the additional Pro tools.</p>
+        <p>Start with the essentials, add guided practice, or study without daily AI caps.</p>
       </div>
-      <div className="pricing-grid">
+      <div className="pricing-grid max-plans">
         <section className="pricing-card">
           <Tag>Free forever</Tag>
           <h2>Free</h2>
@@ -2824,16 +2960,7 @@ function Plans({
             disabled={
               !billingEnabled || busy || billingLoading || (!managed && pro)
             }
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await startBilling();
-              } catch (e) {
-                notify((e as Error).message);
-              } finally {
-                setBusy(false);
-              }
-            }}
+            onClick={() => bill("pro")}
           >
             {managed
               ? "Manage subscription"
@@ -2864,6 +2991,19 @@ function Plans({
               </li>
             ))}
           </ul>
+        </section>
+        <section className="pricing-card max-price">
+          <span className="tiny-caps">Black &amp; gold edition</span>
+          <h2>Cramly Max</h2>
+          <div className="price">$11.99<span>/ month</span></div>
+          <p>Keep asking, keep practicing. Your tutor and quizzes have no daily Cramly cap.</p>
+          <button className="primary wide" onClick={() => bill("max")}
+            disabled={busy || billingLoading || !billingEnabled || (!maxCheckout && !max)}>
+            {!billingEnabled || (!maxCheckout && !max) ? "Max checkout unavailable" : billingLoading ? "Checking subscription…" : managed ? max ? "Manage Max subscription" : "Change plan in Stripe" : signedIn ? "Subscribe to Max" : "Sign in for Max"}
+          </button>
+          <p className="small">Billed monthly until canceled. Provider availability and limits still apply.</p>
+          <strong>Everything in Pro, plus:</strong>
+          <ul>{["Unlimited tutor messages and AI quiz generations", "Double crams on study rewards", "Black and gold Max desk and badge", "Early access to new Max tools", "Priority support from the Cramly owner"].map(f => <li key={f}><Check size={15}/>{f}</li>)}</ul>
         </section>
       </div>
       <div className="grid-two">
@@ -2929,9 +3069,11 @@ function Plans({
   );
 }
 function Preferences({
+  uid,
   clearWorkspace,
   restoreBackup,
 }: {
+  uid: string;
   clearWorkspace: () => void;
   restoreBackup: (next: State) => void;
 }) {
@@ -3089,17 +3231,16 @@ function Preferences({
       </Section>
       <Section title="Your work stays yours">
         <p className="muted">
-          Workspaces are stored locally, separated by Google account on this
-          device. They are not synced or backed up in the cloud. Clearing
-          browser data removes your work and Pro access. Export a backup
-          regularly.
+          Workspaces are saved on this device, separately for each Google
+          account. Export a file backup before clearing browser data. Max
+          members can also save and restore private cloud backups in the Max workspace.
         </p>
         <div className="row wrap">
           <button
             onClick={() =>
               saveFile(
                 "cramly-backup-" + today() + ".json",
-                JSON.stringify(withoutTimer(s), null, 2),
+                JSON.stringify(withoutTimer(withSessionIds(s, uid)), null, 2),
                 "application/json",
               )
             }
@@ -3359,6 +3500,7 @@ function Flashcards() {
                 <Printer size={16} aria-hidden="true" /> Practice sheet
               </button>
             )}
+            {pro && <CardMatch key={subject + ":" + all} cards={cards} />}
             {pro && written ? (
               <WrittenRecall
                 key={JSON.stringify([
@@ -3459,7 +3601,7 @@ function Flashcards() {
   );
 }
 function Quizzes() {
-  const { s, set, subject, pro, form, notify, go, wallet, walletAction } =
+  const { s, set, subject, pro, form, notify, go, wallet, walletAction, quizExit } =
     useApp();
   const [active, setActive] = useState<{
     quiz: Quiz;
@@ -3597,8 +3739,7 @@ function Quizzes() {
         {...active}
         finish={(answers) => complete(active.quiz, answers)}
         cancel={() => {
-          if (confirm("Leave this quiz? Your answers will not be saved."))
-            setActive(null);
+          if (quizExit.canLeave()) setActive(null);
         }}
       />
     );
@@ -3801,6 +3942,11 @@ function QuizRunner({
     quiz.questions.map(() => null),
   );
   const [checked, check] = useState(false);
+  const { quizExit } = useApp();
+  const hasProgress = exam || answers.some((answer) => answer !== null);
+  useEffect(() => {
+    if (hasProgress) return quizExit.protect();
+  }, [quizExit, hasProgress]);
   const [seconds, setSeconds] = useState(minutes * 60);
   const deadline = useRef(Date.now() + minutes * 60000);
   const done = useRef(false);
@@ -3915,12 +4061,10 @@ function QuizRunner({
   );
 }
 function Planner({ initialDay = today() }: { initialDay?: string }) {
-  const { s, set, subject, pro, form, notify } = useApp();
-  const [month, setMonth] = useState(() => {
-    const start = new Date(initialDay + "T12:00:00");
-    return new Date(start.getFullYear(), start.getMonth(), 1);
-  });
+  const { s, set, subject, pro, form, notify, go } = useApp();
   const [day, choose] = useState(initialDay);
+  const month = new Date(day + "T12:00:00");
+  month.setDate(1);
   const events = s.assignments.filter(
     (a) => subject === "all" || a.subject === subject,
   );
@@ -3955,26 +4099,43 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
           });
         });
         if (error) return error;
-        const date = new Date(due + "T12:00:00");
-        setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
         choose(due);
       },
     });
   }
-  function add(plan = false) {
+  function add(plan = false, exam?: Subject) {
     if (!s.subjects.length) {
       notify("Create a subject first.");
       return;
     }
     form({
-      title: plan ? "Plan a study session" : "Add to your planner",
+      title: exam
+        ? "Plan revision for " + exam.name
+        : plan
+          ? "Plan a study session"
+          : "Add to your planner",
+      description: exam
+        ? "Choose a date from today through the subject exam on " +
+          exam.exam +
+          "."
+        : undefined,
       fields: [
         {
           name: "title",
           label: plan ? "Session intention" : "Assignment or event",
+          value: exam ? exam.name + " exam revision" : undefined,
         },
-        subjectField(s, subject === "all" ? undefined : subject),
-        { name: "date", label: "Date", type: "date", value: day },
+        ...(exam
+          ? []
+          : [subjectField(s, subject === "all" ? undefined : subject)]),
+        {
+          name: "date",
+          label: "Date",
+          type: "date",
+          value: exam ? today() : day,
+          min: exam ? today() : undefined,
+          max: exam?.exam,
+        },
         ...(plan
           ? [
               {
@@ -3996,7 +4157,9 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
               },
             ]),
       ],
-      save: (d) =>
+      save: async (d) => {
+        if (exam && (d.date < today() || d.date > exam.exam))
+          return "Choose a revision date from today through the exam.";
         set((old) =>
           plan
             ? {
@@ -4006,7 +4169,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                   {
                     id: uid(),
                     title: d.title,
-                    subject: d.subject,
+                    subject: exam?.id ?? d.subject,
                     date: d.date,
                     minutes: Number(d.minutes),
                     done: false,
@@ -4027,7 +4190,9 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                   },
                 ],
               },
-        ),
+        );
+        choose(d.date);
+      },
     });
   }
   return (
@@ -4039,6 +4204,17 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
           New assignment
         </button>
       </div>
+      {pro && (
+        <ExamCountdowns
+          subjects={s.subjects.filter(
+            (x) => subject === "all" || x.id === subject,
+          )}
+          plans={plans}
+          today={today()}
+          plan={(exam) => add(true, exam)}
+          openSubjects={() => go("Subjects")}
+        />
+      )}
       <div className="planner-layout">
         <Section
           title={month.toLocaleDateString(undefined, {
@@ -4051,34 +4227,17 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                 className="icon-button"
                 aria-label="Previous month"
                 onClick={() =>
-                  setMonth(
-                    new Date(month.getFullYear(), month.getMonth() - 1, 1),
-                  )
+                  choose((current) => shiftPlannerMonth(current, -1))
                 }
               >
                 <ChevronLeft size={18} />
               </button>
-              <button
-                onClick={() => {
-                  setMonth(
-                    new Date(
-                      new Date().getFullYear(),
-                      new Date().getMonth(),
-                      1,
-                    ),
-                  );
-                  choose(today());
-                }}
-              >
-                Today
-              </button>
+              <button onClick={() => choose(today())}>Today</button>
               <button
                 className="icon-button"
                 aria-label="Next month"
                 onClick={() =>
-                  setMonth(
-                    new Date(month.getFullYear(), month.getMonth() + 1, 1),
-                  )
+                  choose((current) => shiftPlannerMonth(current, 1))
                 }
               >
                 <ChevronRight size={18} />
@@ -4114,6 +4273,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                     (date === today() ? "today" : "")
                   }
                   onClick={() => choose(date)}
+                  aria-pressed={date === day}
                   aria-label={date + ", " + items.length + " events"}
                 >
                   <strong>{i + 1}</strong>
@@ -4281,9 +4441,9 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
             </button>
           </div>
           <p className="muted">
-            Export unfinished assignments and sessions from today onward.
-            The file uses your subject filter and imports as all-day events.
-            Later changes won’t sync.
+            Export unfinished assignments and sessions from today onward. The
+            file uses your subject filter and imports as all-day events. Later
+            changes won’t sync.
           </p>
           <button
             onClick={() => {
@@ -4359,7 +4519,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
   );
 }
 function Focus() {
-  const { s, set, onFocusElapsed, reward } = useApp();
+  const { s, set, onFocusElapsed, reward, pro, saveLabel } = useApp();
   const pendingStart = useRef<string | null>(null);
   const [starting, setStarting] = useState(false);
   const timer: NonNullable<State["focusTimer"]> = s.focusTimer ?? idleTimer();
@@ -4408,6 +4568,16 @@ function Focus() {
       focusTimer: toggleTimer(rewardId ? { ...timer, rewardId } : timer, time),
     }));
   }
+  const timerControl = (
+    <button className="primary" disabled={starting} onClick={toggle}>
+      {deadline ? <Pause size={18} /> : <Play size={18} />}{" "}
+      {starting ? "Starting…" : deadline
+        ? "Pause"
+        : timer.remainingMs > 0 && timer.remainingMs < duration * 60_000
+          ? "Resume"
+          : "Start " + (mode === "focus" ? "focusing" : "break")}
+    </button>
+  );
   return (
     <div className="focus-layout">
       <section className="focus-card">
@@ -4448,19 +4618,10 @@ function Focus() {
           >
             <RotateCcw size={20} />
           </button>
-          <button
-            className="primary"
-            disabled={starting}
-            onClick={toggle}
-          >
-            {deadline ? <Pause size={18} /> : <Play size={18} />}{" "}
-            {starting ? "Starting…" : deadline
-              ? "Pause"
-              : timer.remainingMs > 0 && timer.remainingMs < duration * 60_000
-                ? "Resume"
-                : "Start " + (mode === "focus" ? "focusing" : "break")}
-          </button>
+          {timerControl}
         </div>
+        {pro && <FocusRoom mode={mode} duration={duration} seconds={seconds}
+          subject={s.subjects.find((item) => item.id === sub)?.name} saveLabel={saveLabel} control={timerControl} />}
         <div className="row center">
           {(mode === "focus" ? [15, 25, 50] : [5, 10, 15]).map((n) => (
             <button
@@ -4672,7 +4833,7 @@ function Mistakes() {
 function Insights() {
   const { s, set, subject, pro, form } = useApp();
   const [target, setTarget] = useState(85);
-  const [finalWeight, setFinalWeight] = useState(30);
+  const [finalWeight, setFinalWeight] = useState("30");
   const attempts = s.attempts.filter(
     (a) => subject === "all" || a.subject === subject,
   );
@@ -4688,7 +4849,6 @@ function Insights() {
   );
   const max = Math.max(s.goal, ...daily, 1);
   const avg = gradeAverage(grades);
-  const required = requiredFinal(grades, target, finalWeight);
   return (
     <>
       <div className="stat-grid">
@@ -4883,46 +5043,20 @@ function Insights() {
                   Remaining assessment weight (%)
                   <input
                     type="number"
-                    min="1"
+                    min="0"
                     max="100"
+                    step="any"
                     value={finalWeight}
-                    onChange={(e) =>
-                      setFinalWeight(
-                        Math.min(100, Math.max(1, Number(e.target.value))),
-                      )
-                    }
+                    onChange={(e) => setFinalWeight(e.target.value)}
                   />
                 </label>
-                <p className="prediction">
-                  {grades.length &&
-                  Math.abs(
-                    grades.reduce((n, g) => n + g.weight, 0) +
-                      finalWeight -
-                      100,
-                  ) < 0.01 ? (
-                    <>
-                      You need approximately{" "}
-                      <strong>{required.toFixed(1)}%</strong> on remaining work.
-                      {required > 100
-                        ? " This target is above the possible score range."
-                        : required < 0
-                          ? " Your entered grades already secure this target."
-                          : ""}
-                      <br />
-                      At your current average, the projected final grade is{" "}
-                      <strong>{avg.toFixed(1)}%</strong>.
-                    </>
-                  ) : (
-                    <>
-                      Enter completed grades whose weights add up to{" "}
-                      {100 - finalWeight}% to see this scenario.
-                    </>
-                  )}
-                </p>
-                <p className="muted small">
-                  Projection assumes your current average continues. Not an
-                  official grade.
-                </p>
+                <GradeOutlook
+                  key={subject}
+                  grades={grades}
+                  target={target}
+                  remaining={Number(finalWeight)}
+                  average={avg}
+                />
               </>
             )}
           </ProGate>

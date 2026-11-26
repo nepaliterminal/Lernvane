@@ -2,6 +2,7 @@ import { ArrowRight, ArrowUpRight, Compass } from "lucide-react";
 import { today, type State } from "./model";
 import { nextStudyStep, studyWeek } from "./studyBrief";
 import PracticeReport from "./PracticeReport";
+import ProToolkit from "./ProToolkit";
 import "./pro-desk.css";
 
 export default function ProDesk({
@@ -73,6 +74,7 @@ export default function ProDesk({
           </button>
         </div>
       </div>
+      <ProToolkit state={state} open={open} />
       <PracticeReport state={state} today={date} />
     </section>
   );

@@ -461,7 +461,7 @@ test("reopening a timer credits its finish date locally but claims crams against
   );
   const done = finishTimer(recovered, timer.deadline, reopen);
   assert.deepEqual(done.sessions, [
-    { date: localDay(new Date(timer.deadline)), minutes: 25 },
+    { id: "timer:" + timer.deadline, date: localDay(new Date(timer.deadline)), minutes: 25 },
   ]);
   assert.equal(done.pendingFocusReward, id);
   assert.equal(done.focusTimer.rewardId, undefined);
