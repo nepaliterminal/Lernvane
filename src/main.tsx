@@ -104,6 +104,7 @@ import { moveAssignment, shiftPlannerMonth } from "./planner.js";
 import WrittenRecall from "./WrittenRecall";
 import PracticeSheet from "./PracticeSheet";
 import CardMatch from "./CardMatch";
+import ReviewForecast from "./ReviewForecast";
 import QuizDebrief from "./QuizDebrief";
 import PhotoStudy from "./PhotoStudy";
 import FocusReader from "./FocusReader";
@@ -3466,6 +3467,13 @@ function Flashcards() {
         </div>
       </div>
       <div className="study-center" hidden={sheetOpen}>
+        {pro && (
+          <ReviewForecast
+            cards={s.cards}
+            subject={subject}
+            scope={subject === "all" ? "All subjects" : subjectName(s, subject)}
+          />
+        )}
         <div className="study-top">
           <Tag>
             {all && card
