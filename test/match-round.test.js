@@ -46,6 +46,15 @@ test("case and superscripts distinguish scientific units and formulae", () => {
   assert.deepEqual(ids(makeMatchRound(cards, () => 0.99).prompts), ids(cards));
 });
 
+test("multiline code keeps significant indentation but ignores line-ending style", () => {
+  const cards = [
+    pair("a", "Log only on success", "if ok:\n    send()\n    log()"),
+    pair("b", "Always log", "if ok:\n    send()\nlog()"),
+    pair("duplicate", "Always log", "if ok:\r\n    send()\r\nlog()"),
+  ];
+  assert.deepEqual(ids(makeMatchRound(cards, () => 0.99).prompts), ["a", "b"]);
+});
+
 test("Arabic presentation forms do not yield identical-looking answer choices", () => {
   const cards = [
     pair("a", "First", "\uFEFB"),

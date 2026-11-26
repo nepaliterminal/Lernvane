@@ -1,13 +1,16 @@
 import type { Card } from "./model";
 
 type Pair = Pick<Card, "id" | "front" | "back">;
-const normalized = (text: string) =>
-  text
+function normalized(text: string) {
+  const value = text
     // Unshape Arabic presentation forms, not case-sensitive units or exponents.
     .replace(/[\uFB50-\uFDFF\uFE70-\uFEFC]/gu, (form) => form.normalize("NFKC"))
     .normalize("NFC")
-    .trim()
-    .replace(/\s+/g, " ");
+    .replace(/\r\n?/g, "\n")
+    .replace(/\u00a0/g, " ")
+    .trimEnd();
+  return value.includes("\n") ? value : value.trimStart();
+}
 
 function shuffle<T>(items: T[], random: () => number) {
   const result = items.slice();
