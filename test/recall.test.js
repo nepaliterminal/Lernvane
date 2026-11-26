@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pickRecallRound, recallOptions } from "../src/recall.ts";
+import {
+  mistakeCardDraft,
+  pickRecallRound,
+  recallOptions,
+} from "../src/recall.ts";
 
 test("recall keeps original choices, recovering older entries only from matching quiz questions", () => {
   const item = { subject: "math", question: "Which is prime?", answer: "2" };
@@ -22,6 +26,24 @@ test("recall keeps original choices, recovering older entries only from matching
     "9",
     "2",
   ]);
+});
+
+test("review card drafts keep original choices in order and leave the source alone", () => {
+  const item = Object.freeze({
+    subject: "physics",
+    question: "Which unit measures power?",
+    answer: "W",
+    options: Object.freeze(["W", "J", "°C"]),
+    resolved: true,
+  });
+  assert.deepEqual(mistakeCardDraft(item, []), {
+    front: "Which unit measures power?\nA. W\nB. J\nC. °C",
+    back: "W",
+  });
+  assert.deepEqual(mistakeCardDraft({ ...item, options: undefined }, []), {
+    front: item.question,
+    back: item.answer,
+  });
 });
 
 test("recall draws at most five different unresolved entries without changing the bank", () => {

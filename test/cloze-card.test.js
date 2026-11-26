@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addClozeCard, blankSelection } from "../src/clozeCard.ts";
+import { addDraftCard, blankSelection } from "../src/cardDraft.ts";
 
 test("uses only the selected line and preserves Unicode selection offsets", () => {
   const body = "Earlier.\n☀️ The 🌾 plant uses light to grow.\nLater.";
@@ -29,17 +29,17 @@ test("card creation is additive and duplicate checks are scoped to the subject",
     cards: [],
     notes: [{ id: "n", body: "A word" }],
   };
-  const added = addClozeCard(state, card);
+  const added = addDraftCard(state, card);
   assert.equal(added.error, undefined);
   assert.deepEqual(added.state.cards, [card]);
   assert.equal(added.state.notes, state.notes);
   for (const changed of [{}, { back: " " }, { subject: "missing" }]) {
-    const result = addClozeCard(added.state, { ...card, ...changed });
+    const result = addDraftCard(added.state, { ...card, ...changed });
     assert.equal(result.state, added.state);
     assert.ok(result.error);
   }
   assert.equal(
-    addClozeCard(added.state, { ...card, id: "b", subject: "two" }).state.cards
+    addDraftCard(added.state, { ...card, id: "b", subject: "two" }).state.cards
       .length,
     2,
   );

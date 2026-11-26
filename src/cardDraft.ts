@@ -12,7 +12,7 @@ export function blankSelection(text: string, start: number, end: number) {
   return { front: (before + "____" + after).trim(), back };
 }
 
-export function addClozeCard(state: State, card: Card) {
+export function addDraftCard(state: State, card: Card) {
   if (!card.front.trim() || !card.back.trim())
     return { state, error: "Enter both a question and an answer." };
   if (!state.subjects.some((s) => s.id === card.subject))
