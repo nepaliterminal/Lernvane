@@ -76,6 +76,8 @@ For a protected local server using `.env.local`, build first, then run `node --e
 | Portability | Full JSON backup/restore | Markdown notes/guides, card CSVs and upcoming planner calendar (.ics) exports |
 | Appearance | Responsive light/dark themes, iPhone home-screen icons | Same |
 
+In the Pro note editor, select the answer words within a line and choose **Make fill-in card**. Edit the blanked question and answer, then save a flashcard to the note’s subject. No AI credits are used.
+
 Missed quiz questions enter the mistake bank automatically; entries can also be added manually. Adaptive generation requests foundational, standard or advanced questions according to the last three subject scores, emphasizing topics below 70%. Adaptive ordering separately brings weaker topics first. Generated questions are attributed to their study-set topic rather than individually classified by AI.
 
 Automatic revision uses more frequent 30-minute sessions for subjects below 60% average accuracy; otherwise it schedules 20-minute reviews at wider intervals, never after the exam date. In Pro Insights, select one subject and enter its remaining assessment weight to try different scores without changing saved grades. The projection uses course-percentage weights, not a trained forecast or official grade. Analytics use actual answers and completed focus sessions; new workspaces start empty, ready for your own subjects, notes, cards, quizzes and assignments.
