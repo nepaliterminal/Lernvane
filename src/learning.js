@@ -100,8 +100,8 @@ export function weightedAverage(grades) {
     : null;
 }
 export function requiredFinal(grades, target, remainingWeight) {
-  const earned = grades.reduce((n, g) => n + g.score * g.weight, 0);
-  return remainingWeight > 0 ? (target * 100 - earned) / remainingWeight : null;
+  const gap = grades.reduce((sum, g) => sum + (target - g.score) * g.weight, 0);
+  return remainingWeight > 0 ? target + gap / remainingWeight : null;
 }
 export function projectedCourseGrade(grades, remainingWeight, expectedScore) {
   const percent = (n) => Number.isFinite(n) && n >= 0 && n <= 100;

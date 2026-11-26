@@ -45,6 +45,14 @@ test("what-if scenarios reject invalid scores, missing and mismatched course wei
       null,
     );
 });
+test("rounded weights use the same scale for target and what-if scores", () => {
+  for (const weight of [69.995, 70.005]) {
+    const grades = [{ score: 100, weight }];
+    assert.equal(requiredFinal(grades, 100, 30), 100);
+    const required = requiredFinal(grades, 85, 30);
+    assert.ok(Math.abs(projectedCourseGrade(grades, 30, required) - 85) < 1e-10);
+  }
+});
 test("Max has no daily allowance even when Free and Pro counters are exhausted", () => {
   for (const kind of ["quiz", "tutor", "summary", "essay"]) {
     const usage = { today: { [kind]: 1000, ["pro:user:" + kind]: 1000 } };
