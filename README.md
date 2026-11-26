@@ -17,7 +17,11 @@ npm run preview -- --port 4173
 
 Development and production preview serve the app at `/workspace/`. Vite builds into `docs/workspace/` without overwriting the classic `docs/` files. Vercel serves `docs/` and rewrites `/` to the new workspace. Opening a PR does not change a production deployment.
 
-## Shipping on Netlify Free
+## Shipping on Cloudflare Workers Free
+
+Follow the [Workers staging and cutover checklist](CLOUDFLARE.md). The Worker must run before **every** asset; a static Pages upload would bypass the password gates and omit billing. The checked-in configuration targets staging only.
+
+## Alternative Netlify Free deployment
 
 Use the [Netlify deployment checklist](NETLIFY.md). Do **not** upload `docs/` to Netlify Drop: a static-only deploy would omit both the password gates and the payment handlers. The Netlify build places private assets inside a Node Function; the public directory contains only a fallback 404.
 

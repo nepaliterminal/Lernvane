@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import Stripe from "stripe";
+import { createTestHarness } from "wrangler";
+
+test("Workers routes real assets through the gate and preserves signed webhook bytes", async (t) => {
+  const random = () => randomBytes(32).toString("hex");
+  const secrets = {
+    CRAMLY_SITE_PASSWORD: random(),
+    CRAMLY_ADMIN_PASSWORD: random(),
+    CRAMLY_SESSION_SECRET: random(),
+    CRAMLY_DATABASE_URL: "unused",
+    STRIPE_SECRET_KEY: "test-only",
+    STRIPE_CRAMS_WEBHOOK_SECRET: random(),
+    CRAMLY_TOPUPS_ENABLED: "false",
+  };
+  const server = createTestHarness({
+    workers: [{ configPath: "wrangler.json", secrets }],
+  });
+  t.after(() => server.close());
+  await server.listen();
+  const origin = "https://cramly.example";
+  const send = (path, init) => server.fetch(origin + path, init);
+  const post = (path, data, cookie = "") =>
+    send(path, {
+      method: "POST",
+      headers: { origin, cookie, "content-type": "application/json" },
+      body: JSON.stringify(data),
+    });
+  assert.match(await (await send("/")).text(), /Website password/);
+  for (const path of [
+    "/workspace/runtime-config.js",
+    "/app.js",
+    "/workspace/assets/unknown.js",
+  ]) {
+    const r = await send(path, { headers: { "sec-fetch-mode": "navigate" } });
+    assert.equal(r.status, 401, path);
+    assert.match(r.headers.get("cache-control"), /private, no-store/);
+  }
+  assert.equal((await send("/workspace/icon-192.png")).status, 200);
+  assert.match(
+    await (await send("/billing/return")).text(),
+    /Continue to Cramly Plans/,
+  );
+  const login = async (kind) => {
+    const r = await post("/api/security", {
+      action: kind + "-login",
+      password: secrets["CRAMLY_" + kind.toUpperCase() + "_PASSWORD"],
+    });
+    assert.equal(r.status, 200);
+    const cookie = r.headers.get("set-cookie");
+    assert.ok(cookie.includes("HttpOnly; SameSite=Strict"));
+    return cookie.split(";")[0];
+  };
+  const site = await login("site");
+  for (const [path, file] of [
+    ["/", "workspace/index.html"],
+    ["/workspace/", "workspace/index.html"],
+    ["/index.html", "index.html"],
+  ]) {
+    const r = await send(path, { headers: { cookie: site } });
+    assert.equal(r.status, 200);
+    assert.equal(await r.text(), await readFile("docs/" + file, "utf8"));
+    assert.match(r.headers.get("cache-control"), /private, no-store/);
+  }
+  assert.equal(
+    (await send("/unknown", { headers: { cookie: site } })).status,
+    404,
+  );
+  assert.match(
+    await (await send("/admin", { headers: { cookie: site } })).text(),
+    /Admin password/,
+  );
+  const admin = await login("admin");
+  assert.equal(
+    (await (await send("/api/security", { headers: { cookie: admin } })).json())
+      .admin,
+    true,
+  );
+  assert.equal(
+    (
+      await post("/api/security", { action: "logout" }, admin)
+    ).headers.getSetCookie().length,
+    2,
+  );
+  const payload =
+    JSON.stringify({ type: "ping", data: { object: {} } }, null, 2) + "\n";
+  const signature = new Stripe("test-only").webhooks.generateTestHeaderString({
+    payload,
+    secret: secrets.STRIPE_CRAMS_WEBHOOK_SECRET,
+  });
+  const hook = (body) =>
+    send("/api/crams-webhook", {
+      method: "POST",
+      headers: { "stripe-signature": signature },
+      body,
+    });
+  assert.equal((await hook(payload)).status, 200);
+  assert.equal((await hook(payload.trim())).status, 400);
+  assert.equal((await hook("x".repeat(256 * 1024 + 1))).status, 413);
+});
