@@ -55,6 +55,7 @@ import {
   State,
   Assignment,
   Attempt,
+  Mistake,
   Subject,
   Note,
   Card,
@@ -109,7 +110,8 @@ import QuizDebrief from "./QuizDebrief";
 import PhotoStudy from "./PhotoStudy";
 import FocusReader from "./FocusReader";
 import FocusRoom from "./FocusRoom";
-import { blankSelection, addClozeCard } from "./clozeCard";
+import { blankSelection, addDraftCard } from "./cardDraft";
+import { mistakeCardDraft } from "./recall";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
@@ -2053,7 +2055,7 @@ function ClozeFromNote({
   editor: React.RefObject<HTMLTextAreaElement>;
   subjectId: string;
 }) {
-  const { set, notify, s } = useApp();
+  const { notify, s } = useApp();
   const [draft, setDraft] = useState<ReturnType<typeof blankSelection>>(null);
   function prepare() {
     const el = editor.current;
@@ -2081,49 +2083,75 @@ function ClozeFromNote({
         Make fill-in card
       </button>
       {draft && (
-        <FormDialog
+        <DraftCardDialog
+          title="Make a fill-in-the-blank card"
+          description={`Check the question and answer before adding this card to ${subjectName(s, subjectId)}. Your note stays unchanged.`}
+          subjectId={subjectId}
+          draft={draft}
           close={() => setDraft(null)}
-          spec={{
-            title: "Make a fill-in-the-blank card",
-            description:
-              "Check the question and answer before adding this card to " +
-              subjectName(s, subjectId) +
-              ". Your note stays unchanged.",
-            fields: [
-              {
-                name: "front",
-                label: "Question",
-                type: "textarea",
-                value: draft.front,
-              },
-              {
-                name: "back",
-                label: "Answer",
-                type: "textarea",
-                value: draft.back,
-              },
-            ],
-            save: (d) =>
-              new Promise<string | void>((resolve) => {
-                const card = {
-                  id: uid(),
-                  subject: subjectId,
-                  front: d.front.trim(),
-                  back: d.back.trim(),
-                  due: today(),
-                  interval: 0,
-                  reviews: 0,
-                };
-                set((old) => {
-                  const result = addClozeCard(old, card);
-                  resolve(result.error);
-                  return result.state;
-                });
-              }),
-          }}
         />
       )}
     </>
+  );
+}
+function DraftCardDialog({
+  title,
+  description,
+  subjectId,
+  draft,
+  close,
+  onSaved,
+}: {
+  title: string;
+  description: string;
+  subjectId: string;
+  draft: Pick<Card, "front" | "back">;
+  close: () => void;
+  onSaved?: () => void;
+}) {
+  const { set } = useApp();
+  return (
+    <FormDialog
+      close={close}
+      spec={{
+        title,
+        description,
+        fields: [
+          {
+            name: "front",
+            label: "Question",
+            type: "textarea",
+            value: draft.front,
+          },
+          {
+            name: "back",
+            label: "Answer",
+            type: "textarea",
+            value: draft.back,
+          },
+        ],
+        save: async (d) => {
+          const card = {
+            id: uid(),
+            subject: subjectId,
+            front: d.front.trim(),
+            back: d.back.trim(),
+            due: today(),
+            interval: 0,
+            reviews: 0,
+          };
+          const error = await new Promise<string | undefined>((resolve) => {
+            set((old) => {
+              const result = addDraftCard(old, card);
+              resolve(result.error);
+              return result.state;
+            });
+          });
+          if (!error) onSaved?.();
+          return error;
+        },
+      }}
+    />
   );
 }
 function Notes({ initialId }: { initialId: string }) {
@@ -4692,6 +4720,27 @@ function Focus() {
     </div>
   );
 }
+function MistakeCardButton({ item }: { item: Mistake }) {
+  const { s, notify } = useApp();
+  const [draft, setDraft] = useState<Pick<Card, "front" | "back"> | null>(null);
+  return (
+    <>
+      <button onClick={() => setDraft(mistakeCardDraft(item, s.quizzes))}>
+        <Layers size={16} aria-hidden="true" /> Make review card
+      </button>
+      {draft && (
+        <DraftCardDialog
+          title="Make a review card"
+          description={`Add this question to ${subjectName(s, item.subject)} for spaced practice. Its mistake-bank status won’t change.`}
+          subjectId={item.subject}
+          draft={draft}
+          close={() => setDraft(null)}
+          onSaved={() => notify("Review card added to Flashcards.")}
+        />
+      )}
+    </>
+  );
+}
 function Mistakes() {
   const { s, set, subject, form, pro } = useApp();
   const [resolved, showResolved] = useState(false);
@@ -4771,7 +4820,7 @@ function Mistakes() {
               <p>{m.answer}</p>
             </div>
             <p className="muted">{m.explanation}</p>
-            <div className="row">
+            <div className={pro ? "row wrap" : "row"}>
               <button
                 onClick={() =>
                   set((old) => ({
@@ -4785,6 +4834,7 @@ function Mistakes() {
                 <Check size={16} />
                 {resolved ? "Revisit again" : "I understand this now"}
               </button>
+              {pro && <MistakeCardButton item={m} />}
               <button
                 className="icon-button"
                 aria-label="Delete learning moment"

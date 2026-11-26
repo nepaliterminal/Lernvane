@@ -22,6 +22,16 @@ export function recallOptions(item: Mistake, quizzes: Quiz[]) {
   return choices || [];
 }
 
+export function mistakeCardDraft(item: Mistake, quizzes: Quiz[]) {
+  const choices = recallOptions(item, quizzes).map(
+    (choice, i) => `${String.fromCharCode(65 + i)}. ${choice}`,
+  );
+  return {
+    front: [item.question, ...choices].join("\n"),
+    back: item.answer,
+  };
+}
+
 export function pickRecallRound(items: Mistake[], random = Math.random) {
   const ids = items.filter((item) => !item.resolved).map((item) => item.id);
   for (let i = ids.length - 1; i > 0; i--) {
