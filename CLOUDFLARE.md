@@ -1,6 +1,6 @@
 # Cramly on Cloudflare Workers Free
 
-Use **Workers with Static Assets**, not a Pages/static-only project. The repository stays private; use a manual upload, no Git integration or PR previews. The checked-in Wrangler config names a staging Worker, has no routes or custom domains, and sets `assets.run_worker_first: true`. Do not remove that flag: even the workspace JavaScript and OCR files require the visitor gate. The same handlers enforce the independent admin gate, rate checks, request-size limits, Firebase identity, and Stripe signatures. PostgreSQL pools are opened lazily and closed within each Worker request; use the pooled TLS Neon URL.
+Use **Workers with Static Assets**, not a Pages/static-only project. The repository stays private; use a manual upload, no Git integration or PR previews. The checked-in Wrangler config names a staging Worker, has no routes or custom domains, and sets `assets.run_worker_first: true`. Do not remove that flag: even the workspace JavaScript and OCR files require the visitor gate. The same handlers enforce the independent admin gate, rate checks, request-size limits, Firebase identity, and Stripe signatures. Use the pooled TLS Neon URL. On Workers, standalone queries to Neon use its HTTPS SQL driver to avoid opening a PostgreSQL connection for each statement. Interactive transactions keep a single PostgreSQL connection for their full lifetime; their pools are opened lazily and closed within the request. Other hosts retain the normal PostgreSQL driver.
 
 ## Staging
 

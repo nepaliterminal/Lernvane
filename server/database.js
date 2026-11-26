@@ -3,7 +3,7 @@ import pg from "pg";
 let pool;
 const requestPool = Symbol("requestPool");
 
-function createPool(env) {
+export function createPool(env) {
   const db = new pg.Pool({
     connectionString: env.CRAMLY_DATABASE_URL,
     max: 3,
@@ -14,12 +14,12 @@ function createPool(env) {
 }
 
 // Workers sockets belong to the request that created them, not the isolate.
-export async function withRequestDatabase(env, dispatch) {
+export async function withRequestDatabase(env, dispatch, open = createPool) {
   let db;
   try {
     return await dispatch({
       ...env,
-      [requestPool]: () => (db ??= createPool(env)),
+      [requestPool]: () => (db ??= open(env)),
     });
   } finally {
     if (db) await db.end();
