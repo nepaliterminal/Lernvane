@@ -46,13 +46,19 @@ test("the next step prioritizes outstanding work, not completed or future items"
 test("deadlines open the earliest unfinished assignment's day, before revision", () => {
   const s = initialState();
   s.subjects = [{ id: "art", name: "Art" }];
-  s.assignments = [
+  const assignments = [
     { title: "Done", due: "2025-12-29", done: true },
     { title: "Future", due: "2026-02-01" },
     { title: "Today", due: day, subject: "art" },
     { title: "Oldest", due: "2025-12-31", subject: "art" },
     { title: "Missing date", due: "" },
     { title: "Invalid date", due: "2025-11-31" },
+  ];
+  s.assignments = [
+    ...assignments.map((a) => ({ type: "Assignment", ...a })),
+    ...["Event", "Exam", "Revision"].map((type) => ({
+      title: "Past " + type, due: "2025-11-01", done: false, type,
+    })),
   ];
   s.plans = [{ title: "Practice", date: day, minutes: 10 }];
   const before = structuredClone(s);
@@ -72,7 +78,9 @@ test("deadlines open the earliest unfinished assignment's day, before revision",
 
 test("a missing subject does not hide an overdue assignment", () => {
   const s = initialState();
-  s.assignments = [{ title: "Draft", due: "2026-01-01", subject: "missing" }];
+  s.assignments = [
+    { title: "Draft", type: "Assignment", due: "2026-01-01", subject: "missing" },
+  ];
   assert.equal(nextStudyStep(s, day).detail, "Your assignment is 1 day overdue.");
 });
 

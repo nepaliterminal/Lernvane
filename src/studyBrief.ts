@@ -4,7 +4,13 @@ import { utcDay } from "./examCountdown.ts";
 
 export function nextStudyStep(s: State, today: string) {
   const assignment = s.assignments
-    .filter((a) => !a.done && a.due <= today && Number.isFinite(utcDay(a.due)))
+    .filter(
+      (a) =>
+        a.type === "Assignment" &&
+        !a.done &&
+        a.due <= today &&
+        Number.isFinite(utcDay(a.due)),
+    )
     .sort((a, b) => a.due.localeCompare(b.due))[0];
   if (assignment) {
     const subject = s.subjects.find((s) => s.id === assignment.subject);
