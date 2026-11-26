@@ -107,6 +107,7 @@ import CardMatch from "./CardMatch";
 import QuizDebrief from "./QuizDebrief";
 import PhotoStudy from "./PhotoStudy";
 import FocusReader from "./FocusReader";
+import FocusRoom from "./FocusRoom";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
@@ -4434,7 +4435,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
   );
 }
 function Focus() {
-  const { s, set, onFocusElapsed, reward } = useApp();
+  const { s, set, onFocusElapsed, reward, pro, saveLabel } = useApp();
   const pendingStart = useRef<string | null>(null);
   const [starting, setStarting] = useState(false);
   const timer: NonNullable<State["focusTimer"]> = s.focusTimer ?? idleTimer();
@@ -4483,6 +4484,16 @@ function Focus() {
       focusTimer: toggleTimer(rewardId ? { ...timer, rewardId } : timer, time),
     }));
   }
+  const timerControl = (
+    <button className="primary" disabled={starting} onClick={toggle}>
+      {deadline ? <Pause size={18} /> : <Play size={18} />}{" "}
+      {starting ? "Starting…" : deadline
+        ? "Pause"
+        : timer.remainingMs > 0 && timer.remainingMs < duration * 60_000
+          ? "Resume"
+          : "Start " + (mode === "focus" ? "focusing" : "break")}
+    </button>
+  );
   return (
     <div className="focus-layout">
       <section className="focus-card">
@@ -4523,19 +4534,10 @@ function Focus() {
           >
             <RotateCcw size={20} />
           </button>
-          <button
-            className="primary"
-            disabled={starting}
-            onClick={toggle}
-          >
-            {deadline ? <Pause size={18} /> : <Play size={18} />}{" "}
-            {starting ? "Starting…" : deadline
-              ? "Pause"
-              : timer.remainingMs > 0 && timer.remainingMs < duration * 60_000
-                ? "Resume"
-                : "Start " + (mode === "focus" ? "focusing" : "break")}
-          </button>
+          {timerControl}
         </div>
+        {pro && <FocusRoom mode={mode} duration={duration} seconds={seconds}
+          subject={s.subjects.find((item) => item.id === sub)?.name} saveLabel={saveLabel} control={timerControl} />}
         <div className="row center">
           {(mode === "focus" ? [15, 25, 50] : [5, 10, 15]).map((n) => (
             <button

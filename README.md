@@ -108,6 +108,8 @@ Deploy: apply `scripts/cloud-history.sql` in each environment’s existing priva
 
 Focus timers are saved in the current workspace on this device. Returning after a timer ends logs study minutes on the day it finished. Only a start recorded by the wallet server can earn crams; a recovered timer counts against the UTC cap on the day the server receives the claim. Backups include completed study sessions, not active timers or wallet claims.
 
+Pro’s **Open focus room** button puts the selected subject, countdown and timer control on a distraction-free screen. It uses the timer already on the Focus page; entering or leaving the room never starts, pauses or resets it.
+
 ## Install Cramly as a web app
 
 Open your HTTPS Cramly site in a browser, rather than a messaging app's embedded browser:
