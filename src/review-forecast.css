@@ -1,0 +1,30 @@
+.review-forecast {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  overflow-wrap: anywhere;
+}
+.review-forecast summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.review-forecast p,
+.forecast-days dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+.forecast-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 80px), 1fr));
+  gap: 8px;
+}
+.forecast-days div {
+  padding: 8px;
+  border-inline-start: 2px solid var(--border);
+}
+.forecast-days dd {
+  margin: 4px 0 0;
+  font-weight: 650;
+}
