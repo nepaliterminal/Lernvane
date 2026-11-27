@@ -2839,7 +2839,6 @@ function Plans({
   }
   const [canceled, setCanceled] = useState(false);
   async function cancel() {
-    if (!window.confirm("Turn off auto-renewal? Your subscription will end at the end of this billing period.")) return;
     setBusy(true);
     try {
       await cancelBilling();
@@ -2875,6 +2874,25 @@ function Plans({
   }
   return (
     <>
+      {managed && (
+        <Section title="Your subscription">
+          {cancelScheduled || canceled ? (
+            <p role="status">Auto-renewal is off. Your subscription ends at the end of this billing period.</p>
+          ) : (
+            <>
+              <p>Cancel anytime and keep access through the end of this billing period.</p>
+              <button
+                type="button"
+                className="cancel-subscription"
+                onClick={cancel}
+                disabled={busy || billingLoading}
+              >
+                Cancel subscription
+              </button>
+            </>
+          )}
+        </Section>
+      )}
       <div className="pricing-intro">
         <span className="tiny-caps">Free · Pro · Max</span>
         <h2>
@@ -2896,15 +2914,11 @@ function Plans({
             type="button"
             className="wide"
             onClick={() => {
-              if (managed) {
-                document.getElementById("subscription-renewal")?.focus();
-                return;
-              }
               if (preview) setPreview(false);
               go("Overview");
             }}
           >
-            {managed ? "Switch to Free" : preview ? "End Pro preview" : "Open workspace"}
+            {preview ? "End Pro preview" : "Open workspace"}
           </button>
           <ul>
             {freeFeatures.map((f) => (
@@ -2976,19 +2990,6 @@ function Plans({
           <ul>{["No fixed daily AI cap", "Double crams on study rewards", "Black and gold Max desk and badge", "Early access to new Max tools", "Priority support from the Cramly owner"].map(f => <li key={f}><Check size={15}/>{f}</li>)}</ul>
         </section>
       </div>
-      {managed && (
-        <div id="subscription-renewal" tabIndex={-1}>
-          <Section title="Subscription renewal">
-            {cancelScheduled || canceled ? (
-              <p role="status">Auto-renewal is off. Your subscription ends at the end of this billing period.</p>
-            ) : (
-              <button type="button" className="danger" onClick={cancel} disabled={busy || billingLoading}>
-                Cancel subscription
-              </button>
-            )}
-          </Section>
-        </div>
-      )}
       <div className="grid-two">
         <Section title="Already have an access code?">
           <form onSubmit={unlock}>
