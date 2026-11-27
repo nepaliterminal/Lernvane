@@ -341,6 +341,15 @@ test("admin codes redeem into verified grants; expiry, tampering and wrong audie
     )
   ).json();
   assert.ok(status.access.expiresAt > Date.now());
+  const removed = await handleSecurity(
+    request({ action: "remove-code-access" }, site + "; " + pro),
+    env,
+  );
+  assert.equal(removed.status, 200);
+  assert.match(removed.headers.get("set-cookie"), /^cramly_pro=;/);
+  assert.match(removed.headers.get("set-cookie"), /Max-Age=0/);
+  const signedOut = await handleSecurity(request({ action: "remove-code-access" }), env);
+  assert.equal(signedOut.status, 401);
   assert.equal(status.admin, false);
   assert.equal(
     (
