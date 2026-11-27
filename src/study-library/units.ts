@@ -1,3 +1,7 @@
+import { challengeTransfer } from "./challenge-transfers";
+import { mathUnits } from "./math-units";
+import { scienceUnits } from "./science-units";
+import { elaUnits } from "./ela-units";
 import type { Question } from "../model";
 
 type PracticeQuestion = [prompt: string, choices: string[], answer: number, explanation: string];
@@ -230,6 +234,7 @@ export const studyUnits = [
     ["In the model, what does the lamp represent?",["The Sun","The Moon","Earth’s axis"],0,"The lamp supplies the light that illuminates one side."],
     ["About how long does Earth take to turn once?",["One month","24 hours","One year"],1,"One full rotation takes about a day."]
   ], ["The sticker moves from shadow into the lit half. What event does this model?",["Sunrise","Sunset","Midnight"],0,"Light begins to reach the sticker as its location turns toward the lamp."]),
+  ...mathUnits.map(challengeTransfer), ...elaUnits, ...scienceUnits.map(challengeTransfer),
 ];
 
 export function findStudyUnit(id?: string) {

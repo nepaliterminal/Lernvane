@@ -105,7 +105,7 @@ import WrittenRecall from "./WrittenRecall";
 import PracticeSheet from "./PracticeSheet";
 import CardMatch from "./CardMatch";
 import ReviewForecast from "./ReviewForecast";
-import QuizDebrief from "./QuizDebrief";
+import QuizDebrief from "./QuizDebrief.tsx";
 import PhotoStudy from "./PhotoStudy";
 import FocusReader from "./FocusReader";
 import FocusRoom from "./FocusRoom";
@@ -3635,15 +3635,27 @@ function quizOutcome(quiz: Quiz, answers: (number | null)[]) {
 function LibraryPage({ unit }: { unit?: StudyUnit }) {
   const { s, set, go, quizExit } = useApp();
   const [mode, setMode] = useState<"lesson" | "practice" | "follow-up" | "result">("lesson");
-  const [result, setResult] = useState<{ correct: number; total: number; practiceAgain: boolean }>();
+  const [result, setResult] = useState<{ correct: number; total: number; practiceAgain: boolean; completedPractice?: boolean }>();
   function open(id: string) {
     set((old) => ({ ...old, libraryUnit: id }));
     go("Study Library", { subject: "all", unitId: id });
   }
 
-  if (!unit) return <StudyLibrary attempts={s.attempts} open={open} />;
+  if (!unit) return <StudyLibrary attempts={s.attempts} initialGrade={findStudyUnit(s.libraryUnit)?.grade ?? 5} open={open} />;
 
   const currentUnit = unit;
+  const notepad = (
+    <details className="library-notepad">
+      <summary>Lesson notepad</summary>
+      <label className="field">Your working notes
+        <textarea rows={5} value={s.libraryNotes?.[unit.id] ?? ""} onChange={event => {
+          const value = event.target.value;
+          set(old => ({ ...old, libraryNotes: { ...old.libraryNotes, [currentUnit.id]: value } }));
+        }} />
+      </label>
+      <small>Saved with this lesson in your workspace.</small>
+    </details>
+  );
   const quiz: Quiz = {
     id: currentUnit.id,
     title: currentUnit.title,
@@ -3654,6 +3666,7 @@ function LibraryPage({ unit }: { unit?: StudyUnit }) {
   };
   if (mode === "practice" || mode === "follow-up") {
     return (
+      <>
       <QuizRunner
         key={mode}
         quiz={quiz}
@@ -3673,11 +3686,12 @@ function LibraryPage({ unit }: { unit?: StudyUnit }) {
               attempts: [...old.attempts, attempt],
               mistakes: appendQuizMistakes(old.mistakes, wrong),
             }));
-            setResult({ correct: attempt.correct, total: attempt.total, practiceAgain: wrong.length > 0 });
+            setResult({ correct: attempt.correct, total: attempt.total, practiceAgain: wrong.length > 0, completedPractice: true });
           }
           setMode("result");
         }}
       />
+      {notepad}</>
     );
   }
   return (
@@ -3690,12 +3704,8 @@ function LibraryPage({ unit }: { unit?: StudyUnit }) {
         {mode === "result" && result ? (
           <>
             <h3>Score: {result.correct}/{result.total}</h3>
-            {result.practiceAgain && (
-              <>
-                <p>Missed questions are saved to your Mistake bank.</p>
-                <button className="primary" onClick={() => setMode("follow-up")}>Try a similar question</button>
-              </>
-            )}
+            {result.practiceAgain && <p>Missed questions are saved to your Mistake bank.</p>}
+            {result.completedPractice && <button className="primary" onClick={() => setMode("follow-up")}>Try the follow-up question</button>}
             <button onClick={() => setMode("lesson")}>Review lesson</button>
           </>
         ) : (
@@ -3707,6 +3717,7 @@ function LibraryPage({ unit }: { unit?: StudyUnit }) {
           </>
         )}
       </Section>
+      {notepad}
     </>
   );
 }
