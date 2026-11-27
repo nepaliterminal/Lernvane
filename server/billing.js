@@ -113,7 +113,7 @@ export async function handleBilling(request, env = process.env, deps = {}) {
     (!priceId || (plan === "max" && priceId === env.STRIPE_PRICE_ID))
   )
     return json({ error: "This monthly plan is unavailable." }, 503);
-  if (!["status", "checkout", "portal"].includes(action))
+  if (!["status", "checkout", "portal", "cancel"].includes(action))
     return json({ error: "Unknown billing action." }, 400);
   if (!(deps.allowRequest ?? allowRequest)(account))
     return json(
@@ -140,8 +140,16 @@ export async function handleBilling(request, env = process.env, deps = {}) {
         },
       );
     }
-    const { subs, status } = await subscriptionState(customer, stripe, env);
+    const { subs, renewable, status } = await subscriptionState(customer, stripe, env);
     if (action === "status") return json(status);
+    if (action === "cancel") {
+      if (renewable.length !== 1)
+        return json({ error: "Open Manage subscription to review your Stripe subscriptions." }, 409);
+      const [subscription] = renewable;
+      if (!subscription.cancel_at_period_end)
+        await stripe.subscriptions.update(subscription.id, { cancel_at_period_end: true });
+      return json({ cancelScheduled: true });
+    }
     const returnUrl = origin + "/billing/return";
     if (action === "portal") {
       if (!customer || !status.managed)

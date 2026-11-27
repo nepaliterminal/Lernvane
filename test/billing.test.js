@@ -170,6 +170,7 @@ function fixture(store) {
     last: [],
     creates: [],
     portals: [],
+    updates: [],
     searches: 0,
   };
   const price = {
@@ -197,6 +198,10 @@ function fixture(store) {
       },
     },
     subscriptions: {
+      update: async (id, params) => {
+        f.updates.push({ id, params });
+        Object.assign(f.subs.find((sub) => sub.id === id), params);
+      },
       list: async (args) => {
         assert.equal(args.customer, "cus_fixture");
         assert.equal(args.price, undefined);
@@ -436,4 +441,32 @@ test("price rotation preserves existing access and portal while unrelated plans 
   assert.equal((await call("checkout")).status, 409);
   sub.status = "canceled";
   assert.equal((await call("checkout")).status, 200);
+});
+
+test("only a matching Cramly subscription can be set to end at renewal", async () => {
+  const { f, call, price } = fixture();
+  f.customers.push({ id: "cus_fixture" });
+  assert.equal((await call("cancel")).status, 409);
+  const periodEnd = Math.ceil(Date.now() / 1000) + 3600;
+  const item = { price, current_period_end: periodEnd };
+  const sub = { id: "sub_fixture", status: "active", items: { data: [item] } };
+  const unrelated = { ...item, price: { ...price, id: "price_unrelated" } };
+  f.subs.push({ ...sub, id: "sub_other", items: { data: [unrelated] } });
+  f.subs.push(sub);
+  sub.items.data.push(unrelated);
+  assert.equal((await call("cancel")).status, 409);
+  assert.deepEqual(f.updates, []);
+  sub.items.data.pop();
+
+  assert.deepEqual(await (await call("cancel")).json(), { cancelScheduled: true });
+  assert.deepEqual(await (await call("cancel")).json(), { cancelScheduled: true });
+  assert.deepEqual(f.updates, [
+    { id: "sub_fixture", params: { cancel_at_period_end: true } },
+  ]);
+  assert.deepEqual(await (await call("status")).json(), {
+    expiresAt: periodEnd * 1000,
+    plan: "pro",
+    managed: true,
+    cancelScheduled: true,
+  });
 });

@@ -6,6 +6,7 @@ type Billing = {
   uid: string;
   expiresAt: number;
   managed: boolean;
+  cancelScheduled?: boolean;
   plan: "free" | "pro" | "max";
   error?: string;
 };

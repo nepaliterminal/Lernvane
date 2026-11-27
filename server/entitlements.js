@@ -70,19 +70,36 @@ export async function subscriptionState(
       : [];
   const periods = { max: 0, pro: 0 };
   let managed = false;
+  const renewable = [];
   for (const sub of subs) {
     if (["canceled", "incomplete_expired"].includes(sub.status)) continue;
+    let matchedItems = 0;
     for (const item of sub.items.data) {
       const plan = itemPlan(item, sub.metadata, env);
       if (!plan) continue;
       managed = true;
+      matchedItems++;
       const end = item.current_period_end * 1000;
       if (sub.status === "active" && !sub.pause_collection && end > now)
         periods[plan] = Math.max(periods[plan], end);
     }
+    if (
+      matchedItems > 0 &&
+      matchedItems === sub.items.data.length &&
+      !sub.items.has_more &&
+      ["active", "trialing", "past_due", "unpaid", "paused"].includes(sub.status)
+    )
+      renewable.push(sub);
   }
   const plan = periods.max ? "max" : periods.pro ? "pro" : "free";
-  return { subs, status: { managed, plan, expiresAt: periods[plan] ?? 0 } };
+  return {
+    subs,
+    renewable,
+    status: {
+      managed, plan, expiresAt: periods[plan] ?? 0,
+      ...(renewable.length === 1 && renewable[0].cancel_at_period_end && { cancelScheduled: true }),
+    },
+  };
 }
 
 export async function verifiedPlan(request, account, env, stripe, store) {

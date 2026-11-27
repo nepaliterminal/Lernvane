@@ -943,6 +943,11 @@ function App() {
         managed={!!billing?.managed}
         billingLoading={!!billingUser && !billing}
         billingError={billing?.error}
+        cancelScheduled={!!billing?.cancelScheduled}
+        cancelBilling={async () => {
+          if (!billingUser) throw Error("Sign in with Google to cancel your subscription.");
+          await billingRequest("cancel", billingUser);
+        }}
         signedIn={!!billingUser}
         startBilling={async (plan) => {
           if (!billingUser) return signIn();
@@ -2808,6 +2813,8 @@ function Plans({
   billingError,
   signedIn,
   startBilling,
+  cancelBilling,
+  cancelScheduled,
 }: {
   access: any;
   setAccess: (v: any) => void;
@@ -2818,6 +2825,8 @@ function Plans({
   billingLoading: boolean;
   billingError?: string;
   startBilling: (plan: "max" | "pro") => Promise<void>;
+  cancelBilling: () => Promise<void>;
+  cancelScheduled: boolean;
 }) {
   const { pro, max, preview, setPreview, notify } = useApp();
   const [code, setCode] = useState("");
@@ -2827,6 +2836,19 @@ function Plans({
     try { await startBilling(plan); }
     catch (e) { notify((e as Error).message); }
     finally { setBusy(false); }
+  }
+  const [canceled, setCanceled] = useState(false);
+  async function cancel() {
+    if (!window.confirm("Turn off auto-renewal? Your subscription will end at the end of this billing period.")) return;
+    setBusy(true);
+    try {
+      await cancelBilling();
+      setCanceled(true);
+    } catch (error) {
+      notify((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
   async function unlock(e: React.FormEvent) {
     e.preventDefault();
@@ -2943,6 +2965,17 @@ function Plans({
           <ul>{["No fixed daily AI cap", "Double crams on study rewards", "Black and gold Max desk and badge", "Early access to new Max tools", "Priority support from the Cramly owner"].map(f => <li key={f}><Check size={15}/>{f}</li>)}</ul>
         </section>
       </div>
+      {managed && (
+        <Section title="Subscription renewal">
+          {cancelScheduled || canceled ? (
+            <p role="status">Auto-renewal is off. Your subscription ends at the end of this billing period.</p>
+          ) : (
+            <button type="button" className="danger" onClick={cancel} disabled={busy || billingLoading}>
+              Cancel subscription
+            </button>
+          )}
+        </Section>
+      )}
       <div className="grid-two">
         <Section title="Already have an access code?">
           <form onSubmit={unlock}>
