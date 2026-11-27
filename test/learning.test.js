@@ -1,15 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  aiAllowance,
   appendQuizMistakes,
   isCardDue,
   localDay,
   nextReview,
   nextCardIndex,
   recentNotes,
-  recordAIUse,
-  remaining,
   requiredFinal,
   projectedCourseGrade,
   revisionSchedule,
@@ -51,14 +48,6 @@ test("rounded weights use the same scale for target and what-if scores", () => {
     assert.equal(requiredFinal(grades, 100, 30), 100);
     const required = requiredFinal(grades, 85, 30);
     assert.ok(Math.abs(projectedCourseGrade(grades, 30, required) - 85) < 1e-10);
-  }
-});
-test("Max has no daily allowance even when Free and Pro counters are exhausted", () => {
-  for (const kind of ["quiz", "tutor", "summary", "essay"]) {
-    const usage = { today: { [kind]: 1000, ["pro:user:" + kind]: 1000 } };
-    assert.equal(remaining(usage, aiAllowance(kind, true, "user", true), "today"), Infinity);
-    assert.equal(remaining(usage, aiAllowance(kind, true, "user"), "today"), 0);
-    assert.equal(remaining(usage, aiAllowance(kind, false, "user"), "today"), 0);
   }
 });
 test("a repeated quiz prompt keeps each subject and correct answer in the mistake bank", () => {
@@ -156,55 +145,6 @@ test("recent notes prefer the newest edit, with a stable fallback for old backup
     recentNotes([{ id: "a" }, { id: "b" }]).map((n) => n.id),
     ["b", "a"],
   );
-});
-test("an upgrade gives full Pro credit without erasing exhausted Free usage", () => {
-  const day = "2026-11-22";
-  let usage = { [day]: { quiz: 5, tutor: 50 } };
-  for (const [kind, freeLimit, proLimit] of [
-    ["quiz", 5, 100],
-    ["tutor", 50, 500],
-  ]) {
-    const free = aiAllowance(kind, false, "student");
-    const pro = aiAllowance(kind, true, "student");
-    assert.equal(remaining(usage, free, day), 0);
-    assert.equal(remaining(usage, pro, day), proLimit);
-    for (let i = 0; i < proLimit; i++) usage = recordAIUse(usage, pro, day);
-    const restored = JSON.parse(JSON.stringify(usage));
-    assert.equal(remaining(restored, free, day), 0);
-    assert.equal(
-      remaining(restored, aiAllowance(kind, true, "student"), day),
-      0,
-    );
-    assert.equal(remaining(restored, pro, "2026-11-23"), proLimit);
-    assert.equal(remaining(restored, free, "2026-11-23"), freeLimit);
-  }
-});
-test("a Free request finishing after activation charges only Free credit", () => {
-  const freeRequest = aiAllowance("tutor", false, "student");
-  const proRequest = aiAllowance("tutor", true, "student");
-  const day = "2026-11-22";
-  const usage = recordAIUse(recordAIUse({}, proRequest, day), freeRequest, day);
-  assert.equal(remaining(usage, proRequest, day), 499);
-  assert.equal(remaining(usage, freeRequest, day), 49);
-});
-test("Pro usage stays with its account and tool on a shared device", () => {
-  const day = "2026-11-22";
-  const quiz = aiAllowance("quiz", true, "first");
-  const usage = recordAIUse({}, quiz, day);
-  assert.equal(remaining(usage, quiz, day), 99);
-  assert.equal(remaining(usage, aiAllowance("guide", true, "first"), day), 100);
-  assert.equal(remaining(usage, aiAllowance("quiz", true, "second"), day), 100);
-  assert.equal(remaining(usage, aiAllowance("quiz", true, null), day), 100);
-});
-test("a stale tab preserves newer daily counts when recording a request", () => {
-  const day = "2026-11-22";
-  const first = aiAllowance("quiz", true, "first");
-  const second = aiAllowance("quiz", true, "second");
-  const stale = recordAIUse({}, second, day);
-  const newer = recordAIUse(recordAIUse(stale, second, day), first, day);
-  const updated = recordAIUse(stale, second, day, newer);
-  assert.equal(remaining(updated, first, day), 99);
-  assert.equal(remaining(updated, second, day), 97);
 });
 test("review intervals preserve daily Free review and expand with Pro ratings", () => {
   assert.equal(nextReview(10, "again", true), 0);

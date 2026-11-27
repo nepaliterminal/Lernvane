@@ -52,7 +52,7 @@ export function Dictation({
     return (
       <p className="small muted">
         This browser has no live transcription. Paste a transcript or record
-        audio for Gemini.
+        audio for hosted analysis.
       </p>
     );
   function start() {

@@ -108,12 +108,11 @@ export default function Teacher({
       {cloud ? (
         <p className="small muted">
           Remove names and personal details. Generating practice sends this
-          reviewed text, not the file, to{" "}
-          {settings.provider === "gemini" ? "Gemini" : "Pollinations"}.
+          reviewed text to an external AI service.
         </p>
       ) : (
         <div className="notice">
-          Teacher mode needs a cloud AI provider.{" "}
+          Turn on Cramly AI to use teacher mode.{" "}
           <button onClick={() => go("Settings")}>Open settings</button>
         </div>
       )}

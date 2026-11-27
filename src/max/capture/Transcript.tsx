@@ -79,10 +79,7 @@ export function Transcript({
               }
             }}
           >
-            {busy
-              ? "Summarizing…"
-              : "Summarize with " +
-                (settings.provider === "gemini" ? "Gemini" : "Pollinations")}
+            {busy ? "Summarizing…" : "Summarize with Cramly AI"}
           </button>
         )}
       </div>

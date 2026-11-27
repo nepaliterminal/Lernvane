@@ -153,9 +153,7 @@ export function CaptureReview({
         <p className="small muted">
           {settings.provider === "offline"
             ? "Practice is generated on this device. For a local quiz, include at least two distinct definitions."
-            : "Creating practice sends the reviewed notes to " +
-              (settings.provider === "gemini" ? "Gemini" : "Pollinations") +
-              ". Remove personal details first."}
+            : "Creating practice sends the reviewed notes to an external AI service. Remove personal details first."}
         </p>
         <div className="row">
           <button

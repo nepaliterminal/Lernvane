@@ -9,6 +9,7 @@ import {
   signToken,
   verifyToken,
 } from "../server/security.js";
+import { handleAI } from "../server/ai.js";
 import { protect } from "../server/gate.js";
 
 // Deliberately public, isolated fixtures: never use these credentials in a deployment.
@@ -420,4 +421,77 @@ test("logout expires both auth cookies and sign-in attempts receive a bounded co
     ).status,
     429,
   );
+});
+
+test("Cramly AI requires a site session and returns only generated text", async () => {
+  const url = "https://cramly.example/api/ai";
+  const aiEnv = {
+    ...env,
+    CRAMLY_AI_API_KEY: "test-only-provider-key",
+    CRAMLY_AI_MODEL: "test-model",
+    CRAMLY_DATABASE_URL: "test-only",
+    VITE_FIREBASE_PROJECT_ID: "test-project",
+  };
+  const token = await signToken("site", {}, Date.now() + 60000, aiEnv);
+  const request = (authenticated, origin = new URL(url).origin) =>
+    new Request(url, {
+      method: "POST",
+      headers: { origin, cookie: authenticated ? "cramly_site=" + token : "" },
+      body: JSON.stringify({ kind: "tutor", context: "", message: "Explain photosynthesis." }),
+    });
+
+  const shouldNotCallProvider = { fetch: () => assert.fail("Unexpected provider call") };
+  assert.equal((await handleAI(request(false), aiEnv, shouldNotCallProvider)).status, 403);
+  assert.equal(
+    (await handleAI(request(true, "https://elsewhere.example"), aiEnv, shouldNotCallProvider)).status,
+    403,
+  );
+
+  let calls = 0;
+  const settled = [];
+  const usage = {
+    reserve: async (account, bucket, limit, estimate, budget) => {
+      assert.equal(account, "guest");
+      assert.equal(bucket, "tutor");
+      assert.equal(limit, 10);
+      assert.ok(estimate > 2048);
+      assert.equal(budget, 1000000);
+      return { id: "reservation" };
+    },
+    settle: async (...values) => settled.push(values),
+  };
+  const response = await handleAI(request(true), aiEnv, { usage, fetch: async (endpoint, options) => {
+    calls++;
+    assert.equal(endpoint, "https://freemodel.in/v1/chat/completions");
+    assert.equal(options.headers.Authorization, "Bearer test-only-provider-key");
+    const body = JSON.parse(options.body);
+    assert.equal(body.model, "test-model");
+    assert.match(body.messages.at(-1).content, /Explain photosynthesis\.$/);
+    return Response.json({
+      model: "test-model",
+      usage: { total_tokens: 123 },
+      choices: [{ message: { content: "Plants use light to make sugars." } }],
+    });
+  } });
+  assert.equal(calls, 1);
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { text: "Plants use light to make sugars." });
+
+  const failed = await handleAI(request(true), aiEnv, {
+    usage,
+    fetch: async () => new Response("Provider-specific error details", { status: 429 }),
+  });
+  assert.equal(failed.status, 502);
+  assert.match((await failed.json()).error, /^Cramly AI is unavailable/);
+  assert.deepEqual(settled, [
+    ["reservation", true, 123],
+    ["reservation", false, 0],
+  ]);
+
+  const denied = await handleAI(request(true), aiEnv, {
+    usage: { reserve: async () => ({ reason: "daily" }) },
+    ...shouldNotCallProvider,
+  });
+  assert.equal(denied.status, 429);
+  assert.match((await denied.json()).error, /midnight UTC/);
 });

@@ -77,7 +77,7 @@ export default function Lecture(props: MaxToolProps) {
         <>
           <p>
             Record up to 60 minutes or 4 MB, whichever comes first. Audio stays
-            on this device until you send it to Gemini. Max includes four hosted
+            on this device until you send it to an external AI service. Max includes four hosted
             audio or video analyses per day.
           </p>
           {!audio && (
@@ -123,7 +123,7 @@ export default function Lecture(props: MaxToolProps) {
                     }
                   }}
                 >
-                  {busy ? "Preparing notes…" : "Make notes with Gemini"}
+                  {busy ? "Preparing notes…" : "Make notes"}
                 </button>
                 <button disabled={busy} onClick={() => setAudio(null)}>
                   Discard audio

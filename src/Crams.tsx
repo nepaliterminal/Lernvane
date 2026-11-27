@@ -143,17 +143,6 @@ export default function Crams({
             </div>
           );
         })}
-        <p>
-          {max ? (
-            "Unlimited tutor messages and AI quizzes are included with Max."
-          ) : (
-            <>
-              Used your daily AI allowance? An extra tutor message costs{" "}
-              {SHOP.tutor.cost} crams; an extra AI quiz costs {SHOP.quiz.cost}.
-              You’ll be asked before spending.
-            </>
-          )}
-        </p>
       </section>
       <section className="panel">
         <h2>Top up</h2>

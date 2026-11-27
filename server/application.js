@@ -8,8 +8,10 @@ import { handleCloudHistory } from "./cloud-history.js";
 import { handleCrams, handleCramsWebhook } from "./crams.js";
 import { handleStudyGroups } from "./study-groups.js";
 import { handleSupport } from "./max-support.js";
+import { handleAI } from "./ai.js";
 
 const api = new Map([
+  ["/api/ai", handleAI],
   ["/api/billing", handleBilling],
   ["/api/cloud-history", handleCloudHistory],
   ["/api/crams", handleCrams],

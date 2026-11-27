@@ -189,6 +189,8 @@ export async function handleCrams(request, env = process.env, deps = {}) {
         ),
       });
     }
+    if (body.action === "spend" && ["tutor", "quiz"].includes(body.item))
+      throw new WalletError("Extra AI requests are no longer sold for crams.");
     if (body.action === "status") wallet = await store.read(account);
     else if (body.action === "confirm") {
       if (

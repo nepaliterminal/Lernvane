@@ -72,38 +72,38 @@ test('retains short valid decks even when notes provide no plausible wrong answe
   });
 });
 
-test('sends the Gemini key as a header and normalizes the result', async () => {
+test('requests a grounded study set through the Cramly AI route', async () => {
   const grounded = { ...fixture, quiz: [{
     question: 'Which term describes the control center?',
     choices: ['The nucleus', 'Mitochondria'],
     answerIndex: 0,
     explanation: 'The nucleus is the control center.',
   }] };
-  const result = await generateStudySet(notes, { limit: 10, provider: 'gemini', geminiKey: 'fake-key', fetcher: async (url, options) => {
-    assert.match(url, /gemini-2\.5-flash:generateContent$/);
-    assert.equal(options.headers['x-goog-api-key'], 'fake-key');
+  const result = await generateStudySet(notes, { limit: 10, provider: 'cloud', fetcher: async (url, options) => {
+    assert.equal(url, '/api/ai');
+    assert.equal(JSON.parse(options.body).kind, 'quiz');
     assert.match(options.body, /Mitochondria/);
-    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify(grounded) }] } }] }) };
+    return { ok: true, json: async () => ({ ...grounded, source: 'cloud' }) };
   } });
-  assert.deepEqual(result, { ...grounded, source: 'gemini' });
+  assert.deepEqual(result, { ...grounded, source: 'cloud' });
 });
 
-test('uses local generation if Pollinations or Gemini fails', async () => {
-  const blocked = await generateStudySet(notes, { limit: 3, provider: 'pollinations', fetcher: async (url) => {
-    assert.equal(url, 'https://text.pollinations.ai/openai');
+test('uses local generation if Cramly AI fails', async () => {
+  const blocked = await generateStudySet(notes, { limit: 3, provider: 'cloud', fetcher: async (url) => {
+    assert.equal(url, '/api/ai');
     return { ok: false, status: 403 };
   } });
   assert.equal(blocked.source, 'fallback');
   assert.equal(blocked.flashcards.length, 3);
-  const offline = await generateStudySet(notes, { limit: 3, provider: 'gemini', geminiKey: 'fake-key',
+  const offline = await generateStudySet(notes, { limit: 3, provider: 'cloud',
     fetcher: async () => { throw new Error('Offline'); } });
   assert.equal(offline.source, 'fallback');
   assert.equal(offline.flashcards.length, 3);
-  const junk = await generateStudySet(notes, { limit: 3, provider: 'pollinations', fetcher: async () => ({
-    ok: true, json: async () => ({ choices: [{ message: { content: JSON.stringify(fixture) } }] }),
+  const invalid = await generateStudySet(notes, { limit: 3, provider: 'cloud', fetcher: async () => ({
+    ok: false, json: async () => ({ error: 'Generated set was not grounded.' }),
   }) });
-  assert.equal(junk.source, 'fallback');
-  assert.equal(junk.quiz.length, 3);
+  assert.equal(invalid.source, 'fallback');
+  assert.equal(invalid.quiz.length, 3);
 });
 
 test('resets generation usage on the next local calendar day', () => {
