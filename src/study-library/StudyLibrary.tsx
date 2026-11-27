@@ -38,13 +38,16 @@ export default function StudyLibrary({
         </label>
       </div>
       {choices.length > 0 ? (
-        <div className="library-units">
-          {choices.map((item) => {
+        <div>{subjects.slice(1).filter((name) => choices.some((item) => item.subject === name)).map((name) => (
+          <section key={name}>
+            <h2>{name}</h2>
+            <div className="library-units">
+          {choices.filter((item) => item.subject === name).map((item) => {
             const last = latest.get(item.id);
             return (
               <article className="panel library-unit" key={item.id}>
-                <p className="eyebrow">{item.subject}</p>
-                <h2>{item.title}</h2>
+                <p className="eyebrow">{item.questions.length} practice questions</p>
+                <h3>{item.title}</h3>
                 {last && <p>Last score: {last.correct}/{last.total}</p>}
                 <button className="primary" onClick={() => open(item.id)}>
                   {last ? "Review lesson" : "Open lesson"}
@@ -52,7 +55,9 @@ export default function StudyLibrary({
               </article>
             );
           })}
-        </div>
+            </div>
+          </section>
+        ))}</div>
       ) : <p className="panel">There are no published units for this selection yet.</p>}
     </>
   );
