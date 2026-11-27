@@ -30,7 +30,7 @@ test("Workers routes real assets through the gate and preserves signed webhook b
       headers: { origin, cookie, "content-type": "application/json" },
       body: JSON.stringify(data),
     });
-  assert.match(await (await send("/")).text(), /Create an account with Google/);
+  assert.match(await (await send("/")).text(), /Continue with Google/);
   for (const path of [
     "/workspace/runtime-config.js",
     "/app.js",

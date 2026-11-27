@@ -962,7 +962,7 @@ function App() {
         billingError={billing?.error}
         cancelScheduled={!!billing?.cancelScheduled}
         cancelBilling={async () => {
-          if (!billingUser) throw Error("Sign in with Google to cancel your subscription.");
+          if (!billingUser) throw Error("Sign in to cancel your subscription.");
           await billingRequest("cancel", billingUser);
         }}
         signedIn={!!billingUser}
@@ -3073,7 +3073,7 @@ function Plans({
         </Section>
         <Section title="A note about this version">
           <p className="muted">
-            Your workspace is stored on this browser. Sign in with Google to use your plan’s AI allowance across devices. Shared capacity and burst limits apply to every plan.
+            Your workspace is stored on this browser. Sign in to use your plan’s AI allowance across devices. Shared capacity and burst limits apply to every plan.
           </p>
           <p className="muted small">
             The server verifies your code and saves Pro access in an HttpOnly

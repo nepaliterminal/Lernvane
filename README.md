@@ -39,7 +39,7 @@ If Vercel rate-limits a release, leave the current deployment serving and wait f
 
 ## Google accounts and owner dashboard
 
-Students log in or create an account with Google. The hosted site verifies the Firebase ID token **on the server**, including classic pages and application assets. Only the app manifest and its three icon files are publicly readable so browsers can install Cramly before sign-in. `/admin` requires a separate owner password. Missing or invalid server configuration fails closed with HTTP 503; there are no default deployment passwords. Plain `npm start` / `npm run preview` are unprotected development tools, not the protected deployment server.
+Students log in or create an account with email and password or Google. Enable both providers under Firebase Authentication → Sign-in method. The hosted site verifies the Firebase ID token **on the server**, including classic pages and application assets. Only the app manifest and its three icon files are publicly readable so browsers can install Cramly before sign-in. `/admin` requires a separate owner password. Missing or invalid server configuration fails closed with HTTP 503; there are no default deployment passwords. Plain `npm start` / `npm run preview` are unprotected development tools, not the protected deployment server.
 
 Set these server-only variables on your host for each environment you deploy; never prefix them with `VITE_`, commit them, or paste them into chat:
 

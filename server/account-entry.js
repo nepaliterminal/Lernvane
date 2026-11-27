@@ -1,4 +1,3 @@
-// Both actions use the same Google identity so returning students retain their billing account.
 export function accountEntry(nonce, env) {
   const config = JSON.stringify({
     apiKey: env.VITE_FIREBASE_API_KEY || "",
@@ -7,15 +6,27 @@ export function accountEntry(nonce, env) {
     appId: env.VITE_FIREBASE_APP_ID || "",
   }).replaceAll("<", "\\u003c");
   return `<section aria-labelledby="entry-title">
-    <h1 id="entry-title">Welcome to Cramly</h1>
-    <p>Use your Google account to study with Cramly.</p>
-    <button id="login" disabled>Log in with Google</button>
-    <button id="signup" class="secondary" disabled>Create an account with Google</button>
-    <p id="error" role="status">Loading Google sign-in…</p>
+    <h1 id="entry-title">Log in to Cramly</h1>
+    <form id="credentials">
+      <label for="email">Email address</label><input id="email" type="email" name="email" autocomplete="username" required>
+      <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
+      <button id="submit" disabled>Log in</button>
+    </form>
+    <button id="reset" type="button" class="secondary" disabled>Forgot password?</button>
+    <button id="google" type="button" class="secondary" disabled>Continue with Google</button>
+    <button id="switch-mode" type="button" class="secondary" disabled>Create an account</button>
+    <p id="error" role="status" aria-live="polite">Loading sign-in…</p>
   </section>
   <script type="module" nonce="${nonce}">
-    const status = document.getElementById("error");
-    const buttons = [...document.querySelectorAll("button")];
+    const byId = id => document.getElementById(id);
+    const form = byId("credentials"), email = byId("email"), password = byId("password");
+    const status = byId("error"), reset = byId("reset"), toggle = byId("switch-mode");
+    const buttons = document.querySelectorAll("button");
+    let signup = false, busy = false;
+    function lock(value) {
+      busy = value;
+      buttons.forEach(button => button.disabled = value);
+    }
     try {
       const config = ${config};
       if (!config.apiKey || !config.projectId || !config.authDomain) throw Error();
@@ -26,28 +37,64 @@ export function accountEntry(nonce, env) {
       const auth = sdk.getAuth(app.initializeApp(config));
       const provider = new sdk.GoogleAuthProvider();
       provider.setCustomParameters({prompt:"select_account"});
-      for (const button of buttons) {
-        button.disabled = false;
-        button.addEventListener("click", async () => {
-          buttons.forEach(b => b.disabled = true);
-          status.textContent = "Waiting for Google…";
-          try {
-            const result = await sdk.signInWithPopup(auth, provider);
-            const response = await fetch("/api/security", {
-              method:"POST", headers:{"Content-Type":"application/json"},
-              body:JSON.stringify({action:"site-login", idToken:await result.user.getIdToken()})
-            });
-            if (!response.ok) throw Error((await response.json()).error);
-            location.reload();
-          } catch (error) {
-            status.textContent = error.code === "auth/popup-closed-by-user" ? "Sign-in canceled." :
-              error.code === "auth/popup-blocked" ? "Allow the Google popup and try again." :
-              "Could not sign in. Try again in a moment.";
-            buttons.forEach(b => b.disabled = false);
-          }
-        });
+      const messages = {
+        "auth/invalid-credential":"Check your email address and password and try again.",
+        "auth/wrong-password":"Check your email address and password and try again.",
+        "auth/user-not-found":"Check your email address and password and try again.",
+        "auth/email-already-in-use":"Try logging in, resetting your password, or continuing with Google.",
+        "auth/weak-password":"Choose a stronger password and try again.",
+        "auth/password-does-not-meet-requirements":"Choose a longer password with uppercase and lowercase letters, a number, and a symbol.",
+        "auth/operation-not-allowed":"Email sign-in is unavailable. You can continue with Google.",
+        "auth/too-many-requests":"Too many attempts. Try again later.",
+        "auth/popup-closed-by-user":"Google sign-in canceled.",
+        "auth/popup-blocked":"Allow the Google popup and try again."
+      };
+      async function enter(getCredential) {
+        if (busy) return;
+        lock(true);
+        status.textContent = "Signing in…";
+        try {
+          const { user } = await getCredential();
+          const response = await fetch("/api/security", {
+            method:"POST", headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({action:"site-login", idToken:await user.getIdToken()})
+          });
+          if (!response.ok) throw Error();
+          location.reload();
+        } catch (error) {
+          status.textContent = messages[error.code] || "Could not sign in. Try again.";
+          lock(false);
+        }
       }
+      toggle.onclick = () => {
+        signup = !signup;
+        byId("entry-title").textContent = signup ? "Create your Cramly account" : "Log in to Cramly";
+        byId("submit").textContent = signup ? "Create account" : "Log in";
+        toggle.textContent = signup ? "Already have an account? Log in" : "Create an account";
+        password.autocomplete = signup ? "new-password" : "current-password";
+        password.value = "";
+        reset.hidden = signup;
+        status.textContent = "";
+        email.focus();
+      };
+      form.onsubmit = event => {
+        event.preventDefault();
+        enter(() => signup ? sdk.createUserWithEmailAndPassword(auth,email.value.trim(),password.value)
+                           : sdk.signInWithEmailAndPassword(auth,email.value.trim(),password.value));
+      };
+      byId("google").onclick = () => enter(() => sdk.signInWithPopup(auth,provider));
+      reset.onclick = async () => {
+        if (!email.reportValidity()) return;
+        lock(true);
+        try {
+          await sdk.sendPasswordResetEmail(auth,email.value.trim());
+          status.textContent = "If this email has an account, check your inbox for a reset link.";
+        } catch (error) {
+          status.textContent = error.code === "auth/user-not-found" ? "If this email has an account, check your inbox for a reset link." : "Could not send a reset link. Try again later.";
+        } finally { lock(false); }
+      };
+      lock(false);
       status.textContent = "";
-    } catch { status.textContent = "Google sign-in is unavailable. Reload to try again."; }
+    } catch { status.textContent = "Sign-in is unavailable. Reload to try again."; }
   </script>`;
 }
