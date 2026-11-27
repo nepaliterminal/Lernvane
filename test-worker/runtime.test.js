@@ -1,3 +1,4 @@
+import { signToken } from "../server/security.js";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -29,7 +30,7 @@ test("Workers routes real assets through the gate and preserves signed webhook b
       headers: { origin, cookie, "content-type": "application/json" },
       body: JSON.stringify(data),
     });
-  assert.match(await (await send("/")).text(), /Website password/);
+  assert.match(await (await send("/")).text(), /Create an account with Google/);
   for (const path of [
     "/workspace/runtime-config.js",
     "/app.js",
@@ -54,7 +55,7 @@ test("Workers routes real assets through the gate and preserves signed webhook b
     assert.ok(cookie.includes("HttpOnly; SameSite=Strict"));
     return cookie.split(";")[0];
   };
-  const site = await login("site");
+  const site = "cramly_site=" + await signToken("site", { account: "fixture" }, Date.now() + 60000, secrets);
   for (const [path, file] of [
     ["/", "workspace/index.html"],
     ["/workspace/", "workspace/index.html"],

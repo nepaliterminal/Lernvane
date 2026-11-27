@@ -201,7 +201,7 @@ export default function Admin() {
           <div className="panel">
             <Lock size={20} />
             <strong>Website protected</strong>
-            <span>Separate visitor password · 12-hour sessions</span>
+            <span>Google account sign-in · 12-hour sessions</span>
           </div>
           <div className="panel">
             <ShieldCheck size={20} />
@@ -378,7 +378,7 @@ export default function Admin() {
             <div>
               <h3>Passwords stay on the server.</h3>
               <p className="muted">
-                Update the website or admin password in the hosting environment,
+                Update the admin password in the hosting environment,
                 then redeploy. Changing a password expires that role’s existing
                 sessions. Rotating the signing secret also invalidates every
                 outstanding code and Pro grant.
@@ -398,7 +398,7 @@ export default function Admin() {
               <h3>A clear view, without private student data.</h3>
               <p className="muted">
                 This dashboard manages access, not students’ local workspaces.
-                Share the website password, not the admin password.
+                Students can log in or create an account with Google.
               </p>
               <div className="row admin-actions">
                 <a className="text-link" href="/index.html">

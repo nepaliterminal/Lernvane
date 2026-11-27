@@ -1121,7 +1121,10 @@ function App() {
                     ? async () => {
                         if (!quizExit.canLeave() || !toolExit.canLeave()) return;
                         try {
+                          const response = await fetch("/api/security", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
+                          if (!response.ok) throw Error("Could not end session.");
                           await authSDK.signOut(authSDK.instance);
+                          location.reload();
                           notify("Signed out.");
                         } catch {
                           notify("Could not sign out.");

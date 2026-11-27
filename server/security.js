@@ -1,3 +1,4 @@
+import { firebaseAccount } from "./firebase-account.js";
 import { SignJWT, jwtVerify } from "jose";
 import { randomUUID, createHash, timingSafeEqual } from "node:crypto";
 
@@ -12,17 +13,10 @@ const encoder = new TextEncoder();
 
 export function configuration(env = process.env) {
   const missing = [];
-  if (!env.CRAMLY_SITE_PASSWORD || env.CRAMLY_SITE_PASSWORD.length < 12)
-    missing.push("CRAMLY_SITE_PASSWORD (at least 12 characters)");
   if (!env.CRAMLY_ADMIN_PASSWORD || env.CRAMLY_ADMIN_PASSWORD.length < 12)
     missing.push("CRAMLY_ADMIN_PASSWORD (at least 12 characters)");
   if (!env.CRAMLY_SESSION_SECRET || env.CRAMLY_SESSION_SECRET.length < 32)
     missing.push("CRAMLY_SESSION_SECRET (at least 32 characters)");
-  if (
-    env.CRAMLY_SITE_PASSWORD &&
-    env.CRAMLY_SITE_PASSWORD === env.CRAMLY_ADMIN_PASSWORD
-  )
-    missing.push("distinct site and admin passwords");
   return { ready: missing.length === 0, missing };
 }
 
@@ -35,7 +29,7 @@ function key(kind, env) {
         kind +
         ":" +
         (kind === "site"
-          ? env.CRAMLY_SITE_PASSWORD
+          ? "firebase-account-v1"
           : kind === "admin"
             ? env.CRAMLY_ADMIN_PASSWORD
             : ""),
@@ -143,13 +137,13 @@ function throttle(request, clientIp) {
   return previous.count <= 10;
 }
 
-export async function handleSecurity(request, env = process.env, clientIp) {
+export async function handleSecurity(request, env = process.env, clientIp, verifyAccount = firebaseAccount) {
   const setup = configuration(env);
   if (!setup.ready)
     return json(
       {
         error:
-          "Website protection is not configured. The owner must set the three server-only Cramly secrets on the host.",
+          "Website protection is not configured. The owner must set the admin password and session secret on the host.",
         configured: false,
       },
       503,
@@ -212,17 +206,23 @@ export async function handleSecurity(request, env = process.env, clientIp) {
         { "Retry-After": "600" },
       );
     const kind = action === "admin-login" ? "admin" : "site";
-    if (
-      !sameSecret(
-        body.password,
-        kind === "admin" ? env.CRAMLY_ADMIN_PASSWORD : env.CRAMLY_SITE_PASSWORD,
-      )
-    )
+    let account;
+    if (kind === "site") {
+      if (typeof body.idToken !== "string" || !body.idToken)
+        return json({ error: "Sign in with Google to continue." }, 401);
+      if (!env.VITE_FIREBASE_PROJECT_ID) return json({ error: "Account sign-in is not configured." }, 503);
+      try {
+        account = await verifyAccount(body.idToken, env.VITE_FIREBASE_PROJECT_ID);
+      } catch {
+        return json({ error: "Google sign-in expired or could not be verified. Try again." }, 401);
+      }
+    } else if (!sameSecret(body.password, env.CRAMLY_ADMIN_PASSWORD)) {
       return json({ error: "That password is not correct." }, 401);
+    }
     const maxAge = kind === "admin" ? 1800 : 43200;
     const token = await signToken(
       kind,
-      { sid: randomUUID() },
+      { sid: randomUUID(), ...(account ? { account } : {}) },
       Date.now() + maxAge * 1000,
       env,
     );
@@ -277,14 +277,14 @@ export async function handleSecurity(request, env = process.env, clientIp) {
   }
   if (action === "remove-code-access") {
     if (!auth.site)
-      return json({ error: "Enter the website password first." }, 401);
+      return json({ error: "Sign in to Cramly first." }, 401);
     return json({ ok: true }, 200, {
       "Set-Cookie": cookie(request, "pro", "", 0),
     });
   }
   if (action === "redeem") {
     if (!auth.site)
-      return json({ error: "Enter the website password first." }, 401);
+      return json({ error: "Sign in to Cramly first." }, 401);
     if (auth.pro)
       return json(
         { error: "Pro is already active. Keep your code for renewal." },

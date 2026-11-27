@@ -50,6 +50,7 @@ function harness() {
   return {
     $, calls, sdk, emit: (user) => observe(user),
     mount: (options) => mountAuth(document, {
+      request: async (path, init) => { assert.equal(path, "/api/security"); assert.equal(JSON.parse(init.body).action, "logout"); return Response.json({ok:true}); },
       config, loadSdk: async () => sdk, loadWorkspace: async () => { calls.push('workspace'); }, ...options,
     }),
   };
