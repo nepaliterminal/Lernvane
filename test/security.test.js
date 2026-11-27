@@ -118,7 +118,7 @@ test("anonymous visitors cannot fetch workspace assets, classic app or admin act
     env,
   );
   const html = await gate.text();
-  assert.match(html, /Create an account with Google/);
+  assert.match(html, /Continue with Google/);
   assert.doesNotMatch(html, /admin/i);
   assert.match(
     gate.headers.get("content-security-policy"),

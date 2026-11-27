@@ -22,7 +22,7 @@ export async function firebaseAccount(token, project, keys = googleKeys) {
     payload.iat > now ||
     !Number.isInteger(payload.auth_time) ||
     payload.auth_time > now ||
-    payload.firebase?.sign_in_provider !== "google.com"
+    !["google.com", "password"].includes(payload.firebase?.sign_in_provider)
   )
     throw Error("Invalid account");
   return createHash("sha256")

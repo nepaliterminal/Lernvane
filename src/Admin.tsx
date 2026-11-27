@@ -201,7 +201,7 @@ export default function Admin() {
           <div className="panel">
             <Lock size={20} />
             <strong>Website protected</strong>
-            <span>Google account sign-in · 12-hour sessions</span>
+            <span>Account sign-in · 12-hour sessions</span>
           </div>
           <div className="panel">
             <ShieldCheck size={20} />
@@ -398,7 +398,7 @@ export default function Admin() {
               <h3>A clear view, without private student data.</h3>
               <p className="muted">
                 This dashboard manages access, not students’ local workspaces.
-                Students can log in or create an account with Google.
+                Students can use email and password or Google.
               </p>
               <div className="row admin-actions">
                 <a className="text-link" href="/index.html">

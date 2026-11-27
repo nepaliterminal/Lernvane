@@ -209,12 +209,12 @@ export async function handleSecurity(request, env = process.env, clientIp, verif
     let account;
     if (kind === "site") {
       if (typeof body.idToken !== "string" || !body.idToken)
-        return json({ error: "Sign in with Google to continue." }, 401);
+        return json({ error: "Sign in to continue." }, 401);
       if (!env.VITE_FIREBASE_PROJECT_ID) return json({ error: "Account sign-in is not configured." }, 503);
       try {
         account = await verifyAccount(body.idToken, env.VITE_FIREBASE_PROJECT_ID);
       } catch {
-        return json({ error: "Google sign-in expired or could not be verified. Try again." }, 401);
+        return json({ error: "Account sign-in expired or could not be verified. Try again." }, 401);
       }
     } else if (!sameSecret(body.password, env.CRAMLY_ADMIN_PASSWORD)) {
       return json({ error: "That password is not correct." }, 401);

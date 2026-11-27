@@ -275,10 +275,10 @@ test("excess billing requests stop before Stripe and the window resets", async (
   );
 });
 
-test("verifies a signed Google account token for this Firebase project", async () => {
+test("verifies Google and password accounts for this Firebase project", async () => {
   const { privateKey, publicKey } = await generateKeyPair("RS256");
-  const token = await new SignJWT({
-    firebase: { sign_in_provider: "google.com" },
+  const issue = provider => new SignJWT({
+    firebase: { sign_in_provider: provider },
     auth_time: Math.floor(Date.now() / 1000),
   })
     .setProtectedHeader({ alg: "RS256" })
@@ -288,6 +288,9 @@ test("verifies a signed Google account token for this Firebase project", async (
     .setAudience("project")
     .setIssuer("https://securetoken.google.com/project")
     .sign(privateKey);
+  const token = await issue("google.com");
+  assert.equal(await firebaseAccount(await issue("password"), "project", publicKey), await firebaseAccount(token, "project", publicKey));
+  await assert.rejects(firebaseAccount(await issue("anonymous"), "project", publicKey));
   assert.match(
     await firebaseAccount(token, "project", publicKey),
     /^[a-f0-9]{64}$/,

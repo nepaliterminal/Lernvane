@@ -48,7 +48,7 @@ test("Netlify dispatches private pages, assets and all release APIs behind the s
   ])
     await writeFile(join(root, "docs", path), body);
 
-  assert.match(await (await send("/")).text(), /Create an account with Google/);
+  assert.match(await (await send("/")).text(), /Continue with Google/);
   assert.equal((await send("/workspace/assets/app.js")).status, 401);
   assert.equal((await send("/workspace/manifest.webmanifest")).status, 200);
   assert.match(
