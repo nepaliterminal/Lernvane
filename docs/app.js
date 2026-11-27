@@ -1,7 +1,7 @@
 import { PLANS } from './config.js';
 import { billingRequest } from './billing.js';
-import { generateStudySet } from './generator.js';
-import { dailyCount, exportCSV, isPro, recordGeneration, scoreQuiz } from './study-data.js';
+import { generateStudySet, requestCramlyAI } from './generator.js';
+import { exportCSV, isPro, scoreQuiz } from './study-data.js';
 
 const $ = (id) => document.getElementById(id);
 const storageKey = 'cramly:v1';
@@ -50,7 +50,7 @@ async function refreshRemoteAccess() {
     else if (saved.access?.remote) saved.access = null;
     billingEnabled = !!result.billingEnabled;
     subscription = billingEnabled && billingUser ? await billingRequest('status', billingUser).catch(() => null) : null;
-    persist(); updateUsage(); updateUpgrade();
+    persist(); updateUsage(); updateUpgrade(); refreshAIUsage();
   } catch { /* Static development preview has no API. */ }
 }
 
@@ -86,17 +86,28 @@ function updateUsage() {
   const length = $('notes').value.length;
   $('note-count').textContent = length.toLocaleString() + ' / ' + plan.notes.toLocaleString();
   $('notes').setAttribute('aria-invalid', String(length > plan.notes));
-  const left = Math.max(0, PLANS.free.daily - dailyCount(saved.usage));
-  $('usage').textContent = plan === PLANS.pro ? 'Unlimited sets with Pro' : left + ' of 5 free sets left today';
   $('upgrade-button').textContent = plan === PLANS.pro ? 'Pro active' : 'Upgrade';
 }
 
+function refreshAIUsage() {
+  const user = billingUser;
+  $('usage').textContent = '';
+  if (saved.settings?.provider === 'offline') return;
+  (async () => {
+    const token = await user?.getIdToken();
+    if (!token) return;
+    const { remaining } = await requestCramlyAI({ kind: 'usage' }, token);
+    if (billingUser !== user || saved.settings?.provider === 'offline') return;
+    $('usage').textContent = remaining.quiz === null ? 'No fixed daily AI cap'
+      : remaining.quiz + ' AI study sets left today · resets at midnight UTC';
+  })().catch(() => {});
+}
+
 function updateGeneratorNotice() {
-  const provider = saved.settings?.provider ?? 'pollinations';
-  const providerName = provider === 'gemini' ? 'Google Gemini' : 'Pollinations';
+  const provider = saved.settings?.provider === 'offline' ? 'offline' : 'cloud';
   $('generator-notice').textContent = provider === 'offline'
     ? 'Cramly makes this set on your device.'
-    : 'Cramly sends your notes to ' + providerName + '. To keep them on this device, choose Local in Settings.';
+    : 'Cramly AI sends your notes to an external AI service. Enable local generation to keep them on this device.';
 }
 
 function resetStudy(nextDeck) {
@@ -262,27 +273,24 @@ $('notes-form').addEventListener('submit', async (event) => {
     status.textContent = 'Shorten your notes to ' + plan.notes.toLocaleString() + ' characters or fewer.';
     return;
   }
-  if (dailyCount(saved.usage) >= plan.daily) {
-    status.textContent = 'You’ve used today’s free sets. Come back tomorrow or upgrade to Pro.';
-    return;
-  }
   generating = true;
   $('generate').disabled = true;
   status.textContent = 'Making flashcards and quiz questions…';
   try {
     const set = await generateStudySet(notes, {
-      limit: plan.items, provider: saved.settings?.provider ?? 'pollinations', geminiKey: saved.settings?.geminiKey,
+      limit: plan.items, provider: saved.settings?.provider === 'offline' ? 'offline' : 'cloud',
+      token: saved.settings?.provider === 'offline' ? undefined : await billingUser?.getIdToken(),
     });
-    if (plan === PLANS.free) saved.usage = recordGeneration(saved.usage);
     const retained = persist();
     resetStudy({ ...set, title: notes.split(/\r?\n/u)[0].slice(0, 72), id: crypto.randomUUID() });
     const source = { fallback: 'Cloud generator unavailable; generated locally', offline: 'Generated locally',
-      gemini: 'Generated with Gemini', pollinations: 'Generated with Pollinations' };
+      cloud: 'Generated with Cramly AI' };
     status.textContent = source[set.source] + ': ' + set.flashcards.length + ' flashcards, ' + set.quiz.length + ' quiz questions.' +
       (retained ? '' : ' Browser storage is unavailable.');
   } catch (error) {
     status.textContent = error.message || 'Could not create a study set.';
   } finally {
+    refreshAIUsage();
     generating = false;
     $('generate').disabled = false;
     updateUsage();
@@ -300,23 +308,17 @@ for (const control of document.querySelectorAll('[data-close]')) {
   control.addEventListener('click', () => control.closest('dialog').close());
 }
 
-function updateProviderField() {
-  $('gemini-field').hidden = $('provider').value !== 'gemini';
-}
-
 $('settings-button').addEventListener('click', () => {
-  $('provider').value = saved.settings?.provider ?? 'pollinations';
-  $('gemini-key').value = saved.settings?.geminiKey ?? '';
-  updateProviderField();
+  $('local-generation').checked = saved.settings?.provider === 'offline';
   $('settings-dialog').showModal();
 });
-$('provider').addEventListener('change', updateProviderField);
 $('settings-form').addEventListener('submit', (event) => {
   event.preventDefault();
-  saved.settings = { provider: $('provider').value, geminiKey: $('gemini-key').value.trim() };
+  saved.settings = { provider: $('local-generation').checked ? 'offline' : 'cloud' };
   const retained = persist();
   $('settings-dialog').close();
   updateGeneratorNotice();
+  refreshAIUsage();
   $('note-status').textContent = retained ? 'Generation settings saved.' : 'Settings applied for this page only; browser storage is unavailable.';
 });
 
@@ -450,6 +452,6 @@ $('print').addEventListener('click', () => {
 
 updateUsage();
 updateGeneratorNotice();
-window.addEventListener('focus', updateUsage);
+window.addEventListener('focus', refreshAIUsage);
 setInterval(refreshRemoteAccess, 5 * 60_000);
 window.addEventListener('focus', refreshRemoteAccess);

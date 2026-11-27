@@ -69,17 +69,15 @@ import {
   mastery,
 } from "./model";
 import {
-  aiAllowance,
   appendQuizMistakes,
   isCardDue,
-  TUTOR_MESSAGES_PER_DAY,
   nextCardIndex,
   nextReview,
   recentNotes,
-  recordAIUse,
-  remaining,
   revisionSchedule,
 } from "./learning.js";
+import { AI_LIMITS, aiBucket } from "../docs/ai-policy.js";
+import { requestCramlyAI } from "../docs/generator.js";
 import { AISettings, defaultSettings, priority, studyAI, textAI } from "./ai";
 import { FIREBASE_CONFIG } from "../docs/firebase-config.js";
 import { isPro, exportCSV } from "../docs/study-data.js";
@@ -124,15 +122,12 @@ import {
 import Crams from "./Crams";
 import { useCrams } from "./useCrams";
 import QuizBonus from "./QuizBonus";
-import { extraAI } from "./cramUsage.js";
 import {
-  chargeStudyResult,
   clearPaidResults,
   whenPurchasesIdle,
 } from "./paidStudy.js";
 import PaidResults, {
   paidResultsChanged,
-  type PaidOutput,
 } from "./PaidResults";
 
 type Field = {
@@ -151,8 +146,7 @@ type FormSpec = {
   save: (data: Record<string, string>) => void | Promise<string | void>;
   description?: string;
 };
-type Usage = Record<string, Record<string, number>>;
-const AI_USAGE_KEY = "cramly:ai-usage";
+type AIUsage = Record<string, number | null>;
 type StudyDestination = { noteId?: string; day?: string; subject: string };
 type Context = {
   quizExit: ReturnType<typeof createQuizExitGuard>;
@@ -179,7 +173,7 @@ type Context = {
   form: (f: FormSpec) => void;
   settings: AISettings;
   setSettings: (s: AISettings) => void;
-  remainingAI: (kind: string) => number;
+  remainingAI: (kind: string) => number | null | undefined;
   runAI: (kind: string, context: string, message: string) => Promise<string>;
   makeSet: (
     context: string,
@@ -424,14 +418,11 @@ function App() {
   }, [mobile]);
   const [toast, notify] = useState("");
   const [spec, form] = useState<FormSpec | null>(null);
-  const [settings, setSettings] = useState<AISettings>(() => ({
-    ...defaultSettings,
-    ...legacy().settings,
-    ...readJSON("cramly:ai", {}),
-  }));
-  const [usage, setUsage] = useState<Usage>(() => readJSON(AI_USAGE_KEY, {}));
-  const latestUsage = useRef(usage);
-  const reservations = useRef<Record<string, number>>({});
+  const [settings, setSettings] = useState<AISettings>(() => {
+    const saved = readJSON("cramly:ai", null) ?? legacy().settings;
+    return saved?.provider === "offline" ? { provider: "offline" } : defaultSettings;
+  });
+  const [aiUsage, setAIUsage] = useState<{ key: string; remaining: AIUsage }>();
   const [access, setAccess] = useState<any>(() =>
     readJSON("cramly:access", legacy().access),
   );
@@ -605,10 +596,6 @@ function App() {
   }, [settings]);
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === AI_USAGE_KEY || event.key === null) {
-        latestUsage.current = readJSON(AI_USAGE_KEY, {});
-        setUsage(latestUsage.current);
-      }
       if (event.key === key && !("unsavedBase" in identity)) {
         const next = readJSON(key, null);
         if (validState(next)) rawSet(next);
@@ -651,7 +638,6 @@ function App() {
           if (nextKey === workspace.current.key) return;
           // Invalidate in-flight edits before changing to another private workspace.
           workspace.current = { key: nextKey };
-          reservations.current = {};
           rawSet(restore(nextKey));
           setSubject("all");
           setDestination(undefined);
@@ -697,89 +683,41 @@ function App() {
       setAuthBusy(false);
     }
   }
-  function remainingAI(kind: string) {
-    return remaining(usage, aiAllowance(kind, pro, account?.uid, max));
-  }
-  function reserve(kind: string) {
-    const allowance = aiAllowance(kind, pro, account?.uid, max);
-    if (!Number.isFinite(allowance.limit)) return async () => {};
-    const { counter } = allowance;
-    const pending = reservations.current;
-    const left = remaining(latestUsage.current, allowance);
-    if (!left && crams.wallet) {
-      const settle = extraAI(
-        kind,
-        crams.wallet.balance,
-        (question: string) => window.confirm(question),
-        (
-          body: { action: string; id: string; item: string },
-          output: PaidOutput,
-        ) =>
-          chargeStudyResult(
-            localStorage,
-            account!.uid,
-            body.id,
-            output,
-            () => crams.act(body),
-            paidResultsChanged,
-          ),
-      );
-      if (settle)
-        return settle as (
-          success: boolean,
-          hasQuiz?: boolean,
-          output?: PaidOutput,
-        ) => Promise<void>;
+  const refreshAIUsage = useCallback(async () => {
+    try {
+      const token = await billingUser?.getIdToken();
+      const { remaining } = await requestCramlyAI({ kind: "usage" }, token);
+      if (identity === workspace.current) setAIUsage({ key: identity.key, remaining });
+    } catch {
+      if (identity === workspace.current) setAIUsage(undefined);
     }
-    if (left <= (pending[counter] || 0))
-      throw Error(
-        "Daily " +
-          kind +
-          " limit reached. It resets at midnight on this device.",
-      );
-    pending[counter] = (pending[counter] || 0) + 1;
-    return async (consume: boolean) => {
-      const save = () => {
-        const next = recordAIUse(
-          latestUsage.current,
-          allowance,
-          today(),
-          readJSON(AI_USAGE_KEY, {}),
-        );
-        latestUsage.current = next;
-        setUsage(next);
-        try {
-          localStorage.setItem(AI_USAGE_KEY, JSON.stringify(next));
-        } catch {
-          notify("Could not save daily usage.");
-        }
-      };
-      try {
-        if (!consume || identity !== workspace.current) return;
-        if (navigator.locks) await navigator.locks.request(AI_USAGE_KEY, save);
-        else save();
-      } finally {
-        pending[counter]--;
-      }
+  }, [billingUser, identity]);
+  useEffect(() => {
+    if (page !== "AI studio" || settings.provider === "offline") return;
+    void refreshAIUsage();
+    window.addEventListener("focus", refreshAIUsage);
+    const timer = window.setInterval(refreshAIUsage, 60_000);
+    return () => {
+      window.removeEventListener("focus", refreshAIUsage);
+      window.clearInterval(timer);
     };
+  }, [page, settings.provider, refreshAIUsage, pro, max]);
+
+  function remainingAI(kind: string) {
+    if (aiUsage?.key === identity.key) return aiUsage.remaining[aiBucket(kind)];
   }
   async function runAI(kind: string, context: string, message: string) {
-    if (!pro && !["tutor"].includes(kind))
-      throw Error("This tool requires Cramly Pro.");
-    const release = reserve(kind);
-    let output: PaidOutput | undefined;
+    if (!pro && kind !== "tutor") throw Error("This tool requires Cramly Pro.");
     try {
-      const result = await priority(pro, () =>
-        textAI(kind, context, message, settings),
+      const result = await priority(pro, async () =>
+        textAI(kind, context, message, settings,
+          settings.provider === "cloud" ? await billingUser?.getIdToken() : undefined),
       );
       if (identity !== workspace.current)
-        throw Error(
-          "The workspace changed. Run the request again in this workspace.",
-        );
-      output = { kind: "tutor", question: message, reply: result };
+        throw Error("The workspace changed. Run the request again in this workspace.");
       return result;
     } finally {
-      await release(!!output, true, output);
+      if (settings.provider === "cloud") void refreshAIUsage();
     }
   }
   async function makeSet(
@@ -789,9 +727,6 @@ function App() {
     adaptive = false,
   ) {
     if (!context.trim()) throw Error("Add study notes first.");
-    const cloudRequested = settings.provider !== "offline";
-    const release = cloudRequested ? reserve("quiz") : null;
-    let released = false;
     try {
       const recent = s.attempts.filter((a) => a.subject === sub).slice(-3);
       const ratio = recent.length
@@ -814,6 +749,7 @@ function App() {
               : "standard"
           : "standard",
         weak,
+        settings.provider === "cloud" ? await billingUser?.getIdToken() : undefined,
       );
       if (identity !== workspace.current) return;
       const cloud = !["offline", "fallback"].includes(result.source);
@@ -834,14 +770,12 @@ function App() {
         interval: 0,
         reviews: 0,
       }));
-      released = true;
       const quiz = {
         id: uid(),
         title: adaptive ? "Personalized: " + title : title,
         subject: sub,
         questions,
       };
-      await release?.(cloud, questions.length > 0, { kind: "quiz", quiz });
       if (identity !== workspace.current) return;
       set((old) => ({
         ...old,
@@ -865,7 +799,7 @@ function App() {
         subject: sub || "all",
       });
     } finally {
-      if (!released) await release?.(false);
+      if (settings.provider === "cloud") void refreshAIUsage();
     }
   }
   const selected = s.subjects.find((x) => x.id === subject);
@@ -1293,7 +1227,7 @@ function App() {
                         Crams:
                           "Earn by studying, spend on your workspace or top up.",
                         Settings:
-                          "Manage your study preferences, AI provider and data.",
+                          "Manage your study preferences, AI settings and data.",
                       } as Record<string, string>
                     )[page]
                   }
@@ -2440,9 +2374,10 @@ function Notes({ initialId }: { initialId: string }) {
               </button>
             </div>
             <p className="muted small">
-              {note.body.length.toLocaleString()} characters · Cloud generation
-              sends up to 60,000 characters to {settingsLabel(settings)}. AI can
-              make mistakes.
+              {note.body.length.toLocaleString()} characters ·{" "}
+              {settings.provider === "offline"
+                ? "Local generation keeps your notes on this device."
+                : "Cramly AI can send up to 60,000 characters to an external AI service."}
             </p>
           </section>
         ) : (
@@ -2457,11 +2392,7 @@ function Notes({ initialId }: { initialId: string }) {
   );
 }
 function settingsLabel(settings: AISettings) {
-  return settings.provider === "offline"
-    ? "the local generator (no upload)"
-    : settings.provider === "gemini"
-      ? "Google Gemini"
-      : "Pollinations";
+  return settings.provider === "offline" ? "Local" : "Cramly AI";
 }
 function TypingIndicator({ label = "Cramly is typing" }: { label?: string }) {
   return (
@@ -2587,6 +2518,9 @@ function Studio() {
       setBusy(false);
     }
   }
+  const allowance = settings.provider === "cloud"
+    ? remainingAI(tool === "practice" ? "quiz" : tool)
+    : undefined;
   return (
     <>
       <div className="studio-tools">
@@ -2612,7 +2546,7 @@ function Studio() {
             <Tag color="lavender">
               {pro
                 ? "Advanced tools"
-                : `${TUTOR_MESSAGES_PER_DAY.free} messages / day`}
+                : `${AI_LIMITS.free.tutor} messages / day`}
             </Tag>
           }
         >
@@ -2635,9 +2569,9 @@ function Studio() {
                 </select>
               </label>
               <p className="muted small">
-                {settingsLabel(settings)} receives the notes and text you
-                submit. Avoid private information; check AI answers against your
-                sources.
+                {settings.provider === "offline"
+                  ? "Turn on Cramly AI in Settings to use this tool."
+                  : "Cramly AI sends submitted notes and messages to an external AI service. Check AI answers against your sources."}
               </p>
               {tool === "tutor" && (
                 <div className="chat-log" aria-live="polite" ref={chatLog}>
@@ -2717,7 +2651,9 @@ function Studio() {
               )}
               <div className="toolbar">
                 <span className="muted small">
-                  {max ? "Unlimited with Max" : `${remainingAI(tool === "practice" ? "quiz" : tool)} ${tool === "tutor" ? "messages" : "requests"} left today`}
+                  {allowance === null ? "No fixed daily cap" : allowance !== undefined
+                    ? `${allowance} ${tool === "tutor" ? "messages" : "requests"} left today`
+                    : ""}
                 </span>
                 <button className="primary" disabled={busy} onClick={run}>
                   <MessageCircle size={16} />
@@ -2772,9 +2708,10 @@ function Studio() {
             </div>
           </Section>
           <div className="notice small">
-            {max ? "Max has no daily Cramly AI cap. Provider limits still apply." : pro
-              ? `Pro fair use: 100 quiz generations, ${TUTOR_MESSAGES_PER_DAY.pro} tutor messages and 100 requests per other tool daily. Pro requests go first in this browser’s processing queue.`
-              : `Free: 5 AI study sets and ${TUTOR_MESSAGES_PER_DAY.free} tutor messages daily. Local generation does not use your AI allowance.`}
+            {max ? "Max has no fixed daily AI cap. Shared capacity and burst limits apply."
+              : pro ? "Pro: 10 study sets, 30 tutor messages, and 5 writing requests per day."
+              : "Free: 3 study sets and 10 tutor messages per day. Guests share one Free allowance."}
+            {" "}Daily allowances reset at midnight UTC. Local generation uses no allowance.
           </div>
         </div>
       </div>
@@ -2832,8 +2769,8 @@ const freeFeatures = [
   "Notes editor",
   "Basic flashcards (up to 100)",
   "Manual quiz creation",
-  "5 AI quiz generations per day",
-  `Basic AI tutor (${TUTOR_MESSAGES_PER_DAY.free} messages/day)`,
+  "3 AI study sets per day",
+  `Basic AI tutor (${AI_LIMITS.free.tutor} messages/day)`,
   "Pomodoro timer",
   "Daily study goals and streaks",
   "Calendar, planner and assignments",
@@ -2843,12 +2780,11 @@ const freeFeatures = [
 ];
 const proFeatures = [
   "Unlimited subjects and flashcards",
-  "AI quiz generation (100/day fair use)",
-  `Advanced AI tutor (${TUTOR_MESSAGES_PER_DAY.pro} messages/day)`,
+  "10 AI study sets per day",
+  `Advanced AI tutor (${AI_LIMITS.pro.tutor} messages/day)`,
   "PDF and textbook uploads",
   "Worksheet photos to flashcards and quizzes",
-  "AI study guides and note summaries",
-  "AI essay reviewer",
+  "5 AI summaries, guides, and essay reviews combined per day",
   "Personalized practice questions",
   "Adaptive quiz difficulty",
   "Advanced spaced repetition",
@@ -2953,7 +2889,7 @@ function Plans({
             $5.99<span>/ month</span>
           </div>
           <p>
-            Upgrade for a full daily AI allowance, even if you’ve used all your
+            Upgrade for a higher daily AI allowance, even if you’ve used all your
             Free credits today.
           </p>
           <button
@@ -3002,9 +2938,9 @@ function Plans({
             disabled={busy || billingLoading || !billingEnabled || (!maxCheckout && !max)}>
             {!billingEnabled || (!maxCheckout && !max) ? "Max checkout unavailable" : billingLoading ? "Checking subscription…" : managed ? max ? "Manage Max subscription" : "Change plan in Stripe" : signedIn ? "Subscribe to Max" : "Sign in for Max"}
           </button>
-          <p className="small">Billed monthly until canceled. Provider availability and limits still apply.</p>
+          <p className="small">Billed monthly until canceled. Shared AI capacity and burst limits apply.</p>
           <strong>Everything in Pro, plus:</strong>
-          <ul>{["Unlimited tutor messages and AI quiz generations", "Double crams on study rewards", "Black and gold Max desk and badge", "Early access to new Max tools", "Priority support from the Cramly owner"].map(f => <li key={f}><Check size={15}/>{f}</li>)}</ul>
+          <ul>{["No fixed daily AI cap", "Double crams on study rewards", "Black and gold Max desk and badge", "Early access to new Max tools", "Priority support from the Cramly owner"].map(f => <li key={f}><Check size={15}/>{f}</li>)}</ul>
         </section>
       </div>
       <div className="grid-two">
@@ -3034,10 +2970,7 @@ function Plans({
         </Section>
         <Section title="A note about this version">
           <p className="muted">
-            Your workspace, daily allowances and access codes are stored on this
-            browser. Google sign-in separates workspaces on this device; it does
-            not sync them. Browser-local plan limits are not secure subscription
-            enforcement.
+            Your workspace is stored on this browser. Sign in with Google to use your plan’s AI allowance across devices. Shared capacity and burst limits apply to every plan.
           </p>
           <p className="muted small">
             The server verifies your code and saves Pro access in an HttpOnly
@@ -3079,7 +3012,6 @@ function Preferences({
   restoreBackup: (next: State) => void;
 }) {
   const { s, set, settings, setSettings, form, notify, pro } = useApp();
-  const [keyDraft, setKeyDraft] = useState(settings.geminiKey);
   async function importLegacy() {
     const decks = legacy().decks;
     if (!Array.isArray(decks) || !decks.length) {
@@ -3172,62 +3104,19 @@ function Preferences({
       </Section>
       <Section title="AI, on your terms">
         <label className="field">
-          Generation provider
-          <select
-            value={settings.provider}
-            onChange={(e) =>
-              setSettings({
-                ...settings,
-                provider: e.target.value as AISettings["provider"],
-              })
+          <input
+            type="checkbox"
+            checked={settings.provider === "offline"}
+            onChange={(event) =>
+              setSettings({ provider: event.target.checked ? "offline" : "cloud" })
             }
-          >
-            <option value="pollinations">Pollinations · no key needed</option>
-            <option value="gemini">Google Gemini · your own key</option>
-            <option value="offline">Local · no cloud, study sets only</option>
-          </select>
+          />
+          Generate study sets locally
         </label>
-        {settings.provider === "gemini" && (
-          <>
-            <label className="field">
-              Gemini API key
-              <input
-                type="password"
-                autoComplete="off"
-                spellCheck={false}
-                value={keyDraft}
-                onChange={(e) => setKeyDraft(e.target.value)}
-              />
-            </label>
-            <button
-              onClick={() => {
-                setSettings({ ...settings, geminiKey: keyDraft.trim() });
-                notify(
-                  keyDraft.trim()
-                    ? "Key saved in this browser."
-                    : "Key removed.",
-                );
-              }}
-            >
-              Save key
-            </button>
-            <p className="muted small">
-              <a
-                href="https://aistudio.google.com/apikey"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Get a Gemini API key
-              </a>
-              . It is saved in local storage on this browser. Don’t save one on
-              a shared device; clear the field and save to remove it.
-            </p>
-          </>
-        )}
         <p className="muted">
-          Cloud tools send your submitted material to your selected provider.
-          Choose Local for private, rule-based flashcard and quiz generation
-          without AI. Text tutoring and Pro AI tools need a cloud provider.
+          Cramly AI sends submitted material to an external AI service.
+          Local generation uses rules and keeps your notes on this device.
+          Tutoring and other AI tools require Cramly AI.
         </p>
       </Section>
       <Section title="Your work stays yours">

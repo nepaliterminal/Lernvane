@@ -1,0 +1,143 @@
+import { aiBucket, AI_LIMITS } from "../docs/ai-policy.js";
+import { parseStudySet, studySetPrompt } from "../docs/generator.js";
+import { aiUsageStore } from "./ai-usage.js";
+import { tutoringPrompt } from "./ai-prompts.js";
+import { firebaseAccount } from "./billing.js";
+import { walletStore } from "./cram-store.js";
+import { verifiedPlan } from "./entitlements.js";
+import { privateHeaders, sessions } from "./security.js";
+
+export const aiBodyLimit = 512 * 1024;
+const unavailable = "Cramly AI is unavailable right now. Please try again later.";
+const identityPrompt = "You are Cramly AI, a study assistant. Refer to yourself as Cramly AI.";
+const outputLimits = { quiz: 4096, tutor: 2048, writing: 3072 };
+const quotaErrors = {
+  daily: "Daily Cramly AI limit reached. It resets at midnight UTC.",
+  burst: "Too many Cramly AI requests. Try again in a minute.",
+  budget: "Cramly AI has reached this month’s shared capacity. Local generation is still available.",
+};
+const json = (data, status = 200) =>
+  Response.json(data, { status, headers: privateHeaders() });
+const bounded = (value, limit) => typeof value === "string" && value.length <= limit;
+
+async function requestData(request) {
+  let bytes = 0;
+  let raw = "";
+  const decoder = new TextDecoder();
+  for await (const chunk of request.body ?? []) {
+    bytes += chunk.byteLength;
+    if (bytes > aiBodyLimit) return null;
+    raw += decoder.decode(chunk, { stream: true });
+  }
+  return JSON.parse(raw + decoder.decode());
+}
+
+export async function handleAI(request, env = process.env, deps = {}) {
+  if (request.method !== "POST") return json({ error: "POST required." }, 405);
+  if (
+    request.headers.get("origin") !== new URL(request.url).origin ||
+    request.headers.get("sec-fetch-site") === "cross-site"
+  ) return json({ error: "Use Cramly to access AI." }, 403);
+  const session = await sessions(request, env);
+  if (!session.site) return json({ error: "Sign in to Cramly to use AI." }, 403);
+
+  let body;
+  try {
+    body = await requestData(request);
+  } catch {
+    return json({ error: "Invalid study request." }, 400);
+  }
+  if (!body) return json({ error: "Invalid or oversized study request." }, 400);
+  const { kind, notes, difficulty, weakTopics = [], context, message } = body;
+  const bucket = aiBucket(kind);
+  if (kind !== "usage" && !bucket)
+    return json({ error: "Invalid study tool." }, 400);
+  if (bucket === "quiz" && (
+    !bounded(notes, 60000) || !notes.trim() ||
+    !Array.isArray(weakTopics) || weakTopics.length > 5 ||
+    !weakTopics.every((topic) => bounded(topic, 200))
+  )) return json({ error: "Invalid study notes." }, 400);
+  if (bucket && bucket !== "quiz" && (
+    !bounded(context, 60000) || !bounded(message, 12000) ||
+    !(context.trim() || message.trim())
+  )) return json({ error: "Invalid study request." }, 400);
+
+  let account = "guest";
+  const auth = request.headers.get("authorization");
+  if (auth !== null) {
+    try {
+      const token = auth.match(/^Bearer (\S{1,8192})$/)?.[1];
+      if (!token || !env.VITE_FIREBASE_PROJECT_ID) throw Error();
+      account = await (deps.verify ?? firebaseAccount)(token, env.VITE_FIREBASE_PROJECT_ID);
+    } catch {
+      return json({ error: "Sign in again to use your account’s AI allowance." }, 401);
+    }
+  }
+
+  const key = env.CRAMLY_AI_API_KEY?.trim();
+  const budget = Number(env.CRAMLY_AI_MONTHLY_TOKENS ?? 1_000_000);
+  if (!key || !env.CRAMLY_DATABASE_URL || !Number.isSafeInteger(budget) || budget <= 0 || budget > 1_000_000_000)
+    return json({ error: unavailable }, 503);
+  try {
+    const store = deps.usage ?? aiUsageStore(env);
+    let plan = account === "guest" ? "free" : await (
+      deps.plan ?? ((req, id) => verifiedPlan(req, id, env, undefined, walletStore(env)))
+    )(request, account);
+    if (plan === "free" && session.pro && account !== "guest") plan = "pro";
+    if (kind === "usage") return json({ remaining: await store.remaining(account, plan) });
+
+    const limit = AI_LIMITS[plan][bucket];
+    if (limit === 0) return json({ error: "This tool requires Cramly Pro." }, 403);
+    if (kind === "teacher-practice" && plan !== "max")
+      return json({ error: "This tool requires Cramly Max." }, 403);
+
+    const items = plan === "free" ? 8 : 20;
+    const prompt = bucket === "quiz"
+      ? studySetPrompt(notes, items, difficulty, weakTopics)
+      : tutoringPrompt(kind, context, message);
+    const maxTokens = outputLimits[bucket];
+    // Reserve a conservative UTF-8 input estimate plus the full output ceiling.
+    const estimatedTokens = Buffer.byteLength(prompt + identityPrompt) + maxTokens + 128;
+    const reservation = await store.reserve(account, bucket, limit, estimatedTokens, budget);
+    if (!reservation.id)
+      return json({ error: quotaErrors[reservation.reason] ?? unavailable }, 429);
+
+    let tokens = null;
+    let output;
+    try {
+      const response = await (deps.fetch ?? fetch)("https://freemodel.in/v1/chat/completions", {
+        method: "POST",
+        redirect: "error",
+        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: env.CRAMLY_AI_MODEL?.trim() || "deepseek-v4.1-flash-1017",
+          messages: [
+            { role: "system", content: identityPrompt },
+            { role: "user", content: prompt },
+          ],
+          max_tokens: maxTokens,
+        }),
+        signal: AbortSignal.timeout(18000),
+      });
+      if (response.status === 429 || response.status === 401 || response.status === 403) tokens = 0;
+      if (response.ok) {
+        const data = await response.json();
+        const reported = data.usage?.total_tokens;
+        if (Number.isInteger(reported) && reported > 0 && reported <= 1_000_000)
+          tokens = reported;
+        const text = data.choices?.[0]?.message?.content;
+        if (typeof text === "string" && text.trim()) {
+          output = bucket === "quiz"
+            ? { ...parseStudySet(text, items, notes), source: "cloud" }
+            : { text };
+        }
+      }
+    } catch {
+      // A missing usage report keeps the reservation in the shared budget.
+    }
+    await store.settle(reservation.id, !!output, tokens);
+    return output ? json(output) : json({ error: unavailable }, 502);
+  } catch {
+    return json({ error: unavailable }, 503);
+  }
+}

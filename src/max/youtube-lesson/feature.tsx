@@ -24,7 +24,7 @@ export default function YouTubeLesson(props: MaxToolProps) {
     <section aria-label={title}>
       <p>
         Turn a public lesson into editable notes, then make a quiz. Cramly sends
-        the link to Gemini. Max includes four hosted audio or video analyses per
+        the link to an external AI service. Max includes four hosted audio or video analyses per
         day.
       </p>
       <label className="field">
@@ -62,7 +62,7 @@ export default function YouTubeLesson(props: MaxToolProps) {
           }
         }}
       >
-        {busy ? "Reading lesson…" : "Make notes with Gemini"}
+        {busy ? "Reading lesson…" : "Make notes"}
       </button>
       {error && <p role="alert">{error}</p>}
       <details>

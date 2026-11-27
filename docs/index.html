@@ -106,18 +106,8 @@
   <dialog id="settings-dialog" aria-labelledby="settings-heading">
     <form id="settings-form">
       <div class="dialog-heading"><h2 id="settings-heading">Generation settings</h2><button type="button" class="button quiet close" data-close aria-label="Close">×</button></div>
-      <label for="provider">Generator</label>
-      <select id="provider">
-        <option value="pollinations">Pollinations · no key needed</option>
-        <option value="offline">Local · no key needed</option>
-        <option value="gemini">Google Gemini · use your own key</option>
-      </select>
-      <div id="gemini-field" hidden>
-        <label for="gemini-key">Gemini API key</label>
-        <input id="gemini-key" type="password" autocomplete="off" spellcheck="false">
-        <p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">Get a Gemini API key</a>. Your key is saved on this browser. Clear the field and save to remove it.</p>
-      </div>
-      <p>Choose Local to keep notes on this device. Pollinations and Gemini receive the notes you submit, so leave out private information. If either provider fails, Cramly makes the set locally.</p>
+      <label><input id="local-generation" type="checkbox"> Generate study sets locally</label>
+      <p>Cramly AI sends submitted notes to an external AI service. Local generation keeps notes on this device. If Cramly AI is unavailable, Cramly generates the set locally.</p>
       <button class="button primary" type="submit">Save settings</button>
     </form>
   </dialog>
