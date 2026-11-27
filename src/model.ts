@@ -74,6 +74,7 @@ export type StudyPlan = {
   done: boolean;
 };
 export type State = {
+  libraryUnit?: string;
   mockExam?: MockExam;
   dailyStudyReminder?: { time: string; startsOn: string };
   classicCardOffsets?: Record<string, number>;

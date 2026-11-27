@@ -136,6 +136,7 @@ const collections = {
   }),
 };
 export function invalidBackupSection(workspace) {
+  if (!optional(string)(workspace.libraryUnit)) return "libraryUnit";
   if (workspace.mockExam !== undefined && !validExam(workspace.mockExam))
     return "mockExam";
   if (!string(workspace.theme)) return "theme";
