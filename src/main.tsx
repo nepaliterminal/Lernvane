@@ -83,6 +83,8 @@ import { FIREBASE_CONFIG } from "../docs/firebase-config.js";
 import { isPro, exportCSV } from "../docs/study-data.js";
 import { readStudyFile } from "./studyFile";
 import "./styles.css";
+import StudyLibrary from "./study-library/StudyLibrary";
+import { findStudyUnit, type StudyUnit } from "./study-library/units";
 import Admin from "./Admin";
 import ProDesk from "./ProDesk";
 import GradeOutlook from "./GradeOutlook";
@@ -147,7 +149,7 @@ type FormSpec = {
   description?: string;
 };
 type AIUsage = Record<string, number | null>;
-type StudyDestination = { noteId?: string; day?: string; subject: string };
+type StudyDestination = { noteId?: string; day?: string; unitId?: string; subject: string };
 type Context = {
   quizExit: ReturnType<typeof createQuizExitGuard>;
   addNoteFile: (id: string, text: string) => void;
@@ -186,6 +188,7 @@ const Ctx = createContext<Context>(null!);
 const useApp = () => useContext(Ctx);
 const nav = [
   ["Overview", LayoutDashboard],
+  ["Study Library", BookOpen],
   ["Subjects", BookOpen],
   ["Notes", NotebookPen],
   ["Flashcards", Layers],
@@ -905,6 +908,7 @@ function App() {
         }}
       />
     ),
+    "Study Library": <LibraryPage key={destination?.unitId ?? "catalog"} unit={findStudyUnit(destination?.unitId)} />,
     Subjects: <Subjects />,
     Notes: <Notes initialId={destination?.noteId ?? ""} />,
     Flashcards: <Flashcards />,
@@ -1223,6 +1227,7 @@ function App() {
                       {
                         Overview:
                           "Your study goal, upcoming work and cards due for review.",
+                        "Study Library": "Browse lessons and practice by grade and subject.",
                         Subjects:
                           "Organize your notes, cards and quizzes by subject.",
                         Notes:
@@ -1473,8 +1478,15 @@ function Overview({
   const due = s.cards.filter((x) => isCardDue(x.due, today())).length;
   const progress = Math.min(100, (minutes / s.goal) * 100);
   const recent = recentNotes(s.notes);
+  const unit = findStudyUnit(s.libraryUnit);
   return (
     <>
+      <Section title={unit ? "Continue studying" : "Study Library"}>
+        {unit && <p>Grade {unit.grade} · {unit.subject} · {unit.title}</p>}
+        <button onClick={() => go("Study Library", { subject: "all", unitId: unit?.id })}>
+          {unit ? "Resume lesson" : "Browse lessons"}
+        </button>
+      </Section>
       {pro && <ProDesk state={s} open={openStep} />}
       <MobileHome minutes={minutes} due={due} tasks={tasks} recent={recent} />
       <div className="overview-layout desktop-overview">
@@ -3585,6 +3597,120 @@ function Flashcards() {
     </>
   );
 }
+function quizOutcome(quiz: Quiz, answers: (number | null)[]) {
+  const right = quiz.questions.reduce(
+    (n, q, i) => n + Number(q.answer === answers[i]),
+    0,
+  );
+  const wrong = quiz.questions.flatMap((q, i) =>
+    q.answer === answers[i]
+      ? []
+      : [
+          {
+            id: uid(),
+            subject: quiz.subject,
+            question: q.prompt,
+            answer: q.options[q.answer],
+            options: q.options,
+            explanation: q.explanation,
+            resolved: false,
+          },
+        ],
+  );
+  const attempt: Attempt = {
+    id: uid(),
+    quiz: quiz.id,
+    subject: quiz.subject,
+    date: today(),
+    correct: right,
+    total: quiz.questions.length,
+    topics: quiz.questions.map((q, i) => ({
+      topic: q.topic,
+      correct: q.answer === answers[i],
+    })),
+  };
+  return { attempt, wrong };
+}
+
+function LibraryPage({ unit }: { unit?: StudyUnit }) {
+  const { s, set, go, quizExit } = useApp();
+  const [mode, setMode] = useState<"lesson" | "practice" | "follow-up" | "result">("lesson");
+  const [result, setResult] = useState<{ correct: number; total: number; practiceAgain: boolean }>();
+  function open(id: string) {
+    set((old) => ({ ...old, libraryUnit: id }));
+    go("Study Library", { subject: "all", unitId: id });
+  }
+
+  if (!unit) return <StudyLibrary attempts={s.attempts} open={open} />;
+
+  const currentUnit = unit;
+  const quiz: Quiz = {
+    id: currentUnit.id,
+    title: currentUnit.title,
+    subject: s.subjects.find((subject) =>
+      subject.name.toLowerCase() === currentUnit.subject.toLowerCase(),
+    )?.id ?? "",
+    questions: mode === "follow-up" ? [currentUnit.followUp] : currentUnit.questions,
+  };
+  if (mode === "practice" || mode === "follow-up") {
+    return (
+      <QuizRunner
+        key={mode}
+        quiz={quiz}
+        exam={false}
+        minutes={0}
+        reference={mode === "practice" && unit.subject === "ELA" ? unit.example : undefined}
+        cancel={() => {
+          if (quizExit.canLeave()) setMode(mode === "follow-up" ? "result" : "lesson");
+        }}
+        finish={(answers) => {
+          if (mode === "follow-up") {
+            setResult({ correct: Number(answers[0] === currentUnit.followUp.answer), total: 1, practiceAgain: false });
+          } else {
+            const { attempt, wrong } = quizOutcome(quiz, answers);
+            set((old) => ({
+              ...old,
+              attempts: [...old.attempts, attempt],
+              mistakes: appendQuizMistakes(old.mistakes, wrong),
+            }));
+            setResult({ correct: attempt.correct, total: attempt.total, practiceAgain: wrong.length > 0 });
+          }
+          setMode("result");
+        }}
+      />
+    );
+  }
+  return (
+    <>
+      <div className="toolbar">
+        <button onClick={() => go("Study Library")}>Back to library</button>
+      </div>
+      <Section title={unit.title}>
+        <p className="eyebrow">Grade {unit.grade} · {unit.subject}</p>
+        {mode === "result" && result ? (
+          <>
+            <h3>Score: {result.correct}/{result.total}</h3>
+            {result.practiceAgain && (
+              <>
+                <p>Missed questions are saved to your Mistake bank.</p>
+                <button className="primary" onClick={() => setMode("follow-up")}>Try a similar question</button>
+              </>
+            )}
+            <button onClick={() => setMode("lesson")}>Review lesson</button>
+          </>
+        ) : (
+          <>
+            <p>{unit.lesson}</p>
+            <h3>{unit.exampleTitle}</h3>
+            <p>{unit.example}</p>
+            <button className="primary" onClick={() => setMode("practice")}>Start practice</button>
+          </>
+        )}
+      </Section>
+    </>
+  );
+}
+
 function Quizzes() {
   const { s, set, subject, pro, form, notify, go, wallet, walletAction, quizExit } =
     useApp();
@@ -3672,37 +3798,7 @@ function Quizzes() {
     setActive({ quiz: { ...quiz, questions }, exam, minutes });
   }
   function complete(quiz: Quiz, answers: (number | null)[]) {
-    const right = quiz.questions.reduce(
-      (n, q, i) => n + Number(q.answer === answers[i]),
-      0,
-    );
-    const wrong = quiz.questions.flatMap((q, i) =>
-      q.answer === answers[i]
-        ? []
-        : [
-            {
-              id: uid(),
-              subject: quiz.subject,
-              question: q.prompt,
-              answer: q.options[q.answer],
-              options: q.options,
-              explanation: q.explanation,
-              resolved: false,
-            },
-          ],
-    );
-    const attempt: Attempt = {
-      id: uid(),
-      quiz: quiz.id,
-      subject: quiz.subject,
-      date: today(),
-      correct: right,
-      total: quiz.questions.length,
-      topics: quiz.questions.map((q, i) => ({
-        topic: q.topic,
-        correct: q.answer === answers[i],
-      })),
-    };
+    const { attempt, wrong } = quizOutcome(quiz, answers);
     set((old) => ({
       ...old,
       attempts: [...old.attempts, attempt],
@@ -3915,12 +4011,14 @@ function QuizRunner({
   minutes,
   finish,
   cancel,
+  reference,
 }: {
   quiz: Quiz;
   exam: boolean;
   minutes: number;
   finish: (a: (number | null)[]) => void;
   cancel: () => void;
+  reference?: string;
 }) {
   const [i, setI] = useState(0);
   const [answers, setAnswers] = useState<(number | null)[]>(() =>
@@ -3980,6 +4078,12 @@ function QuizRunner({
       </div>
       <section className="quiz-run panel">
         <p className="eyebrow">{q.topic}</p>
+        {reference && (
+          <details open>
+            <summary>Reading passage</summary>
+            <p>{reference}</p>
+          </details>
+        )}
         <h2>{q.prompt}</h2>
         <div className="choices">
           {q.options.map((o, n) => (

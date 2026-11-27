@@ -52,6 +52,7 @@ export function studySnapshot(value, { trustArchivedExpiry = false } = {}) {
           },
         }
       : {}),
+    ...(s.libraryUnit ? { libraryUnit: s.libraryUnit } : {}),
     name: s.name,
     theme: s.theme,
     goal: s.goal,

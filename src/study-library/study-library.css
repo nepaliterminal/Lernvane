@@ -1,0 +1,28 @@
+.library-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 12rem));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.library-units {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+}
+
+.library-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.library-unit h2,
+.library-unit p {
+  margin: 0;
+}
+
+.library-unit button {
+  margin-top: auto;
+}
