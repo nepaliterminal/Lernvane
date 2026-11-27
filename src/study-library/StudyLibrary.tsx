@@ -46,7 +46,7 @@ export default function StudyLibrary({
             const last = latest.get(item.id);
             return (
               <article className="panel library-unit" key={item.id}>
-                <p className="eyebrow">{item.questions.length} practice questions</p>
+                <p className="eyebrow">{item.challenge && "Challenge · "}{item.questions.length} practice questions</p>
                 <h3>{item.title}</h3>
                 {last && <p>Last score: {last.correct}/{last.total}</p>}
                 <button className="primary" onClick={() => open(item.id)}>

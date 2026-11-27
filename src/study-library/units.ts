@@ -5,6 +5,7 @@ type PracticeQuestion = [prompt: string, choices: string[], answer: number, expl
 export type StudyUnit = {
   id: string;
   grade: number;
+  challenge?: boolean;
   subject: "Math" | "ELA" | "Science";
   title: string;
   lesson: string;
@@ -31,6 +32,42 @@ function unit(
 }
 
 export const studyUnits = [
+  unit({
+    id: "grade-5-fraction-wholes", grade: 5, subject: "Math", challenge: true,
+    title: "Fractions when the whole changes",
+    lesson: "Write what each fraction is a fraction of. For tricky problems, draw a bar or try a starting amount that divides evenly. Before calculating, predict whether your result should be larger or smaller.",
+    exampleTitle: "Half of what?",
+    example: "A pitcher is 3/4 full. You pour out half of the juice. Picture a pitcher that holds 8 cups. It contains 6 cups, and you pour out 3. The 3 cups left fill 3/8 of the pitcher. Subtracting 1/2 from 3/4 would mean pouring out half of the entire pitcher's capacity.",
+  }, [
+    ["A tank is 2/3 full. You use 1/4 of the water in it. What fraction of the tank is still full?", ["5/12", "1/2", "1/6"], 1, "Imagine a 12-liter tank. It held 8 liters. You used 2 and kept 6. The tempting 1/6 describes the water used."],
+    ["Lina reads 1/3 of a book on Monday and half of the remaining pages on Tuesday. Leo adds 1/3 + 1/2. Which correction fits?", ["Add the denominators too.", "Count Tuesday as half of the whole book.", "Count Tuesday as half of 2/3, then add Monday."], 2, "In a 90-page book, Monday accounts for 30 pages. Tuesday accounts for 30 of the 60 left. Lina has read 60/90."],
+    ["One ribbon is 2/3 meter long. Another is 3/4 as long as the first. Before multiplying, which must be true?", ["The second is shorter than 2/3 meter.", "The second is exactly 3/4 meter.", "The second is longer because 3/4 exceeds 2/3."], 0, "Three quarters tells how much of the first ribbon to take. Taking less than a whole copy makes a shorter ribbon."],
+    ["After spending 1/4 of her tokens, Mei has 18 left. How many did she start with?", ["22", "24", "72"], 1, "Draw four equal boxes. The three unspent boxes hold 18, so each holds 6. All four hold 24."],
+  ], ["A bag holds red and blue tiles. Half are red. You remove half the red tiles. What fraction of the tiles still in the bag are red?", ["1/4", "1/2", "1/3"], 2, "Try 8 tiles: 4 red and 4 blue. Remove 2 red. Of the 6 tiles left, 2 are red. The denominator changed too."]),
+  unit({
+    id: "grade-5-evidence-limits", grade: 5, subject: "ELA", challenge: true,
+    title: "Catch the claim that goes too far",
+    lesson: "Underline the strongest word in a claim. Words like every, only, and caused require stronger evidence than some, during, or may. Ask whether a different explanation could fit the same details.",
+    exampleTitle: "Read the two accounts",
+    example: "School paper: On Monday, 12 students biked to school. New bike racks opened Tuesday. On Friday, 21 students biked. A student wrote, “The racks persuaded nine students to switch.” Crossing guard: “Monday was rainy. Friday was sunny. I counted bikes but did not ask anyone why they rode.” A careful reader can verify the increase and still question its cause.",
+  }, [
+    ["Which revision preserves the most information both accounts allow?", ["Nine students switched because of sunshine.", "After the racks opened, Friday’s count exceeded Monday’s by nine.", "The same twelve students rode both days."], 1, "The dates and counts support the timing and difference. Neither account identifies individual riders or their reasons."],
+    ["Which detail most weakens the claim that the racks alone caused the rise?", ["The paper used numbers.", "The guard counted bikes.", "The weather also changed between the two days."], 2, "The weather provides another possible explanation. It does not establish which explanation is correct."],
+    ["Which follow-up would best test why students switched?", ["Ask riders who changed how they traveled what influenced them.", "Recalculate 21 minus 12.", "Count the spaces in the new rack."], 0, "Interviews address the missing reason. Rechecking the subtraction confirms only the size of the change."],
+    ["One Friday rider says the rack helped her decide. Which claim does this support?", ["The rack persuaded all nine additional riders.", "At least one rider says the rack influenced her choice.", "Rain had no effect on anyone."], 1, "One account supports a claim about that rider. It cannot explain the choices of everyone else."],
+  ], ["Book loans rose the week a library added a display and extended its hours. Which headline stays closest to the evidence?", ["Display Doubles Every Reader’s Visits", "Longer Hours Sole Reason for Rise", "Loans Rise During Week of Two Library Changes"], 2, "The records establish timing. They do not separate the effects of the two changes or track every reader."]),
+  unit({
+    id: "grade-5-investigation-detective", grade: 5, subject: "Science", challenge: true,
+    title: "Find the hidden flaw in an experiment",
+    lesson: "Name what changed on purpose, what was measured, and what else could have affected that measurement. Compare trials where only the factor you want to test changes. Use repeated measurements to check whether a pattern holds.",
+    exampleTitle: "Two puddles, two changes",
+    example: "A class puts 100 mL of water in a wide dish by a sunny window and 100 mL in a narrow cup in the shade. After a day, the dish has 65 mL left and the cup has 90 mL. The dish lost 35 mL and the cup lost 10 mL. Both the light exposure and the exposed water surface changed, so the class cannot tell which factor explains the difference.",
+  }, [
+    ["Which pair best tests the effect of exposed surface area?", ["Identical cups, one sunny and one shaded", "Wide dish in sun and narrow cup in shade", "Wide and narrow containers of the same material side by side, each starting with 100 mL"], 2, "Keep location, material, starting amount and time alike. Change the exposed area."],
+    ["A wide dish starts with 120 mL and ends with 85 mL. A narrow cup starts with 90 mL and ends with 60 mL. Which lost more?", ["The dish, by 5 mL", "The cup, by 25 mL", "The dish, by 35 mL more"], 0, "Compare losses, not final levels. The dish lost 35 mL and the cup lost 30 mL."],
+    ["In three matched trials the wide dishes lose 18, 20 and 19 mL. Narrow cups lose 10, 12 and 11 mL. Which conclusion fits?", ["Wide dishes always lose exactly twice as much.", "Wider surfaces lost more water in these trials.", "Every wide dish loses exactly 19 mL."], 1, "The direction repeats each time, but the amounts vary. The results support a pattern under the tested conditions."],
+    ["A student spills water from one dish before its final measurement. What should the team do?", ["Count the spill as evaporation.", "Replace its result with the average.", "Record the spill and repeat that trial."], 2, "Spilling also lowers the level. A fresh trial measures the intended change without guessing the missing result."],
+  ], ["A class tests whether stirring speeds dissolving. It stirs sugar in warm water and leaves sugar still in cold water. What change would isolate stirring?", ["Use equal sugar and equal water at the same temperature; stir just one.", "Use more sugar in the cold cup.", "Repeat the original setup five times."], 0, "Repeating a comparison with two changing factors keeps the ambiguity. Match temperature and amounts so stirring is the planned difference."]),
   unit({
     id: "grade-5-fractions",
     grade: 5,
