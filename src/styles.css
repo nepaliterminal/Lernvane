@@ -3487,3 +3487,15 @@ button.selected {
     transition: none !important;
   }
 }
+
+button.cancel-subscription {
+  background: #b42318;
+  border-color: #b42318;
+  color: #fff;
+  font-weight: 700;
+}
+
+button.cancel-subscription:hover:not(:disabled) {
+  background: #912018;
+  border-color: #912018;
+}
