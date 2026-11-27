@@ -327,6 +327,7 @@ function updateUpgrade() {
   $('upgrade-status').textContent = active
     ? 'Pro is active through ' + new Date(Math.max(saved.access?.expiresAt || 0, subscription?.expiresAt || 0)).toLocaleString() + '.'
     : saved.access ? 'Your Pro access has expired. Enter a new code to renew.' : '';
+  $('remove-code-access').hidden = !isPro(saved.access);
   $('checkout-notice').hidden = billingEnabled;
   $('payment-methods').hidden = !billingEnabled;
 }
@@ -338,6 +339,31 @@ function openUpgrade() {
 }
 
 $('upgrade-button').addEventListener('click', openUpgrade);
+$('remove-code-access').addEventListener('click', async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/security', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'remove-code-access' }),
+    });
+    if (!response.ok) throw Error('Could not remove Pro access. Try again.');
+    delete saved.access;
+    remoteVerified = false;
+    const retained = persist();
+    localStorage.removeItem('cramly:access');
+    updateUsage();
+    updateUpgrade();
+    refreshAIUsage();
+    $('unlock-status').textContent = retained ? 'Access-code Pro removed from this browser.' : 'Pro access removed. Browser storage could not be updated.';
+  } catch (error) {
+    $('unlock-status').textContent = error.message || 'Could not remove Pro access. Try again.';
+  } finally {
+    button.disabled = false;
+  }
+});
+
 $('unlock-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   const status = $('unlock-status');

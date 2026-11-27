@@ -938,6 +938,19 @@ function App() {
     Plans: (
       <Plans
         access={isPro(billing, now) ? billing : access}
+        codeAccess={isPro(access, now) && (!access?.remote || verifiedRemote)}
+        removeCodeAccess={async () => {
+          await securityRequest("remove-code-access");
+          setAccess(null);
+          setVerifiedRemote(false);
+          localStorage.removeItem("cramly:access");
+          const old = legacy();
+          if (old.access) {
+            delete old.access;
+            localStorage.setItem("cramly:v1", JSON.stringify(old));
+          }
+          void refreshAIUsage();
+        }}
         billingEnabled={billingEnabled}
         maxCheckout={maxCheckout}
         managed={!!billing?.managed}
@@ -2815,6 +2828,8 @@ function Plans({
   startBilling,
   cancelBilling,
   cancelScheduled,
+  codeAccess,
+  removeCodeAccess,
 }: {
   access: any;
   setAccess: (v: any) => void;
@@ -2827,6 +2842,8 @@ function Plans({
   startBilling: (plan: "max" | "pro") => Promise<void>;
   cancelBilling: () => Promise<void>;
   cancelScheduled: boolean;
+  codeAccess: boolean;
+  removeCodeAccess: () => Promise<void>;
 }) {
   const { pro, max, preview, setPreview, notify, go } = useApp();
   const [code, setCode] = useState("");
@@ -2843,6 +2860,17 @@ function Plans({
     try {
       await cancelBilling();
       setCanceled(true);
+    } catch (error) {
+      notify((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function removeAccess() {
+    setBusy(true);
+    try {
+      await removeCodeAccess();
+      notify("Access-code Pro removed from this browser.");
     } catch (error) {
       notify((error as Error).message);
     } finally {
@@ -2891,6 +2919,19 @@ function Plans({
               </button>
             </>
           )}
+        </Section>
+      )}
+      {codeAccess && (
+        <Section title="Pro access code">
+          <p>Remove access-code Pro from this browser. Your study data stays here.</p>
+          <button
+            type="button"
+            className="cancel-subscription"
+            disabled={busy}
+            onClick={removeAccess}
+          >
+            Remove Pro access
+          </button>
         </Section>
       )}
       <div className="pricing-intro">

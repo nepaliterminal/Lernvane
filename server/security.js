@@ -275,6 +275,13 @@ export async function handleSecurity(request, env = process.env, clientIp) {
     );
     return json({ codes });
   }
+  if (action === "remove-code-access") {
+    if (!auth.site)
+      return json({ error: "Enter the website password first." }, 401);
+    return json({ ok: true }, 200, {
+      "Set-Cookie": cookie(request, "pro", "", 0),
+    });
+  }
   if (action === "redeem") {
     if (!auth.site)
       return json({ error: "Enter the website password first." }, 401);
