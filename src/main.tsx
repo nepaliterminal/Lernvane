@@ -2828,7 +2828,7 @@ function Plans({
   cancelBilling: () => Promise<void>;
   cancelScheduled: boolean;
 }) {
-  const { pro, max, preview, setPreview, notify } = useApp();
+  const { pro, max, preview, setPreview, notify, go } = useApp();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   async function bill(plan: "max" | "pro") {
@@ -2892,8 +2892,19 @@ function Plans({
             $0<span>/ forever</span>
           </div>
           <p>Everything needed to study and stay organized.</p>
-          <button className="wide" disabled={!pro}>
-            {!pro ? "Your current plan" : "Always here for you"}
+          <button
+            type="button"
+            className="wide"
+            onClick={() => {
+              if (managed) {
+                document.getElementById("subscription-renewal")?.focus();
+                return;
+              }
+              if (preview) setPreview(false);
+              go("Overview");
+            }}
+          >
+            {managed ? "Switch to Free" : preview ? "End Pro preview" : "Open workspace"}
           </button>
           <ul>
             {freeFeatures.map((f) => (
@@ -2966,15 +2977,17 @@ function Plans({
         </section>
       </div>
       {managed && (
-        <Section title="Subscription renewal">
-          {cancelScheduled || canceled ? (
-            <p role="status">Auto-renewal is off. Your subscription ends at the end of this billing period.</p>
-          ) : (
-            <button type="button" className="danger" onClick={cancel} disabled={busy || billingLoading}>
-              Cancel subscription
-            </button>
-          )}
-        </Section>
+        <div id="subscription-renewal" tabIndex={-1}>
+          <Section title="Subscription renewal">
+            {cancelScheduled || canceled ? (
+              <p role="status">Auto-renewal is off. Your subscription ends at the end of this billing period.</p>
+            ) : (
+              <button type="button" className="danger" onClick={cancel} disabled={busy || billingLoading}>
+                Cancel subscription
+              </button>
+            )}
+          </Section>
+        </div>
       )}
       <div className="grid-two">
         <Section title="Already have an access code?">
