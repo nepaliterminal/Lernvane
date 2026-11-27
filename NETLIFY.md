@@ -9,7 +9,7 @@
 
    | Settings | Where needed |
    | --- | --- |
-   | Distinct `CRAMLY_SITE_PASSWORD`, `CRAMLY_ADMIN_PASSWORD`; stable `CRAMLY_SESSION_SECRET` | Functions. Use separate values for staging; production must reuse the originals to preserve sessions and codes. |
+   | `CRAMLY_ADMIN_PASSWORD`; stable `CRAMLY_SESSION_SECRET` | Functions. Use separate values for staging; production must reuse the originals to preserve sessions and codes. |
    | Existing public `VITE_FIREBASE_*` values; optional `VITE_CRAMLY_HOSTING_SETTINGS_URL` | Build. `VITE_FIREBASE_PROJECT_ID` is also required at function runtime. Authorize the staging hostname in the **test** Firebase project's Authentication → Settings → Authorized domains. |
    | `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_MAX_PRICE_ID`, optional `STRIPE_PORTAL_CONFIGURATION_ID` | Functions; key, prices and portal must belong to the same account and mode. Only test mode on staging. |
    | `CRAMLY_DATABASE_URL`, `STRIPE_CRAMS_WEBHOOK_SECRET`, `CRAMLY_TOPUPS_ENABLED`, optional `CRAMLY_CAPTURE_GEMINI_KEY` | Functions. Use a disposable test DB with the release schemas. Use an endpoint-specific test webhook secret. Leave top-ups off except for the deliberate test below. |

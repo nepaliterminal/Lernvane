@@ -14,6 +14,7 @@ import { protect } from "../server/gate.js";
 
 // Deliberately public, isolated fixtures: never use these credentials in a deployment.
 const env = {
+  VITE_FIREBASE_PROJECT_ID: "test-project",
   CRAMLY_SITE_PASSWORD: "test-only-visitor-password",
   CRAMLY_ADMIN_PASSWORD: "test-only-owner-password",
   CRAMLY_SESSION_SECRET: "test-only-signing-key-not-for-deployment-12345",
@@ -69,9 +70,10 @@ async function login(kind) {
   const response = await handleSecurity(
     request({
       action: kind + "-login",
+      idToken: kind === "site" ? "fixture" : undefined,
       password: env["CRAMLY_" + kind.toUpperCase() + "_PASSWORD"],
     }),
-    env,
+    env, undefined, async token => { assert.equal(token, "fixture"); return "verified-account"; },
   );
   assert.equal(response.status, 200);
   assert.match(response.headers.get("set-cookie"), /HttpOnly; SameSite=Strict/);
@@ -104,7 +106,7 @@ test("unconfigured protection fails closed for pages, assets and the security AP
     503,
   );
   assert.equal(
-    configuration({ ...env, CRAMLY_ADMIN_PASSWORD: env.CRAMLY_SITE_PASSWORD })
+    configuration({ ...env, CRAMLY_ADMIN_PASSWORD: "" })
       .ready,
     false,
   );
@@ -116,7 +118,7 @@ test("anonymous visitors cannot fetch workspace assets, classic app or admin act
     env,
   );
   const html = await gate.text();
-  assert.match(html, /Website password/);
+  assert.match(html, /Create an account with Google/);
   assert.doesNotMatch(html, /admin/i);
   assert.match(
     gate.headers.get("content-security-policy"),
@@ -258,7 +260,7 @@ test("site and admin roles cannot be exchanged; password rotation invalidates on
   assert.equal(
     await verifyToken("site", token, {
       ...env,
-      CRAMLY_SITE_PASSWORD: "changed-visitor-password",
+      CRAMLY_SESSION_SECRET: "changed-secret-that-is-long-enough-to-validate",
     }),
     null,
   );

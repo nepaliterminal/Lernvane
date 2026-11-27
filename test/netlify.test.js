@@ -1,3 +1,4 @@
+import { signToken } from "../server/security.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
@@ -47,7 +48,7 @@ test("Netlify dispatches private pages, assets and all release APIs behind the s
   ])
     await writeFile(join(root, "docs", path), body);
 
-  assert.match(await (await send("/")).text(), /Website password/);
+  assert.match(await (await send("/")).text(), /Create an account with Google/);
   assert.equal((await send("/workspace/assets/app.js")).status, 401);
   assert.equal((await send("/workspace/manifest.webmanifest")).status, 200);
   assert.match(
@@ -65,7 +66,7 @@ test("Netlify dispatches private pages, assets and all release APIs behind the s
     assert.match(cookie, /HttpOnly; SameSite=Strict;.*Secure/);
     return cookie.split(";")[0];
   };
-  const site = await login("site");
+  const site = "cramly_site=" + await signToken("site", { account: "fixture" }, Date.now() + 60000, process.env);
   for (const [path, limit] of [
     ["/api/security", 8192],
     ["/api/crams-webhook", 256 * 1024],

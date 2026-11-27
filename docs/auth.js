@@ -10,6 +10,7 @@ async function loadFirebase() {
 
 export async function mountAuth(document, {
   config = FIREBASE_CONFIG,
+  request = fetch,
   loadSdk = loadFirebase,
   loadWorkspace = () => import('./app.js'),
 } = {}) {
@@ -63,7 +64,10 @@ export async function mountAuth(document, {
       signOut.disabled = true;
       accountStatus.textContent = '';
       try {
-        await sdk.signOut(auth);
+        const response = await request("/api/security", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
+                          if (!response.ok) throw Error("Could not end session.");
+                          await sdk.signOut(auth);
+
       } catch {
         accountStatus.textContent = 'Could not sign out. Try again.';
         signOut.disabled = false;

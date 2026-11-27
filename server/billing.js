@@ -3,9 +3,7 @@ import {
   stripeClient,
   subscriptionState,
 } from "./entitlements.js";
-import { createHash } from "node:crypto";
 import { walletStore } from "./cram-store.js";
-import { jwtVerify, createRemoteJWKSet } from "jose";
 import {
   configuration,
   sessions,
@@ -13,34 +11,8 @@ import {
   signToken,
 } from "./security.js";
 
-const googleKeys = createRemoteJWKSet(
-  new URL(
-    "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
-  ),
-);
-
-export async function firebaseAccount(token, project, keys = googleKeys) {
-  const { payload } = await jwtVerify(token, keys, {
-    algorithms: ["RS256"],
-    issuer: "https://securetoken.google.com/" + project,
-    audience: project,
-    requiredClaims: ["exp", "iat", "sub", "auth_time"],
-  });
-  const now = Math.floor(Date.now() / 1000);
-  if (
-    typeof payload.sub !== "string" ||
-    !payload.sub ||
-    payload.sub.length > 128 ||
-    payload.iat > now ||
-    !Number.isInteger(payload.auth_time) ||
-    payload.auth_time > now ||
-    payload.firebase?.sign_in_provider !== "google.com"
-  )
-    throw Error("Invalid account");
-  return createHash("sha256")
-    .update(project + ":" + payload.sub)
-    .digest("hex");
-}
+export { firebaseAccount } from "./firebase-account.js";
+import { firebaseAccount } from "./firebase-account.js";
 
 const json = (value, status = 200) =>
   Response.json(value, { status, headers: privateHeaders() });
@@ -84,7 +56,7 @@ export async function handleBilling(request, env = process.env, deps = {}) {
     return json({ error: "Use Cramly to manage billing." }, 403);
   const auth = await sessions(request, env);
   if (!auth.site)
-    return json({ error: "Enter the website password first." }, 401);
+    return json({ error: "Sign in to Cramly first." }, 401);
   const token = request.headers
     .get("authorization")
     ?.match(/^Bearer (\S{1,8192})$/)?.[1];

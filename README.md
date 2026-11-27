@@ -37,25 +37,24 @@ To ship several PRs in one production deployment:
 
 If Vercel rate-limits a release, leave the current deployment serving and wait for the stated reset before retrying the latest `main` once.
 
-## Website password and owner dashboard
+## Google accounts and owner dashboard
 
-The hosted site is password protected **on the server**, including classic pages and application assets. Only the app manifest and its three icon files are publicly readable so browsers can install Cramly before sign-in. `/admin` requires a separate owner password. Missing or invalid server configuration fails closed with HTTP 503; there are no default deployment passwords. Plain `npm start` / `npm run preview` are unprotected development tools, not the protected deployment server.
+Students log in or create an account with Google. The hosted site verifies the Firebase ID token **on the server**, including classic pages and application assets. Only the app manifest and its three icon files are publicly readable so browsers can install Cramly before sign-in. `/admin` requires a separate owner password. Missing or invalid server configuration fails closed with HTTP 503; there are no default deployment passwords. Plain `npm start` / `npm run preview` are unprotected development tools, not the protected deployment server.
 
 Set these server-only variables on your host for each environment you deploy; never prefix them with `VITE_`, commit them, or paste them into chat:
 
 | Variable | Purpose |
 | --- | --- |
-| `CRAMLY_SITE_PASSWORD` | Visitor password, at least 12 characters |
-| `CRAMLY_ADMIN_PASSWORD` | Different owner password, at least 12 characters |
+| `CRAMLY_ADMIN_PASSWORD` | Owner password, at least 12 characters |
 | `CRAMLY_SESSION_SECRET` | Stable random signing secret, at least 32 characters |
 
 After setting or changing variables, redeploy. For a protected local build, bind the same variables securely into the shell, run `npm run build`, then `PORT=4186 npm run serve`. Open `/` for the visitor gate and `/admin` for owner sign-in. Vercel uses `proxy.js` on every path and the `/api/security` function; the local server uses the same gate and API handlers. Do not serve `docs/` directly as a substitute for the protected server.
 
-Sessions use signed, HttpOnly, SameSite=Strict cookies, Secure over HTTPS. Visitor sessions last 12 hours; owner sessions last 30 minutes. Password changes invalidate the corresponding role’s sessions; the signing secret invalidates all sessions, issued codes and Pro grants. Requests are same-origin checked, with a basic per-process sign-in cooldown. This cooldown is not a durable, distributed rate limiter; use hosting firewall/rate-limit rules before broad public exposure.
+Sessions use signed, HttpOnly, SameSite=Strict cookies, Secure over HTTPS. Visitor sessions last 12 hours; owner sessions last 30 minutes. Admin password changes invalidate owner sessions; the signing secret invalidates all sessions, issued codes and Pro grants. Requests are same-origin checked, with a basic per-process sign-in cooldown. This cooldown is not a durable, distributed rate limiter; use hosting firewall/rate-limit rules before broad public exposure.
 
 The owner dashboard generates batches of 1–20 signed Pro codes, with 1–365 days of access and a 1–90 day activation window. Copy individual/all codes, reveal/hide them, or download a private CSV. Codes are **shareable, not single-use**, and cannot be individually revoked or counted. Generated batches stay in that tab’s memory only; copy/download before leaving. Redemption creates a verified Pro cookie independently of Stripe. Previously activated browser-local access and study data are retained.
 
-The dashboard also shows access settings, links to hosting password configuration, opens the study/classic apps, and signs out or locks this browser. It does not expose student notes, grades or activity. The password gate controls access to the website; it does not encrypt local study data or downloaded backups. Vercel’s existing preview sign-in, if enabled, remains an additional outer gate.
+The dashboard also shows access settings, links to hosting password configuration, opens the study/classic apps, and signs out or locks this browser. It does not expose student notes, grades or activity. The account gate controls access to the website; it does not encrypt local study data or downloaded backups. Vercel’s existing preview sign-in, if enabled, remains an additional outer gate.
 
 There are no pre-commit hooks. CI runs TypeScript, existing auth/generator tests, learning-policy tests and a production build. Generated output is not committed.
 
