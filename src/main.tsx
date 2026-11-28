@@ -3022,7 +3022,7 @@ function Plans({
           <p className="muted small">
             {billingError ||
               (billingEnabled
-                ? "First subscription: 7 days free, then $5.99/month. Card required. Cancel in Plans before the trial ends to avoid a charge."
+                ? (isTrialLink() ? "First subscription: 7 days free, then $5.99/month. Card required. Cancel in Plans before the trial ends to avoid a charge." : "$5.99 billed monthly starting at checkout. Cancel in Plans.")
                 : "You can still activate Pro with a code from the site owner.")}
           </p>
           <strong>Everything in Free, plus:</strong>
@@ -3044,7 +3044,7 @@ function Plans({
             disabled={busy || billingLoading || !billingEnabled || (!maxCheckout && !max)}>
             {!billingEnabled || (!maxCheckout && !max) ? "Max checkout unavailable" : billingLoading ? "Checking subscription…" : managed ? max ? "Manage Max subscription" : "Change plan in Stripe" : signedIn ? "Subscribe to Max" : "Sign in for Max"}
           </button>
-          <p className="small">First subscription: 7 days free, then $11.99/month. Card required. Cancel in Plans before the trial ends to avoid a charge.</p>
+          <p className="small">{isTrialLink() ? "First subscription: 7 days free, then $11.99/month. Card required. Cancel in Plans before the trial ends to avoid a charge." : "$11.99 billed monthly starting at checkout. Cancel in Plans."}</p>
           <strong>Everything in Pro, plus:</strong>
           <ul>{["No fixed daily AI cap", "Double crams on study rewards", "Black and gold Max desk and badge", "Early access to new Max tools", "Priority support from the Cramly owner"].map(f => <li key={f}><Check size={15}/>{f}</li>)}</ul>
         </section>
