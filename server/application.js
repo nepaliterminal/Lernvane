@@ -1,3 +1,4 @@
+import { handleTrialCampaign } from "./trial-campaign.js";
 import { readFile, stat } from "node:fs/promises";
 import { extname, relative, resolve } from "node:path";
 import { protect } from "./gate.js";
@@ -11,6 +12,7 @@ import { handleSupport } from "./max-support.js";
 import { handleAI } from "./ai.js";
 
 const api = new Map([
+  ["/api/trial-campaign", handleTrialCampaign],
   ["/api/ai", handleAI],
   ["/api/billing", handleBilling],
   ["/api/cloud-history", handleCloudHistory],

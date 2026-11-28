@@ -319,6 +319,16 @@ test("billing requires configuration, a website session, same-origin POST and a 
   assert.equal(f.searches, 0);
 });
 
+test("trial campaign attribution belongs to first-time subscription checkouts", async () => {
+  const { call, f, price } = fixture();
+  const action = "checkout&promo_campaign=seven-days-free";
+  assert.equal((await call(action)).status, 200);
+  assert.equal(f.creates[0].params.subscription_data.metadata.promo_campaign, "seven-days-free");
+  f.subs = [{ id: "sub_previous", status: "canceled", items: { data: [{price}] } }];
+  assert.equal((await call(action)).status, 200);
+  assert.equal(f.creates.at(-1).params.subscription_data.metadata.promo_campaign, undefined);
+});
+
 test("hosted checkout uses the server price, a reusable session and account-bound return lookup", async () => {
   const { f, call, price } = fixture();
   const result = await call("checkout");

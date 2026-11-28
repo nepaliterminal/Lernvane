@@ -25,7 +25,7 @@ const mobileAdminStyles = `
   input:focus-visible, button:focus-visible, a:focus-visible { outline-color: #e4a08b }
 }`;
 
-export function loginPage(admin = false, env = process.env) {
+export function loginPage(admin = false, env = process.env, promo = false) {
   const nonce = randomBytes(18).toString("base64");
   const authHost = /^[a-z0-9.-]+$/i.test(env.VITE_FIREBASE_AUTH_DOMAIN || "") ? " https://" + env.VITE_FIREBASE_AUTH_DOMAIN : "";
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f3eee3">
@@ -37,7 +37,7 @@ export function loginPage(admin = false, env = process.env) {
 <link rel="manifest" href="/workspace/manifest.webmanifest" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="/workspace/icon-192.png">
 <link rel="icon" href="/workspace/icon.svg">
-<title>${admin ? "Admin sign-in" : "Welcome"} · Cramly</title><style nonce="${nonce}">*{box-sizing:border-box}body{margin:0;background:#f3eee3;color:#312e28;font:16px/1.6 system-ui,sans-serif;min-height:100svh;display:grid;place-items:center;padding:24px}.card{width:100%;max-width:440px;background:#fffcf5;border:1px solid #ded8cc;border-radius:22px;padding:38px;box-shadow:0 18px 70px #594b2710}a{color:#a65035}.brand{font-size:25px;font-weight:750;text-decoration:none}.eyebrow{font-size:11px;letter-spacing:2px;color:#897b66;margin-top:32px}h1{font:34px/1.2 Georgia,serif;margin:12px 0}p{color:#746d60}label{display:block;font-size:14px}input,button{font:inherit;width:100%;border:1px solid #d8d1c3;border-radius:10px;padding:12px;margin-top:8px}input{background:#fffdf8}button{background:#a65035;color:white;cursor:pointer;border-color:#a65035;margin-top:20px}button:disabled{opacity:.6}#error{min-height:24px;color:#a23928;font-size:14px}.foot{font-size:12px;margin-top:24px}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #a65035;outline-offset:3px}@media(max-width:440px){.card{padding:28px}}button.secondary{background:transparent;color:inherit;margin-top:8px}${mobileAdminStyles}</style></head><body><main class="card"><a class="brand" href="/">Cramly.</a>${admin ? `<div class="eyebrow">OWNER ACCESS</div><h1>Your workspace, behind the scenes.</h1><p>Sign in to generate Pro codes and manage access.</p><form><label for="password">Admin password</label><input id="password" type="password" name="password" autocomplete="current-password" required autofocus><button type="submit">Open admin dashboard</button><div id="error" role="status" aria-live="polite"></div></form><div class="foot"><a href="/">Back to studying</a></div><script nonce="${nonce}">const form=document.querySelector('form'),button=form.querySelector('button'),error=document.querySelector('#error');form.addEventListener('submit',async event=>{event.preventDefault();button.disabled=true;error.textContent='';try{const response=await fetch('/api/security',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'admin-login',password:form.password.value})});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not sign in.');form.password.value='';location.reload()}catch(e){error.textContent=e.message}finally{button.disabled=false}})</script>` : accountEntry(nonce, env)}</main></body></html>`;
+<title>${admin ? "Admin sign-in" : "Welcome"} · Cramly</title><style nonce="${nonce}">*{box-sizing:border-box}body{margin:0;background:#f3eee3;color:#312e28;font:16px/1.6 system-ui,sans-serif;min-height:100svh;display:grid;place-items:center;padding:24px}.card{width:100%;max-width:440px;background:#fffcf5;border:1px solid #ded8cc;border-radius:22px;padding:38px;box-shadow:0 18px 70px #594b2710}a{color:#a65035}.brand{font-size:25px;font-weight:750;text-decoration:none}.eyebrow{font-size:11px;letter-spacing:2px;color:#897b66;margin-top:32px}h1{font:34px/1.2 Georgia,serif;margin:12px 0}p{color:#746d60}label{display:block;font-size:14px}input,button{font:inherit;width:100%;border:1px solid #d8d1c3;border-radius:10px;padding:12px;margin-top:8px}input{background:#fffdf8}button{background:#a65035;color:white;cursor:pointer;border-color:#a65035;margin-top:20px}button:disabled{opacity:.6}#error{min-height:24px;color:#a23928;font-size:14px}.foot{font-size:12px;margin-top:24px}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #a65035;outline-offset:3px}@media(max-width:440px){.card{padding:28px}}button.secondary{background:transparent;color:inherit;margin-top:8px}${mobileAdminStyles}</style></head><body><main class="card"><a class="brand" href="/">Cramly.</a>${admin ? `<div class="eyebrow">OWNER ACCESS</div><h1>Your workspace, behind the scenes.</h1><p>Sign in to generate Pro codes and manage access.</p><form><label for="password">Admin password</label><input id="password" type="password" name="password" autocomplete="current-password" required autofocus><button type="submit">Open admin dashboard</button><div id="error" role="status" aria-live="polite"></div></form><div class="foot"><a href="/">Back to studying</a></div><script nonce="${nonce}">const form=document.querySelector('form'),button=form.querySelector('button'),error=document.querySelector('#error');form.addEventListener('submit',async event=>{event.preventDefault();button.disabled=true;error.textContent='';try{const response=await fetch('/api/security',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'admin-login',password:form.password.value})});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not sign in.');form.password.value='';location.reload()}catch(e){error.textContent=e.message}finally{button.disabled=false}})</script>` : accountEntry(nonce, env, promo)}</main></body></html>`;
   return new Response(html, {
     headers: privateHeaders({
       "Content-Type": "text/html; charset=utf-8",
@@ -49,7 +49,7 @@ export function loginPage(admin = false, env = process.env) {
 export async function protect(request, env = process.env) {
   const url = new URL(request.url);
   // The endpoint authenticates and authorizes every action itself.
-  if (["/api/security", "/api/crams-webhook"].includes(url.pathname))
+  if (["/api/security", "/api/crams-webhook", "/api/trial-campaign"].includes(url.pathname))
     return null;
   if (!configuration(env).ready)
     return new Response(
@@ -108,7 +108,7 @@ export async function protect(request, env = process.env) {
       ["/workspace", "/workspace/"].includes(url.pathname) ||
       adminPath
     )
-      return loginPage(false, env);
+      return loginPage(false, env, url.searchParams.get("promo_campaign") === "seven-days-free");
     return new Response("Website sign-in required.", {
       status: 401,
       headers: privateHeaders(),

@@ -1,3 +1,4 @@
+import { TrialCampaignReport } from "./TrialCampaign";
 import React, { useEffect, useState } from "react";
 import {
   ArrowUpRight,
@@ -214,6 +215,7 @@ export default function Admin() {
             <span>No student notes or grades are uploaded here</span>
           </div>
         </div>
+        {status?.admin && <TrialCampaignReport />}
         {status?.admin && <SupportQueue />}
         <div className="admin-columns">
           <section className="panel">

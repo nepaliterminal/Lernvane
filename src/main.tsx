@@ -1,3 +1,4 @@
+import { isTrialLink, recordTrialVisit } from "../docs/trial-link.js";
 import React, {
   createContext,
   useCallback,
@@ -360,7 +361,7 @@ function App() {
   const [page, setPage] = useState(
     new URLSearchParams(location.search).has("crams")
       ? "Crams"
-      : new URLSearchParams(location.search).has("plans")
+      : (new URLSearchParams(location.search).has("plans") || isTrialLink())
         ? "Plans"
         : "Overview",
   );
@@ -2863,6 +2864,7 @@ function Plans({
   const { pro, max, preview, setPreview, notify, go } = useApp();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+  useEffect(() => { if (isTrialLink()) recordTrialVisit(); }, []);
   async function bill(plan: "max" | "pro") {
     setBusy(true);
     try { await startBilling(plan); }
@@ -2917,6 +2919,7 @@ function Plans({
   }
   return (
     <>
+      {isTrialLink() && <section id="pricing" className="panel"><h2>Try Pro or Max free for 7 days</h2><p>Choose your first subscription below. Card required. Cancel in Plans before the trial ends to avoid a charge.</p></section>}
       {managed && (
         <Section title="Your subscription">
           {cancelScheduled || canceled ? (
