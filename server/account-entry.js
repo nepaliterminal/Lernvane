@@ -1,4 +1,5 @@
-export function accountEntry(nonce, env) {
+import { recordTrialVisit } from "../docs/trial-link.js";
+export function accountEntry(nonce, env, promo) {
   const config = JSON.stringify({
     apiKey: env.VITE_FIREBASE_API_KEY || "",
     projectId: env.VITE_FIREBASE_PROJECT_ID || "",
@@ -7,6 +8,7 @@ export function accountEntry(nonce, env) {
   }).replaceAll("<", "\\u003c");
   return `<section aria-labelledby="entry-title">
     <h1 id="entry-title">Log in to Cramly</h1>
+    ${promo ? "<h2>Try Pro or Max free for 7 days</h2><p>Sign in to choose your first subscription. Then $5.99/month for Pro or $11.99/month for Max. Card required. Cancel before the trial ends to avoid a charge.</p>" : ""}
     <form id="credentials">
       <label for="email">Email address</label><input id="email" type="email" name="email" autocomplete="username" required>
       <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
@@ -18,6 +20,7 @@ export function accountEntry(nonce, env) {
     <p id="error" role="status" aria-live="polite">Loading sign-in…</p>
   </section>
   <script type="module" nonce="${nonce}">
+    ${promo ? "(" + recordTrialVisit.toString() + ")();" : ""}
     const byId = id => document.getElementById(id);
     const form = byId("credentials"), email = byId("email"), password = byId("password");
     const status = byId("error"), reset = byId("reset"), toggle = byId("switch-mode");

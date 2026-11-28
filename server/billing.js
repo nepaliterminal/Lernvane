@@ -165,7 +165,8 @@ export async function handleBilling(request, env = process.env, deps = {}) {
       await stripe.checkout.sessions.list({ customer: customer.id, limit: 1 })
     ).data;
     const trialDays = subs.length === 0 ? 7 : 0;
-    if (last?.status === "open" && last.metadata?.cramly_price === price.id && Number(last.metadata.cramly_trial_days ?? 0) === trialDays)
+    const promo = trialDays && params.get("promo_campaign") === "seven-days-free" ? { promo_campaign: "seven-days-free" } : {};
+    if (last?.status === "open" && last.metadata?.promo_campaign === promo.promo_campaign && last.metadata?.cramly_price === price.id && Number(last.metadata.cramly_trial_days ?? 0) === trialDays)
       return json({ url: last.url });
     if (last?.status === "open" && last.metadata?.cramly_price)
       await stripe.checkout.sessions.expire(last.id);
@@ -185,11 +186,11 @@ export async function handleBilling(request, env = process.env, deps = {}) {
         customer: customer.id,
         payment_method_types: ["card"],
         line_items: [{ price: price.id, quantity: 1 }],
-        metadata: { cramly_price: price.id, cramly_trial_days: String(trialDays) },
+        metadata: { ...promo, cramly_price: price.id, cramly_trial_days: String(trialDays) },
         payment_method_collection: "always",
         subscription_data: {
           ...(trialDays && { trial_period_days: trialDays }),
-          metadata: { ["cramly_" + plan + "_price"]: price.id },
+          metadata: { ...promo, ["cramly_" + plan + "_price"]: price.id },
         },
         success_url: returnUrl,
         cancel_url: returnUrl,
