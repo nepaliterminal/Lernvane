@@ -79,8 +79,8 @@ export async function subscriptionState(
       if (!plan) continue;
       managed = true;
       matchedItems++;
-      const end = item.current_period_end * 1000;
-      if (sub.status === "active" && !sub.pause_collection && end > now)
+      const end = (sub.status === "trialing" ? sub.trial_end : item.current_period_end) * 1000;
+      if (["active", "trialing"].includes(sub.status) && !sub.pause_collection && end > now)
         periods[plan] = Math.max(periods[plan], end);
     }
     if (

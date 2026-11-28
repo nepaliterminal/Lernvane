@@ -328,6 +328,7 @@ test("hosted checkout uses the server price, a reusable session and account-boun
   const [{ params, options }] = f.creates;
   assert.deepEqual(params.line_items, [{ price: price.id, quantity: 1 }]);
   assert.equal(params.subscription_data.metadata.cramly_pro_price, price.id);
+  assert.equal(params.subscription_data.trial_period_days, 7);
   assert.equal(params.mode, "subscription");
   assert.equal(params.customer, "cus_fixture");
   assert.equal(params.success_url, origin + "/billing/return");
@@ -342,7 +343,7 @@ test("hosted checkout uses the server price, a reusable session and account-boun
   f.last = [
     {
       status: "open",
-      metadata: { cramly_price: price.id },
+      metadata: { cramly_price: price.id, cramly_trial_days: "7" },
       url: "https://checkout.stripe.com/resume",
     },
   ];
@@ -366,6 +367,13 @@ test("paid access renews and lapses with Stripe, and overdue subscribers can man
     plan: "pro",
     managed: true,
   });
+  sub.status = "trialing";
+  sub.trial_end = periodEnd - 30;
+  assert.equal((await (await call("status")).json()).expiresAt, sub.trial_end * 1000);
+  assert.equal((await (await call("status")).json()).plan, "pro");
+  sub.trial_end = 1;
+  assert.equal((await (await call("status")).json()).plan, "free");
+  sub.status = "active";
   item.current_period_end = ++periodEnd;
   assert.equal(
     (await (await call("status")).json()).expiresAt,
@@ -389,6 +397,7 @@ test("paid access renews and lapses with Stripe, and overdue subscribers can man
     managed: false,
   });
   assert.equal((await call("checkout")).status, 200);
+  assert.equal(f.creates.at(-1).params.subscription_data.trial_period_days, undefined);
 });
 
 test("an active code blocks an accidental purchase, and a return link alone grants nothing", async () => {

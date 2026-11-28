@@ -143,7 +143,7 @@ export async function handleBilling(request, env = process.env, deps = {}) {
       );
     // Persist the trusted ID before returning Checkout: another device can
     // earn a reward before Stripe's customer search index has caught up.
-    if (plan === "max" && store)
+    if (store)
       await store.change(account, null, (wallet) => {
         if (wallet.billingCustomerId === customer.id) return false;
         wallet.billingCustomerId = customer.id;
@@ -164,7 +164,8 @@ export async function handleBilling(request, env = process.env, deps = {}) {
     const [last] = (
       await stripe.checkout.sessions.list({ customer: customer.id, limit: 1 })
     ).data;
-    if (last?.status === "open" && last.metadata?.cramly_price === price.id)
+    const trialDays = subs.length === 0 ? 7 : 0;
+    if (last?.status === "open" && last.metadata?.cramly_price === price.id && Number(last.metadata.cramly_trial_days ?? 0) === trialDays)
       return json({ url: last.url });
     if (last?.status === "open" && last.metadata?.cramly_price)
       await stripe.checkout.sessions.expire(last.id);
@@ -184,8 +185,10 @@ export async function handleBilling(request, env = process.env, deps = {}) {
         customer: customer.id,
         payment_method_types: ["card"],
         line_items: [{ price: price.id, quantity: 1 }],
-        metadata: { cramly_price: price.id },
+        metadata: { cramly_price: price.id, cramly_trial_days: String(trialDays) },
+        payment_method_collection: "always",
         subscription_data: {
+          ...(trialDays && { trial_period_days: trialDays }),
           metadata: { ["cramly_" + plan + "_price"]: price.id },
         },
         success_url: returnUrl,
@@ -193,7 +196,7 @@ export async function handleBilling(request, env = process.env, deps = {}) {
       },
       {
         idempotencyKey: [
-          "cramly-checkout",
+          "cramly-checkout-v2",
           customer.id,
           last?.id ?? "first",
         ].join("-"),
