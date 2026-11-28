@@ -164,8 +164,8 @@ export async function handleBilling(request, env = process.env, deps = {}) {
     const [last] = (
       await stripe.checkout.sessions.list({ customer: customer.id, limit: 1 })
     ).data;
-    const trialDays = subs.length === 0 ? 7 : 0;
-    const promo = trialDays && params.get("promo_campaign") === "seven-days-free" ? { promo_campaign: "seven-days-free" } : {};
+    const trialDays = subs.length === 0 && params.get("promo_campaign") === "seven-days-free" ? 7 : 0;
+    const promo = trialDays ? { promo_campaign: "seven-days-free" } : {};
     if (last?.status === "open" && last.metadata?.promo_campaign === promo.promo_campaign && last.metadata?.cramly_price === price.id && Number(last.metadata.cramly_trial_days ?? 0) === trialDays)
       return json({ url: last.url });
     if (last?.status === "open" && last.metadata?.cramly_price)
@@ -197,7 +197,7 @@ export async function handleBilling(request, env = process.env, deps = {}) {
       },
       {
         idempotencyKey: [
-          "cramly-checkout-v2",
+          "cramly-checkout-v3",
           customer.id,
           last?.id ?? "first",
         ].join("-"),

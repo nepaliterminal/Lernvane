@@ -323,6 +323,7 @@ test("trial campaign attribution belongs to first-time subscription checkouts", 
   const { call, f, price } = fixture();
   const action = "checkout&promo_campaign=seven-days-free";
   assert.equal((await call(action)).status, 200);
+  assert.equal(f.creates[0].params.subscription_data.trial_period_days, 7);
   assert.equal(f.creates[0].params.subscription_data.metadata.promo_campaign, "seven-days-free");
   f.subs = [{ id: "sub_previous", status: "canceled", items: { data: [{price}] } }];
   assert.equal((await call(action)).status, 200);
@@ -338,7 +339,7 @@ test("hosted checkout uses the server price, a reusable session and account-boun
   const [{ params, options }] = f.creates;
   assert.deepEqual(params.line_items, [{ price: price.id, quantity: 1 }]);
   assert.equal(params.subscription_data.metadata.cramly_pro_price, price.id);
-  assert.equal(params.subscription_data.trial_period_days, 7);
+  assert.equal(params.subscription_data.trial_period_days, undefined);
   assert.equal(params.mode, "subscription");
   assert.equal(params.customer, "cus_fixture");
   assert.equal(params.success_url, origin + "/billing/return");
@@ -353,7 +354,7 @@ test("hosted checkout uses the server price, a reusable session and account-boun
   f.last = [
     {
       status: "open",
-      metadata: { cramly_price: price.id, cramly_trial_days: "7" },
+      metadata: { cramly_price: price.id, cramly_trial_days: "0" },
       url: "https://checkout.stripe.com/resume",
     },
   ];
