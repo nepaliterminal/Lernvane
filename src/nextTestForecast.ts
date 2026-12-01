@@ -5,8 +5,9 @@ import type { Mistake, Subject } from "./model.ts";
 // Bank entries are stored in the order they were added, without timestamps.
 type BankEntry = Pick<
   Mistake,
-  "subject" | "question" | "answer" | "explanation" | "resolved"
+  "subject" | "question" | "answer" | "resolved"
 > & {
+  explanation?: string;
   unit?: string;
 };
 type Topic = {
@@ -94,9 +95,11 @@ function mistakeWeights(
       continue;
     const recency = 1 / (1 + eligible++ / 4);
     const label = normalize(mistake.unit ?? "");
-    const wording = [mistake.question, mistake.answer, mistake.explanation].map(
-      normalize,
-    );
+    const wording = [
+      mistake.question,
+      mistake.answer,
+      mistake.explanation ?? "",
+    ].map(normalize);
     const words = keywords([label, ...wording].join(" "));
     let best: string | undefined;
     let bestScore = 0;

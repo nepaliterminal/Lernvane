@@ -137,6 +137,22 @@ test("the plan revisits weak in-scope topics instead of predicting out-of-scope 
   assert.ok(systems[0].minutes > slope[0].minutes);
 });
 
+test("an unresolved mistake without an explanation still counts toward its topic", () => {
+  const { topics } = forecast({
+    mistakes: [
+      {
+        id: "imported",
+        subject: "math",
+        question: "When do systems of equations have no solution?",
+        answer: "When the lines are parallel.",
+        resolved: false,
+      },
+    ],
+  });
+  assert.equal(topics[0].id, "systems");
+  assert.equal(topics[0].mistakeCount, 1);
+});
+
 test("newer bank entries break equal-count ties, and ambiguous matches are not counted twice", () => {
   const ambiguous = forecast({
     profile: {
