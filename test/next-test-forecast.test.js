@@ -209,6 +209,25 @@ test("a saved current topic takes precedence when its mapped week is outside the
   assert.match(systems[0].pacing, /^On pacing/);
 });
 
+test("symbol-bearing topic names stay distinct in the forecast and Mistake bank", () => {
+  const { topics } = forecast({
+    profile: {
+      ...profile,
+      currentTopic: "C++",
+      units: [{ ...profile.units[2], id: "csharp", title: "C#" }],
+    },
+    mistakes: [
+      miss("How does C++ handle inheritance?"),
+      miss("What is a C# interface?"),
+    ],
+  });
+  assert.deepEqual(
+    topics.map(({ title, mistakeCount }) => [title, mistakeCount]),
+    [["C++", 1]],
+  );
+  assert.equal(topics[0].pacing, "Your saved current topic");
+});
+
 test("invalid dates, unmapped pacing and a saved current topic have explicit outcomes", () => {
   for (const testDate of ["2026-11-08", "2026-11-31", ""]) {
     assert.match(forecast({ testDate }).message, /today or later/);
