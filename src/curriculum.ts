@@ -212,7 +212,7 @@ export function unitPeriodLabel(unit: CurriculumUnit) {
 }
 export function curriculumContext(p: CurriculumProfile, day: string) {
   const period = curriculumPeriod(p, day);
-  return JSON.stringify({
+  const context = JSON.stringify({
     purpose: "Curriculum-aware study coaching",
     date: day,
     alignment: p.scope,
@@ -250,4 +250,11 @@ export function curriculumContext(p: CurriculumProfile, day: string) {
     },
     curriculumMaterial: p.material,
   });
+  // Reserve space for the bounded recent conversation. Never let textAI's
+  // generic 60k cap silently remove syllabus text or the end of the JSON.
+  if (context.length > 55000)
+    throw Error(
+      "Your curriculum and unit details are too long for one coach request. Shorten the syllabus or unit details in Edit curriculum & pacing, then ask again. Nothing has been removed from your saved curriculum.",
+    );
+  return context;
 }

@@ -244,6 +244,48 @@ test("distinct mapped units can have matching titles", () => {
   assert.equal(next.units.find((u) => u.id === "unit5").quarter, 2);
   assert.equal(next.units.find((u) => u.id === "unit4").quarter, 3);
 });
+test("a newly typed unit cannot duplicate the other selected mapped unit", () => {
+  const p = reorderedProfile();
+  assert.throws(
+    () =>
+      changeTeacherOrder(
+        p,
+        { ...orderChange, studying: { title: "Unit 4" } },
+        "2026-11-01",
+      ),
+    /two different units/,
+  );
+  assert.throws(
+    () =>
+      changeTeacherOrder(
+        p,
+        { ...orderChange, deferred: { title: "Unit 5" } },
+        "2026-11-01",
+      ),
+    /two different units/,
+  );
+});
+test("oversized curriculum context fails explicitly rather than silently dropping source text", () => {
+  const p = profile();
+  p.material = "a".repeat(40000);
+  p.units = Array.from({ length: 60 }, (_, i) => ({
+    ...unit,
+    id: `unit-${i}`,
+    title: `${i} ` + "x".repeat(290),
+    detail: "d".repeat(2000),
+  }));
+  assert.equal(validCurriculum(p), true);
+  assert.throws(
+    () => curriculumContext(p, "2026-11-01"),
+    /too long for one coach request/,
+  );
+  assert.equal(p.material.length, 40000);
+  const normal = profile();
+  normal.material = "a".repeat(40000);
+  const context = curriculumContext(normal, "2026-11-01");
+  assert.equal(JSON.parse(context).curriculumMaterial, normal.material);
+  assert.ok(context.length + 4100 < 60000);
+});
 test("manual pacing matches inclusive week ranges and topic overrides win", () => {
   const p = profile();
   assert.deepEqual(currentCurriculumUnits(p, "2026-11-01"), [unit]);
