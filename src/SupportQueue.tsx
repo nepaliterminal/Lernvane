@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { supportRequest, type SupportTicket } from "./supportApi";
-export default function SupportQueue() {
+export default function SupportQueue({ onReply }: { onReply: () => void }) {
   const [tickets, setTickets] = useState<SupportTicket[] | null>(null),
     [drafts, write] = useState<Record<string, string>>({}),
     [error, fail] = useState(""),
@@ -14,6 +14,7 @@ export default function SupportQueue() {
           id: ticket.id,
           message: drafts[ticket.id],
         });
+        onReply();
         write((prev) => {
           const next = { ...prev };
           delete next[ticket.id];

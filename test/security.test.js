@@ -5,20 +5,33 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import {
   configuration,
-  handleSecurity,
+  handleSecurity as dispatchSecurity,
   signToken,
   verifyToken,
 } from "../server/security.js";
 import { handleAI } from "../server/ai.js";
 import { protect } from "../server/gate.js";
+import { withRequestDatabase } from "../server/database.js";
 
 // Deliberately public, isolated fixtures: never use these credentials in a deployment.
 const env = {
   VITE_FIREBASE_PROJECT_ID: "test-project",
   CRAMLY_SITE_PASSWORD: "test-only-visitor-password",
   CRAMLY_ADMIN_PASSWORD: "test-only-owner-password",
+  CRAMLY_ADMIN_EMAILS: "admin@example.test",
+  CRAMLY_ADMIN_TOTP_SECRET: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+  CRAMLY_DATABASE_URL: "test-only",
   CRAMLY_SESSION_SECRET: "test-only-signing-key-not-for-deployment-12345",
 };
+const handleSecurity = (request, config, ...args) =>
+  withRequestDatabase(
+    config,
+    (scoped) => dispatchSecurity(request, scoped, ...args),
+    () => ({
+      query: async (sql) => assert.match(sql, /INSERT INTO cramly_admin_audit/),
+      end: async () => {},
+    }),
+  );
 
 test("Node adapter cannot bypass sign-in cooldown with spoofed platform headers", async () => {
   const child = spawn(process.execPath, ["server/serve.mjs"], {
@@ -42,7 +55,7 @@ test("Node adapter cannot bypass sign-in cooldown with spoofed platform headers"
           "x-vercel-forwarded-for": randomUUID(),
           "x-real-ip": randomUUID(),
         },
-        body: JSON.stringify({ action: "admin-login", password: "wrong" }),
+        body: JSON.stringify({ action: "site-login", password: "wrong" }),
       });
       assert.equal(response.status, attempt < 10 ? 401 : 429);
       await response.text();
@@ -67,6 +80,13 @@ function request(body, cookie = "", extra = {}) {
 }
 const cookieOf = (response) => response.headers.get("set-cookie").split(";")[0];
 async function login(kind) {
+  if (kind === "admin")
+    return "cramly_admin=" + await signToken(
+      "admin",
+      { account: "owner-fixture", email: env.CRAMLY_ADMIN_EMAILS },
+      Date.now() + 1800000,
+      env,
+    );
   const response = await handleSecurity(
     request({
       action: kind + "-login",
@@ -551,7 +571,7 @@ test("logout expires site, admin and demo cookies and sign-in attempts receive a
     assert.equal(
       (
         await handleSecurity(
-          request({ action: "admin-login", password: "wrong" }, "", {
+        request({ action: "site-login", password: "wrong" }, "", {
             "x-real-ip": ip,
           }),
           env,
@@ -563,7 +583,7 @@ test("logout expires site, admin and demo cookies and sign-in attempts receive a
     (
       await handleSecurity(
         request(
-          { action: "admin-login", password: env.CRAMLY_ADMIN_PASSWORD },
+          { action: "site-login", password: env.CRAMLY_ADMIN_PASSWORD },
           "",
           { "x-real-ip": ip },
         ),

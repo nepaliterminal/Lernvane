@@ -1,4 +1,6 @@
-import { firebaseAccount } from "./firebase-account.js";
+import { firebaseAccount, firebaseAdminAccount } from "./firebase-account.js";
+import { adminClientIp, adminStore } from "./admin-store.js";
+import { decodeTotpSecret, matchingTotpSteps } from "./admin-totp.js";
 import { SignJWT, jwtVerify } from "jose";
 import { randomUUID, createHash, timingSafeEqual } from "node:crypto";
 
@@ -13,6 +15,24 @@ const proCodePrefix = "LERNVANE-PRO-";
 const legacyProCodePrefix = "CRAMLY-PRO-";
 const attempts = new Map();
 const encoder = new TextEncoder();
+const adminMaxAge = 1800;
+
+function adminEmails(env) {
+  return (env.CRAMLY_ADMIN_EMAILS || "")
+    .toLowerCase()
+    .split(",")
+    .map((email) => email.trim())
+    .filter((email) => /^[^\s@]+@[^\s@]+$/.test(email));
+}
+
+export function adminConfigured(env) {
+  return !!(
+    env.CRAMLY_DATABASE_URL &&
+    env.VITE_FIREBASE_PROJECT_ID &&
+    adminEmails(env).length &&
+    decodeTotpSecret(env.CRAMLY_ADMIN_TOTP_SECRET)
+  );
+}
 
 export function configuration(env = process.env) {
   const missing = [];
@@ -34,7 +54,12 @@ function key(kind, env) {
         (kind === "site"
           ? "firebase-account-v1"
           : kind === "admin"
-            ? env.CRAMLY_ADMIN_PASSWORD
+            ? JSON.stringify([
+                "google-totp-v1",
+                env.CRAMLY_ADMIN_PASSWORD,
+                env.VITE_FIREBASE_PROJECT_ID,
+                env.CRAMLY_ADMIN_TOTP_SECRET,
+              ])
             : ""),
     )
     .digest();
@@ -84,11 +109,19 @@ export function readCookie(request, name) {
 }
 
 export async function sessions(request, env = process.env) {
-  const [site, admin, pro, demo] = await Promise.all(
+  const [site, owner, pro, demo] = await Promise.all(
     Object.entries(cookies).map(([kind, name]) =>
       verifyToken(kind, readCookie(request, name), env),
     ),
   );
+  const admin =
+    owner &&
+    typeof owner.account === "string" &&
+    owner.account &&
+    adminConfigured(env) &&
+    adminEmails(env).includes(owner.email)
+      ? owner
+      : null;
   const account =
     typeof site?.account === "string" && site.account ? site.account : null;
   const proMatchesAccount =
@@ -102,6 +135,7 @@ export async function sessions(request, env = process.env) {
     site: !!site || !!admin,
     account,
     admin: !!admin,
+    adminEmail: admin?.email ?? null,
     demo: !!demo && demo.demo === true,
     adminExpiresAt: admin ? admin.exp * 1000 : null,
     pro: proMatchesAccount
@@ -150,7 +184,13 @@ function throttle(request, clientIp) {
   return previous.count <= 10;
 }
 
-export async function handleSecurity(request, env = process.env, clientIp, verifyAccount = firebaseAccount) {
+export async function handleSecurity(
+  request,
+  env = process.env,
+  clientIp,
+  verifyAccount = firebaseAccount,
+  verifyAdmin = firebaseAdminAccount,
+) {
   const setup = configuration(env);
   if (!setup.ready)
     return json(
@@ -212,43 +252,99 @@ export async function handleSecurity(request, env = process.env, clientIp, verif
     return json({ error: "Invalid request." }, 400);
   }
   const { action } = body;
-  if (action === "site-login" || action === "admin-login") {
+  if (action === "admin-login") {
+    if (!adminConfigured(env))
+      return json({ error: "Owner sign-in is not configured." }, 503);
+    let owner;
+    if (typeof body.idToken === "string" && body.idToken) {
+      try {
+        const verified = await verifyAdmin(body.idToken, env.VITE_FIREBASE_PROJECT_ID);
+        if (adminEmails(env).includes(verified.email)) owner = verified;
+      } catch {
+        // Unverified claims never count against an allowlisted account.
+      }
+    }
+    const steps =
+      owner && sameSecret(body.password, env.CRAMLY_ADMIN_PASSWORD)
+        ? matchingTotpSteps(decodeTotpSecret(env.CRAMLY_ADMIN_TOTP_SECRET), body.code)
+        : [];
+    try {
+      const outcome = await adminStore(env).login({
+        email: owner?.email ?? null,
+        ip: adminClientIp(request, clientIp),
+        steps,
+      });
+      if (outcome === "lockout")
+        return json(
+          { error: "Too many owner sign-in attempts. Wait up to 15 minutes and try again." },
+          429,
+          { "Retry-After": "900" },
+        );
+      if (outcome !== "success")
+        return json({ error: "Owner sign-in failed. Check your Google account, password and authenticator code." }, 401);
+      const token = await signToken(
+        "admin",
+        { sid: randomUUID(), account: owner.account, email: owner.email },
+        Date.now() + adminMaxAge * 1000,
+        env,
+      );
+      return json({ ok: true }, 200, {
+        "Set-Cookie": cookie(request, "admin", token, adminMaxAge),
+      });
+    } catch {
+      return json({ error: "Owner sign-in is temporarily unavailable." }, 503);
+    }
+  }
+  if (action === "site-login") {
     if (!throttle(request, clientIp))
       return json(
         { error: "Too many sign-in attempts. Try again in 10 minutes." },
         429,
         { "Retry-After": "600" },
       );
-    const kind = action === "admin-login" ? "admin" : "site";
+    if (typeof body.idToken !== "string" || !body.idToken)
+      return json({ error: "Sign in to continue." }, 401);
+    if (!env.VITE_FIREBASE_PROJECT_ID) return json({ error: "Account sign-in is not configured." }, 503);
     let account;
-    if (kind === "site") {
-      if (typeof body.idToken !== "string" || !body.idToken)
-        return json({ error: "Sign in to continue." }, 401);
-      if (!env.VITE_FIREBASE_PROJECT_ID) return json({ error: "Account sign-in is not configured." }, 503);
-      try {
-        account = await verifyAccount(body.idToken, env.VITE_FIREBASE_PROJECT_ID);
-      } catch {
-        return json({ error: "Account sign-in expired or could not be verified. Try again." }, 401);
-      }
-    } else if (!sameSecret(body.password, env.CRAMLY_ADMIN_PASSWORD)) {
-      return json({ error: "That password is not correct." }, 401);
+    try {
+      account = await verifyAccount(body.idToken, env.VITE_FIREBASE_PROJECT_ID);
+    } catch {
+      return json({ error: "Account sign-in expired or could not be verified. Try again." }, 401);
     }
-    const maxAge = kind === "admin" ? 1800 : 43200;
+    const maxAge = 43200;
     const token = await signToken(
-      kind,
+      "site",
       { sid: randomUUID(), ...(account ? { account } : {}) },
       Date.now() + maxAge * 1000,
       env,
     );
     return json({ ok: true }, 200, {
-      "Set-Cookie": cookie(request, kind, token, maxAge),
+      "Set-Cookie": cookie(request, "site", token, maxAge),
     });
   }
   if (action === "logout" || action === "admin-logout") {
-    const response = json({ ok: true });
+    let response = json({ ok: true });
+    if (auth.admin) {
+      try {
+        await adminStore(env).record(auth.adminEmail, adminClientIp(request, clientIp), "logout");
+      } catch {
+        response = json(
+          { error: "Signed out, but the activity log was unavailable. Reload to continue." },
+          503,
+        );
+      }
+    }
     for (const kind of action === "logout" ? ["site", "admin", "demo"] : ["admin"])
       response.headers.append("Set-Cookie", cookie(request, kind, "", 0));
     return response;
+  }
+  if (action === "admin-audit") {
+    if (!auth.admin) return json({ error: "Admin sign-in required." }, 403);
+    try {
+      return json({ events: await adminStore(env).history() });
+    } catch {
+      return json({ error: "The admin activity log is temporarily unavailable." }, 503);
+    }
   }
   if (action === "generate") {
     if (!auth.admin) return json({ error: "Admin sign-in required." }, 403);
@@ -272,13 +368,14 @@ export async function handleSecurity(request, env = process.env, clientIp, verif
         400,
       );
     const expiresAt = Date.now() + redeemDays * 86400000;
+    const ids = Array.from({ length: count }, () => randomUUID());
     const codes = await Promise.all(
-      Array.from({ length: count }, async () => ({
+      ids.map(async (id) => ({
         code:
           proCodePrefix +
           (await signToken(
             "code",
-            { id: randomUUID(), days, label: label.trim() },
+            { id, days, label: label.trim() },
             expiresAt,
             env,
           )),
@@ -287,6 +384,16 @@ export async function handleSecurity(request, env = process.env, clientIp, verif
         label: label.trim(),
       })),
     );
+    try {
+      await adminStore(env).record(
+        auth.adminEmail,
+        adminClientIp(request, clientIp),
+        "generate_codes",
+        ids.join(", "),
+      );
+    } catch {
+      return json({ error: "Codes could not be issued while the admin activity log is unavailable." }, 503);
+    }
     return json({ codes });
   }
   if (action === "remove-code-access") {

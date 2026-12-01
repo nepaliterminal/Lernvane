@@ -57,16 +57,6 @@ test("Netlify dispatches private pages, assets and all release APIs behind the s
     /Continue to Lernvane Plans/,
   );
   assert.match(await (await send("/crams/return")).text(), /crams wallet/);
-  const login = async (kind) => {
-    const res = await post("/api/security", {
-      action: kind + "-login",
-      password: process.env["CRAMLY_" + kind.toUpperCase() + "_PASSWORD"],
-    });
-    assert.equal(res.status, 200);
-    const cookie = res.headers.getSetCookie()[0];
-    assert.match(cookie, /HttpOnly; SameSite=Strict;.*Secure/);
-    return cookie.split(";")[0];
-  };
   const site = "cramly_site=" + await signToken("site", { account: "fixture" }, Date.now() + 60000, process.env);
   for (const [path, limit] of [
     ["/api/security", 8192],
@@ -98,7 +88,18 @@ test("Netlify dispatches private pages, assets and all release APIs behind the s
   assert.equal(pacing.status, 503);
   assert.equal((await pacing.json()).code, "class_pacing_unavailable");
   assert.match(await (await get("/admin")).text(), /Admin password/);
-  const admin = await login("admin");
+  assert.equal((await post("/api/security", {
+    action: "admin-login", password: process.env.CRAMLY_ADMIN_PASSWORD,
+  })).status, 503);
+  Object.assign(process.env, {
+    CRAMLY_ADMIN_EMAILS: "admin@example.test",
+    CRAMLY_ADMIN_TOTP_SECRET: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    CRAMLY_DATABASE_URL: "postgres://postgres@127.0.0.1:1/postgres",
+    VITE_FIREBASE_PROJECT_ID: "test-project",
+  });
+  const admin = "cramly_admin=" + await signToken("admin", {
+    account: "owner-fixture", email: process.env.CRAMLY_ADMIN_EMAILS,
+  }, Date.now() + 60000, process.env);
   assert.equal(await (await get("/admin/", admin)).text(), "workspace");
   assert.equal((await (await get("/api/security", admin)).json()).admin, true);
   assert.equal(
@@ -107,6 +108,8 @@ test("Netlify dispatches private pages, assets and all release APIs behind the s
     ).headers.getSetCookie().length,
     3,
   );
+  delete process.env.CRAMLY_DATABASE_URL;
+  delete process.env.VITE_FIREBASE_PROJECT_ID;
 
   for (const name of [
     "billing",
