@@ -589,6 +589,16 @@
     border-radius: 12px;
   }
 }
+/* Three compressed cards leave no safe label space beside the icons on phones. */
+@media (max-width: 540px) {
+  .app-shell .stat-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .app-shell .stat p {
+    min-height: 24px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .app-shell button,
   .app-shell .button {
