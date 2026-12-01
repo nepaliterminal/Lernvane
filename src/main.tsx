@@ -724,7 +724,7 @@ function App() {
   }, []);
   async function signIn() {
     if (demo) {
-      if (quizExit.canLeave()) location.assign("/");
+      if (quizExit.canLeave()) location.assign("/signin?signup");
       return;
     }
     if (!authSDK) {
@@ -1275,7 +1275,7 @@ function App() {
                 </button>
                 <a
                   className="primary"
-                  href="/"
+                  href="/signin?signup"
                   onClick={(event) => {
                     if (!quizExit.canLeave() || !toolExit.canLeave())
                       event.preventDefault();
