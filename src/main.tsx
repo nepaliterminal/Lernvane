@@ -926,6 +926,7 @@ function App() {
     "Curriculum coach": <CurriculumCoach key={key} profile={s.curriculum}
       save={curriculum => { set(old => ({ ...old, curriculum })); notify("Curriculum saved. Your coach will use this context."); }}
       runAI={runAI} allowance={remainingAI("curriculum-coach")} offline={settings.provider === "offline"}
+      sessionTitles={s.plans.filter(p => p.date === today()).map(p => p.title)}
       addSession={title => { set(old => old.plans.some(p => p.title === title && p.date === today()) ? old : ({ ...old, plans: [...old.plans, { id: uid(), subject: "", title, date: today(), minutes: 25, done: false }] })); notify("Study session added to today’s planner."); }}
       openPlanner={() => go("Planner")} />,
     Crams: (

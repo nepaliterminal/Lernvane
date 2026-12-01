@@ -35,6 +35,7 @@ type Props = {
   allowance: number | null | undefined;
   offline: boolean;
   addSession: (title: string) => void;
+  sessionTitles: string[];
   openPlanner: () => void;
 };
 const example = (day: string): CurriculumProfile => ({
@@ -69,6 +70,7 @@ export default function CurriculumCoach({
   allowance,
   offline,
   addSession,
+  sessionTitles,
   openPlanner,
 }: Props) {
   const day = today();
@@ -83,12 +85,13 @@ export default function CurriculumCoach({
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
   const [importLabel, setImportLabel] = useState("");
-  const [planned, setPlanned] = useState("");
   const questionInput = useRef<HTMLTextAreaElement>(null);
   const p = safe;
   const period = p ? curriculumPeriod(p, day) : null;
   const units = p ? currentCurriculumUnits(p, day) : [];
   const topic = p ? curriculumTopic(p, day) : "";
+  const sessionTitle = p ? `Curriculum: ${p.course} — ${topic}` : "";
+  const planned = sessionTitles.includes(sessionTitle);
   const hasMaterial = !!p && !!(p.material.trim() || units.length);
   const update = <K extends keyof CurriculumProfile>(
     key: K,
@@ -207,7 +210,6 @@ export default function CurriculumCoach({
             setEditing(false);
             setChat([]);
             setError("");
-            setPlanned("");
           }}
         >
           <div className="section-head">
@@ -682,11 +684,9 @@ export default function CurriculumCoach({
                   </ol>
                   <button
                     onClick={() => {
-                      const title = `Curriculum: ${p.course} — ${topic}`;
-                      addSession(title);
-                      setPlanned(title);
+                      addSession(sessionTitle);
                     }}
-                    disabled={planned === `Curriculum: ${p.course} — ${topic}`}
+                    disabled={planned}
                   >
                     <CalendarDays size={16} />
                     {planned ? "Session added" : "Add session to planner"}
