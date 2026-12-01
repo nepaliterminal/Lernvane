@@ -44,12 +44,15 @@ export default function NextTestForecast({
 
   return (
     <section className="panel next-test" aria-labelledby={heading}>
-      <header className="next-test-heading">
-        <div>
-          <p className="eyebrow">
-            <Target size={14} /> Upcoming assessment
-          </p>
-          <h2 id={heading}>Next-test forecast</h2>
+      <header className="section-head next-test-heading">
+        <div className="next-test-heading-title">
+          <span className="launchpad-icon sage">
+            <Target size={21} aria-hidden="true" />
+          </span>
+          <div>
+            <p className="eyebrow">Upcoming assessment</p>
+            <h2 id={heading}>Next-test forecast</h2>
+          </div>
         </div>
         <span className="tag sage">Works offline</span>
       </header>
@@ -119,7 +122,7 @@ export default function NextTestForecast({
           <div className="next-test-results">
             <section aria-label="Likely coverage">
               <h3>
-                <Target size={17} /> Likely coverage
+                <Target size={16} aria-hidden="true" /> Likely coverage
               </h3>
               <p className="small muted">
                 Topics on your pacing in the three weeks ending with the test
@@ -131,7 +134,7 @@ export default function NextTestForecast({
                     <strong>{topic.title}</strong>
                     <p>{topic.pacing}</p>
                     {topic.mistakeCount > 0 && (
-                      <span className="tag yellow">
+                      <span className="tag sage">
                         {topic.mistakeCount} open mistake
                         {topic.mistakeCount === 1 ? "" : "s"} matched in bank
                       </span>
@@ -142,7 +145,7 @@ export default function NextTestForecast({
             </section>
             <section aria-label="Day-by-day prep plan">
               <h3>
-                <ListChecks size={17} /> Day-by-day prep plan
+                <ListChecks size={16} aria-hidden="true" /> Day-by-day prep plan
               </h3>
               <p className="small muted">
                 {result.startLater
@@ -164,7 +167,7 @@ export default function NextTestForecast({
                           : "Recall the key ideas, then try a practice question."}
                       </p>
                     </div>
-                    <span className={topic.mistakeCount ? "tag yellow" : "tag"}>
+                    <span className={topic.mistakeCount ? "tag sage" : "tag"}>
                       {minutes} min
                     </span>
                   </li>

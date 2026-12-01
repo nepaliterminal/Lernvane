@@ -2,30 +2,29 @@
   margin: 0;
   container-type: inline-size;
 }
-.next-test-heading,
+.next-test-heading-title,
 .next-test-results h3 {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 .next-test-heading {
-  justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
+}
+.next-test-heading-title {
+  gap: 12px;
+  min-width: 0;
 }
 .next-test-heading .eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 6px;
+  margin: 0 0 3px;
 }
 .next-test-heading h2 {
   margin: 0;
-  font-family: var(--reading);
-  font-size: 26px;
-  font-weight: 500;
 }
 .next-test > p {
   margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
 }
 .next-test-form {
   display: flex;
@@ -43,10 +42,9 @@
 .next-test > .next-test-notice {
   margin: 18px 0 0;
   padding: 10px 12px;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--sage);
   color: var(--sage-text);
-  font-size: 13px;
 }
 .next-test-results {
   display: grid;
@@ -61,6 +59,11 @@
 }
 .next-test-results h3 {
   margin: 0;
+  font: 650 14px var(--font);
+}
+.next-test-results h3 svg {
+  color: var(--accent);
+  flex-shrink: 0;
 }
 .next-test-results h3 + p {
   margin: 6px 0 12px;
@@ -73,9 +76,10 @@
 }
 .next-test-topics li,
 .next-test-days li {
-  padding: 10px 12px;
+  padding: 12px 14px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 48%, var(--surface));
 }
 .next-test-topics li + li,
 .next-test-days li + li {
@@ -85,6 +89,10 @@
   margin: 3px 0 0;
   font-size: 12px;
   color: var(--text-muted);
+}
+.next-test-results li strong {
+  font-size: 13px;
+  font-weight: 650;
 }
 .next-test-topics .tag {
   margin-top: 7px;
@@ -98,6 +106,7 @@
 .next-test-days time {
   font-size: 12px;
   font-weight: 550;
+  color: var(--text-muted);
 }
 .next-test-days .tag {
   white-space: nowrap;
