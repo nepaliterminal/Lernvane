@@ -217,7 +217,7 @@ test("symbol-bearing topic names stay distinct in the forecast and Mistake bank"
       units: [{ ...profile.units[2], id: "csharp", title: "C#" }],
     },
     mistakes: [
-      miss("How does C++ handle inheritance?"),
+      miss("How does C ++ handle inheritance?"),
       miss("What is a C# interface?"),
     ],
   });
@@ -226,6 +226,24 @@ test("symbol-bearing topic names stay distinct in the forecast and Mistake bank"
     [["C++", 1]],
   );
   assert.equal(topics[0].pacing, "Your saved current topic");
+});
+
+test("operator spacing does not duplicate mapped topics or prevent mistake matching", () => {
+  const { topics } = forecast({
+    profile: {
+      ...profile,
+      currentTopic: "y = mx + b",
+      units: [
+        { ...profile.units[1], id: "formula", title: "y=mx+b", detail: "" },
+      ],
+    },
+    mistakes: [miss("Graph y = mx + b.")],
+  });
+  assert.deepEqual(
+    topics.map(({ id, mistakeCount }) => [id, mistakeCount]),
+    [["formula", 1]],
+  );
+  assert.match(topics[0].pacing, /^On pacing/);
 });
 
 test("invalid dates, unmapped pacing and a saved current topic have explicit outcomes", () => {

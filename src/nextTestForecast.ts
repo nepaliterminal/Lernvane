@@ -46,7 +46,9 @@ const commonWords = new Set([
   "your",
 ]);
 const normalize = (text: string) =>
-  (text.toLowerCase().match(/[\p{L}\p{N}+#]+/gu) ?? []).join(" ");
+  (text.toLowerCase().match(/[\p{L}\p{N}]+(?:\s*(?:\+\+|#))?|[=+#]/gu) ?? [])
+    .map((token) => token.replace(/\s+/g, ""))
+    .join(" ");
 const keywords = (text: string) =>
   new Set(
     normalize(text)
