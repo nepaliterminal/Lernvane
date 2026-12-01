@@ -40,6 +40,14 @@ export function validCurriculum(v) {
         integer(u.startWeek, 1, v.weeksPerQuarter) &&
         integer(u.endWeek, u.startWeek, v.weeksPerQuarter),
     ) &&
-    new Set(v.units.map((u) => u.id)).size === v.units.length
+    new Set(v.units.map((u) => u.id)).size === v.units.length &&
+    (v.orderChange === undefined ||
+      (!!v.orderChange &&
+        bounded(v.orderChange.studyingId, 100) &&
+        bounded(v.orderChange.deferredId, 100) &&
+        v.orderChange.studyingId !== v.orderChange.deferredId &&
+        [v.orderChange.studyingId, v.orderChange.deferredId].every((id) =>
+          v.units.some((u) => u.id === id),
+        )))
   );
 }

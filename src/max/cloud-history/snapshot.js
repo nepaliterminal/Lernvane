@@ -56,6 +56,17 @@ export function studySnapshot(value, { trustArchivedExpiry = false } = {}) {
             ]
               .map((key) => [key, s.curriculum[key]])
               .concat([
+                ...(s.curriculum.orderChange
+                  ? [
+                      [
+                        "orderChange",
+                        {
+                          studyingId: s.curriculum.orderChange.studyingId,
+                          deferredId: s.curriculum.orderChange.deferredId,
+                        },
+                      ],
+                    ]
+                  : []),
                 [
                   "units",
                   rows(s.curriculum.units, [
