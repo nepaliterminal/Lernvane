@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { handleSecurity } from "../server/security.js";
+import { handleSecurity, signToken } from "../server/security.js";
 import { protect } from "../server/gate.js";
 import { serveApplication } from "../server/application.js";
 
@@ -25,6 +25,33 @@ test("sign-in page links visitors to the demo", async () => {
   assert.match(html, /href="\/demo"/);
   const admin = await (await protect(new Request(origin + "/admin"), env)).text();
   assert.doesNotMatch(admin, /href="\/demo"/);
+});
+
+test("signed-out visitors see the public homepage, not the workspace", async () => {
+  const response = await protect(new Request(origin + "/"), env);
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /<a class="button primary" href="\/demo">Try the demo<\/a>/);
+  assert.match(html, /href="\/signin\?signup"/);
+  assert.doesNotMatch(html, /<script/);
+  assert.match(response.headers.get("content-security-policy"), /default-src 'none'/);
+  for (const path of ["/workspace/", "/index.html"])
+    assert.match(await (await protect(new Request(origin + path), env)).text(), /Log in to Lernvane/);
+  const promo = await protect(new Request(origin + "/?promo_campaign=seven-days-free"), env);
+  assert.match(await promo.text(), /Try Pro or Max free for 7 days/);
+});
+
+test("sign-in page opens in sign-up mode and sends signed-in visitors home", async () => {
+  assert.match(await (await protect(new Request(origin + "/signin"), env)).text(), /<h1 id="entry-title">Log in to Lernvane/);
+  const signup = await (await protect(new Request(origin + "/signin?signup"), env)).text();
+  assert.match(signup, /<h1 id="entry-title">Create your Lernvane account/);
+  assert.match(signup, /<button id="submit" disabled>Create account<\/button>/);
+  assert.match(signup, /let signup = true,/);
+  const cookie = "cramly_site=" + (await signToken("site", {}, Date.now() + 60000, env));
+  const home = await protect(new Request(origin + "/signin", { headers: { cookie } }), env);
+  assert.equal(home.status, 303);
+  assert.equal(home.headers.get("location"), "/");
+  assert.equal(await protect(new Request(origin + "/", { headers: { cookie } }), env), null);
 });
 
 test("demo entry fails closed without website protection", async () => {
