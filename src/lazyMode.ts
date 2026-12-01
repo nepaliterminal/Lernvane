@@ -51,6 +51,7 @@ export function nextLazyTest(state: LazyState, today: string): LazyTest | null {
       .filter(
         (task) =>
           !task.done &&
+          task.type !== "Revision" &&
           (testWords.test(task.type) || testWords.test(task.title)),
       )
       .map((task) => ({

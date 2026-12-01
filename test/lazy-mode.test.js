@@ -242,3 +242,21 @@ test("class pacing tops the list when the curriculum course matches the test", (
     ["Microscopes"],
   );
 });
+
+test("revision entries named after an exam do not count as the test", () => {
+  const state = {
+    ...blank,
+    subjects: [{ id: "m", name: "Math", exam: "2026-12-10" }],
+    assignments: [
+      {
+        id: "r",
+        subject: "m",
+        title: "Math exam review",
+        type: "Revision",
+        due: "2026-12-03",
+        done: false,
+      },
+    ],
+  };
+  assert.equal(nextLazyTest(state, "2026-12-01").date, "2026-12-10");
+});
