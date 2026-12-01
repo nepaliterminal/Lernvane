@@ -236,6 +236,14 @@ test("a later reorder keeps earlier postponed dates in the coach context", () =>
     "Unit 4",
   );
 });
+test("distinct mapped units can have matching titles", () => {
+  const p = reorderedProfile();
+  p.units[0].title = "Review";
+  p.units[1].title = "Review";
+  const next = changeTeacherOrder(p, orderChange, "2026-11-01");
+  assert.equal(next.units.find((u) => u.id === "unit5").quarter, 2);
+  assert.equal(next.units.find((u) => u.id === "unit4").quarter, 3);
+});
 test("manual pacing matches inclusive week ranges and topic overrides win", () => {
   const p = profile();
   assert.deepEqual(currentCurriculumUnits(p, "2026-11-01"), [unit]);

@@ -136,7 +136,9 @@ export function changeTeacherOrder(
   const deferred = resolve(change.deferred);
   if (
     studying.id === deferred.id ||
-    studying.title.toLowerCase() === deferred.title.toLowerCase()
+    (!change.studying.id &&
+      !change.deferred.id &&
+      studying.title.toLowerCase() === deferred.title.toLowerCase())
   )
     throw Error(
       "Choose two different units: the one you’re studying and the one returning later.",
