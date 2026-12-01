@@ -15,6 +15,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import { lockWebsite, securityRequest } from "./security";
+import BrandMark from "./BrandMark";
 import SupportQueue from "./SupportQueue";
 import { HOSTING_SETTINGS_URL } from "../docs/firebase-config.js";
 
@@ -155,9 +156,7 @@ export default function Admin() {
     <div className="admin-shell">
       <header className="admin-top">
         <a className="brand" href="/">
-          <span className="brand-icon">
-            <BookOpen size={22} />
-          </span>
+          <BrandMark />
           Lernvane<span className="brand-dot">.</span>
         </a>
         <span className="tag sage">

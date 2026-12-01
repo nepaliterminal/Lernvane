@@ -1,4 +1,5 @@
 import { accountEntry } from "./account-entry.js";
+import { homePage } from "./home-page.js";
 import { randomBytes } from "node:crypto";
 import {
   configuration,
@@ -13,6 +14,8 @@ const installAssets = new Set([
   "/workspace/icon.svg",
   "/workspace/icon-192.png",
   "/workspace/icon-512.png",
+  "/workspace/icon-maskable.png",
+  "/workspace/apple-touch-icon.png",
 ]);
 
 const demoHours = 4;
@@ -60,7 +63,12 @@ const mobileAdminStyles = `
   input:focus-visible, button:focus-visible, a:focus-visible { outline-color: #e4a08b }
 }`;
 
-export function loginPage(admin = false, env = process.env, promo = false) {
+export function loginPage(
+  admin = false,
+  env = process.env,
+  promo = false,
+  signup = false,
+) {
   const nonce = randomBytes(18).toString("base64");
   const authHost = /^[a-z0-9.-]+$/i.test(env.VITE_FIREBASE_AUTH_DOMAIN || "")
     ? " https://" + env.VITE_FIREBASE_AUTH_DOMAIN
@@ -72,9 +80,13 @@ export function loginPage(admin = false, env = process.env, promo = false) {
 <meta name="apple-mobile-web-app-title" content="Lernvane">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="/workspace/manifest.webmanifest" crossorigin="use-credentials">
-<link rel="apple-touch-icon" href="/workspace/icon-192.png">
-<link rel="icon" href="/workspace/icon.svg">
-<title>${admin ? "Admin sign-in" : "Welcome"} · Lernvane</title><style nonce="${nonce}">*{box-sizing:border-box}body{margin:0;background:#f3eee3;color:#312e28;font:16px/1.6 system-ui,sans-serif;min-height:100svh;display:grid;place-items:center;padding:24px}.card{width:100%;max-width:440px;background:#fffcf5;border:1px solid #ded8cc;border-radius:22px;padding:38px;box-shadow:0 18px 70px #594b2710}a{color:#a65035}.brand{font-size:25px;font-weight:750;text-decoration:none}.eyebrow{font-size:11px;letter-spacing:2px;color:#897b66;margin-top:32px}h1{font:34px/1.2 Georgia,serif;margin:12px 0}p{color:#746d60}label{display:block;font-size:14px}input,button{font:inherit;width:100%;border:1px solid #d8d1c3;border-radius:10px;padding:12px;margin-top:8px}input{background:#fffdf8}button{background:#a65035;color:white;cursor:pointer;border-color:#a65035;margin-top:20px}button:disabled{opacity:.6}#error{min-height:24px;color:#a23928;font-size:14px}.foot{font-size:12px;margin-top:24px}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #a65035;outline-offset:3px}@media(max-width:440px){.card{padding:28px}}button.secondary{background:transparent;color:inherit;margin-top:8px}.demo-entry{margin-top:24px;padding-top:20px;border-top:1px solid #ded8cc;font-size:14px}.demo-entry a{font-weight:650}${mobileAdminStyles}</style></head><body><main class="card"><a class="brand" href="/">Lernvane.</a>${admin ? `<div class="eyebrow">OWNER ACCESS</div><h1>Your workspace, behind the scenes.</h1><p>Sign in to generate Pro codes and manage access.</p><form><label for="password">Admin password</label><input id="password" type="password" name="password" autocomplete="current-password" required autofocus><button type="submit">Open admin dashboard</button><div id="error" role="status" aria-live="polite"></div></form><div class="foot"><a href="/">Back to studying</a></div><script nonce="${nonce}">const form=document.querySelector('form'),button=form.querySelector('button'),error=document.querySelector('#error');form.addEventListener('submit',async event=>{event.preventDefault();button.disabled=true;error.textContent='';try{const response=await fetch('/api/security',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'admin-login',password:form.password.value})});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not sign in.');form.password.value='';location.reload()}catch(e){error.textContent=e.message}finally{button.disabled=false}})</script>` : accountEntry(nonce, env, promo) + '<p class="demo-entry">Just looking? <a href="/demo">Explore a sample workspace</a> with no account needed.</p>'}</main></body></html>`;
+<link rel="apple-touch-icon" href="/workspace/apple-touch-icon.png">
+<link rel="icon" href="/workspace/icon.svg" type="image/svg+xml">
+<title>${admin ? "Admin sign-in" : "Welcome"} · Lernvane</title><style nonce="${nonce}">*{box-sizing:border-box}body{margin:0;background:#f3eee3;color:#312e28;font:16px/1.6 system-ui,sans-serif;min-height:100svh;display:grid;place-items:center;padding:24px}.card{width:100%;max-width:440px;background:#fffcf5;border:1px solid #ded8cc;border-radius:22px;padding:38px;box-shadow:0 18px 70px #594b2710}a{color:#a65035}
+.brand{display:inline-flex;align-items:center;gap:9px;color:inherit;font:600 27px/1 Georgia,serif;letter-spacing:-1.2px;text-decoration:none}
+.eyebrow{font-size:11px;letter-spacing:2px;color:#897b66;margin-top:32px}h1{font:34px/1.2 Georgia,serif;margin:12px 0}p{color:#746d60}label{display:block;font-size:14px}input,button{font:inherit;width:100%;border:1px solid #d8d1c3;border-radius:10px;padding:12px;margin-top:8px}input{background:#fffdf8}button{background:#a65035;color:white;cursor:pointer;border-color:#a65035;margin-top:20px}button:disabled{opacity:.6}#error{min-height:24px;color:#a23928;font-size:14px}.foot{font-size:12px;margin-top:24px}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #a65035;outline-offset:3px}@media(max-width:440px){.card{padding:28px}}button.secondary{background:transparent;color:inherit;margin-top:8px}.demo-entry{margin-top:24px;padding-top:20px;border-top:1px solid #ded8cc;font-size:14px}.demo-entry a{font-weight:650}${mobileAdminStyles}</style></head><body><main class="card">
+<a class="brand" href="/"><img src="/workspace/icon.svg" width="35" height="35" alt="">Lernvane.</a>
+${admin ? `<div class="eyebrow">OWNER ACCESS</div><h1>Your workspace, behind the scenes.</h1><p>Sign in to generate Pro codes and manage access.</p><form><label for="password">Admin password</label><input id="password" type="password" name="password" autocomplete="current-password" required autofocus><button type="submit">Open admin dashboard</button><div id="error" role="status" aria-live="polite"></div></form><div class="foot"><a href="/">Back to studying</a></div><script nonce="${nonce}">const form=document.querySelector('form'),button=form.querySelector('button'),error=document.querySelector('#error');form.addEventListener('submit',async event=>{event.preventDefault();button.disabled=true;error.textContent='';try{const response=await fetch('/api/security',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'admin-login',password:form.password.value})});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not sign in.');form.password.value='';location.reload()}catch(e){error.textContent=e.message}finally{button.disabled=false}})</script>` : accountEntry(nonce, env, promo, signup) + '<p class="demo-entry">Just looking? <a href="/demo">Explore a sample workspace</a> with no account needed.</p>'}</main></body></html>`;
   return new Response(html, {
     headers: privateHeaders({
       "Content-Type": "text/html; charset=utf-8",
@@ -156,7 +168,20 @@ export async function protect(request, env = process.env) {
   const adminPath =
     url.pathname === "/admin" || url.pathname.startsWith("/admin/");
   if (adminPath && !auth.admin) return loginPage(true);
+  const promo = url.searchParams.get("promo_campaign") === "seven-days-free";
+  const read = ["GET", "HEAD"].includes(request.method);
+  if (["/signin", "/signin/"].includes(url.pathname) && read)
+    return auth.site
+      ? new Response(null, {
+          status: 303,
+          headers: privateHeaders({ Location: "/" }),
+        })
+      : loginPage(false, env, promo, url.searchParams.has("signup"));
   if (!auth.site) {
+    // Signed-out visitors see the public homepage; the workspace stays gated.
+    // Promo and class-pacing invite links sign in in place to keep their state.
+    const invite = url.searchParams.has("class-pacing");
+    if (url.pathname === "/" && read && !promo && !invite) return homePage();
     if (auth.demo && !adminPath) {
       if (["GET", "HEAD"].includes(request.method) && demoAsset(url.pathname))
         return null;
@@ -173,11 +198,7 @@ export async function protect(request, env = process.env) {
       ["/workspace", "/workspace/"].includes(url.pathname) ||
       adminPath
     )
-      return loginPage(
-        false,
-        env,
-        url.searchParams.get("promo_campaign") === "seven-days-free",
-      );
+      return loginPage(false, env, promo);
     if (url.pathname.startsWith("/api/"))
       return Response.json(
         {

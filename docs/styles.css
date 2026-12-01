@@ -34,7 +34,7 @@ button, input, textarea, select { font: inherit; }
 .nav, main { width: min(100%, 76rem); margin-inline: auto; padding-inline: var(--gutter); }
 .nav { display: grid; align-items: center; column-gap: 1.5rem; }
 .brand {
-  display: inline-flex; align-items: center; justify-self: start; min-height: 3.5rem;
+  display: inline-flex; align-items: center; gap: .55rem; justify-self: start; min-height: 3.5rem;
   color: var(--ink); font: italic 700 2.1rem/1 var(--reading); letter-spacing: -.075em;
   text-decoration: none;
 }
