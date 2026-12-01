@@ -9,6 +9,7 @@ const env = {
   CRAMLY_ADMIN_PASSWORD: "usage-test-admin",
   CRAMLY_SESSION_SECRET: "usage-test-only-secret-not-real-token",
   VITE_FIREBASE_PROJECT_ID: "usage-test",
+  VITE_FIREBASE_API_KEY: "usage-test-public-key",
 };
 const signed = async (kind) =>
   "cramly_" +
@@ -78,14 +79,73 @@ test("usage writes require same-origin Firebase sign-in and only store aggregate
     ).status,
     200,
   );
+  assert.deepEqual(writes, [["active", "2026-01-05"]]);
+});
+
+test("a signup needs a recently created Firebase account and only counts once in a browser", async () => {
+  const now = new Date("2026-01-05T01:00:00Z");
+  const writes = [];
+  let lookups = 0;
+  let createdAt = String(now.getTime() - 600_000);
+  const deps = {
+    now: () => now,
+    verify: async () => "account-identity-never-written",
+    fetch: async (url, options) => {
+      assert.equal(
+        url.origin + url.pathname,
+        "https://identitytoolkit.googleapis.com/v1/accounts:lookup",
+      );
+      assert.equal(url.searchParams.get("key"), env.VITE_FIREBASE_API_KEY);
+      assert.equal(options.method, "POST");
+      assert.deepEqual(JSON.parse(options.body), { idToken: "fixture" });
+      lookups++;
+      return Response.json({ users: [{ createdAt }] });
+    },
+    db: { query: async (_sql, values) => writes.push(values) },
+  };
+  const site = await signed("site");
   assert.equal(
     (await handleUsage(post("signups", site), env, deps)).status,
+    403,
+  );
+  createdAt = String(now.getTime() + 1);
+  assert.equal(
+    (await handleUsage(post("signups", site), env, deps)).status,
+    403,
+  );
+  createdAt = undefined;
+  assert.equal(
+    (await handleUsage(post("signups", site), env, deps)).status,
+    403,
+  );
+  assert.deepEqual(writes, []);
+  createdAt = String(now.getTime() - 30_000);
+  const response = await handleUsage(post("signups", site), env, deps);
+  assert.equal(response.status, 200);
+  const marker = response.headers.get("set-cookie");
+  assert.match(
+    marker,
+    /^cramly_usage_signup=1; Max-Age=600; .*HttpOnly; SameSite=Strict; Secure$/,
+  );
+  assert.equal(
+    (
+      await handleUsage(
+        post("signups", site + "; " + marker.split(";")[0]),
+        env,
+        deps,
+      )
+    ).status,
     200,
   );
-  assert.deepEqual(writes, [
-    ["active", "2026-01-05"],
-    ["signups", "2026-01-05"],
-  ]);
+  assert.equal(lookups, 4);
+  assert.deepEqual(writes, [["signups", "2026-01-05"]]);
+  const unavailable = await handleUsage(post("signups", site), env, {
+    ...deps,
+    fetch: async () => Response.json({}, { status: 500 }),
+  });
+  assert.equal(unavailable.status, 503);
+  assert.equal(unavailable.headers.get("set-cookie"), null);
+  assert.equal(writes.length, 1);
 });
 
 test("usage reports have a per-instance rate limit with no identity storage", async () => {

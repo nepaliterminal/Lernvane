@@ -9,7 +9,10 @@ import { usageWeek } from "../src/usage-week.js";
 import { classWeek, unitWeeks, validStartDate } from "../src/class-pacing.js";
 
 const origin = "https://study.example";
-const env = { VITE_FIREBASE_PROJECT_ID: "pacing-test" };
+const env = {
+  VITE_FIREBASE_PROJECT_ID: "pacing-test",
+  VITE_FIREBASE_API_KEY: "pacing-test-public-key",
+};
 const deps = {
   sessions: async () => ({ site: true }),
   verify: async (token) => token,
@@ -192,6 +195,9 @@ test(
         now: () => new Date(weekStart + "T12:00:00Z"),
         sessions: async () => ({ admin: true, site: true }),
         verify: async () => "member",
+        fetch: async () => Response.json({
+          users: [{ createdAt: String(Date.parse(weekStart + "T12:00:00Z")) }],
+        }),
       };
       for (const event of ["active", "signups"]) {
         assert.equal(
