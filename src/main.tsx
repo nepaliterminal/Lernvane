@@ -1218,7 +1218,14 @@ function App() {
                 >
                   <RotateCcw size={15} aria-hidden="true" /> Reset demo
                 </button>
-                <a className="primary" href="/">
+                <a
+                  className="primary"
+                  href="/"
+                  onClick={(event) => {
+                    if (!quizExit.canLeave() || !toolExit.canLeave())
+                      event.preventDefault();
+                  }}
+                >
                   Create free account
                 </a>
               </div>
