@@ -117,7 +117,11 @@ export default function CurriculumCoach({
       ]);
       setQuestion("");
     } catch (e) {
-      setError((e as Error).message);
+      setError(
+        e instanceof SyntaxError
+          ? "Cramly AI is unavailable on this server. Try the configured Cramly site for live answers; you can still use your local study plan here."
+          : (e as Error).message,
+      );
     } finally {
       setBusy(false);
     }
