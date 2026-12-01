@@ -1,0 +1,177 @@
+.class-pacing {
+  display: grid;
+  gap: 1rem;
+  max-width: 58rem;
+}
+
+.class-pacing :where(h2, p) {
+  margin-block: 0;
+  overflow-wrap: anywhere;
+}
+
+.class-pacing .panel {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.class-pacing .section-head {
+  margin-bottom: 0;
+}
+
+.pacing-entry .workspace-empty h2 {
+  font: 21px var(--reading);
+}
+
+.pacing-entry .workspace-empty p {
+  max-width: 48ch;
+}
+
+.pacing-share h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.pacing-entry button,
+.pacing-editor button,
+.pacing-current button,
+.pacing-selector button {
+  justify-self: start;
+}
+
+.class-pacing label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.class-pacing :where(input, select) {
+  min-width: 0;
+  width: 100%;
+}
+
+.class-pacing :where(.pacing-selector, .pacing-current) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+.pacing-now {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--hero-ink) 12%, transparent);
+  border-radius: var(--radius);
+  padding: 1rem 1.15rem;
+  background: var(--hero);
+  color: var(--hero-ink);
+}
+
+.pacing-now .tiny-caps {
+  color: inherit;
+}
+
+.pacing-now strong {
+  font-size: clamp(1.2rem, 4vw, 1.6rem);
+  overflow-wrap: anywhere;
+}
+
+.pacing-current h2 {
+  margin-block: 0.35rem;
+}
+
+.pacing-editor fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.pacing-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.pacing-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.pacing-actions input {
+  flex: 1;
+}
+
+.pacing-actions button {
+  flex-shrink: 0;
+}
+
+.pacing-units,
+.pacing-roadmap {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.pacing-units li,
+.pacing-roadmap li {
+  display: grid;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.pacing-units li {
+  grid-template-columns: 7rem minmax(0, 1fr) 5rem auto;
+  align-items: end;
+}
+
+.pacing-roadmap {
+  margin: 0;
+}
+
+.pacing-roadmap li {
+  grid-template-columns: 7rem minmax(0, 1fr) auto;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}
+
+.pacing-roadmap [aria-current] {
+  background: var(--sage);
+  color: var(--sage-text);
+}
+
+.class-pacing .tag {
+  justify-self: start;
+  background: var(--bg);
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .class-pacing :where(.pacing-selector, .pacing-current),
+  .pacing-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pacing-units li {
+    grid-template-columns: minmax(0, 1fr) 5rem;
+  }
+
+  .pacing-units :where(.tag, .pacing-actions) {
+    grid-column: 1 / -1;
+  }
+
+  .pacing-roadmap li {
+    grid-template-columns: 6rem minmax(0, 1fr);
+  }
+
+  .pacing-roadmap .tiny-caps {
+    grid-column: 2;
+  }
+}

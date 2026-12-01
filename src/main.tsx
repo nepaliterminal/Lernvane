@@ -90,6 +90,7 @@ import "./workspace-polish.css";
 import { FocusIllustration, StudyShortcuts } from "./StudyLaunchpad";
 import StudyLibrary from "./study-library/StudyLibrary";
 import CurriculumCoach from "./CurriculumCoach";
+import ClassPacing, { pacingParam } from "./ClassPacing";
 import { findStudyUnit, type StudyUnit } from "./study-library/units";
 import Admin from "./Admin";
 import ProDesk from "./ProDesk";
@@ -198,6 +199,7 @@ const nav = [
   ["Overview", LayoutDashboard],
   ["Study Library", BookOpen],
   ["Curriculum coach", GraduationCap],
+  ["Class pacing", CalendarDays],
   ["Subjects", BookOpen],
   ["Notes", NotebookPen],
   ["Flashcards", Layers],
@@ -383,7 +385,9 @@ function App() {
     demo ? restoreDemo() : restore("cramly:workspace:guest"),
   );
   const [page, setPage] = useState(
-    new URLSearchParams(location.search).has("coach")
+    new URLSearchParams(location.search).has(pacingParam)
+      ? "Class pacing"
+      : new URLSearchParams(location.search).has("coach")
       ? "Curriculum coach"
       : new URLSearchParams(location.search).has("crams")
       ? "Crams"
@@ -684,7 +688,7 @@ function App() {
           setSubject("all");
           setDestination(undefined);
           form(null);
-          setPage((p) => (["Plans", "Crams", "Curriculum coach"].includes(p) ? p : "Overview"));
+          setPage((p) => (["Plans", "Crams", "Curriculum coach", "Class pacing"].includes(p) ? p : "Overview"));
           setMobile(false);
           notify("");
         });
@@ -963,6 +967,7 @@ function App() {
     "Mistake bank": <Mistakes />,
     Insights: <Insights />,
     "AI studio": <Studio />,
+    "Class pacing": <ClassPacing user={billingUser} signIn={signIn} authBusy={authBusy} />,
     "Curriculum coach": <CurriculumCoach key={key} profile={s.curriculum}
       save={curriculum => { set(old => ({ ...old, curriculum })); notify("Curriculum saved. Your coach will use this context."); }}
       runAI={runAI} allowance={remainingAI("curriculum-coach")} offline={settings.provider === "offline"}
@@ -1331,6 +1336,8 @@ function App() {
                           "Your study goal, upcoming work and cards due for review.",
                         "Study Library": "Browse lessons and practice by grade and subject.",
                         "Curriculum coach": "Study with your school’s curriculum, one week at a time.",
+                        "Class pacing":
+                          "One schedule for the whole class, even when the teacher changes the order.",
                         Subjects:
                           "Organize your notes, cards and quizzes by subject.",
                         Notes:

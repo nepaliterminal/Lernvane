@@ -8,6 +8,7 @@ import { handleCapture } from "./max-capture.js";
 import { handleCloudHistory } from "./cloud-history.js";
 import { handleCrams, handleCramsWebhook } from "./crams.js";
 import { handleStudyGroups } from "./study-groups.js";
+import { handleClassPacing } from "./class-pacing.js";
 import { handleSupport } from "./max-support.js";
 import { handleAI } from "./ai.js";
 
@@ -20,6 +21,7 @@ const api = new Map([
   ["/api/crams-webhook", handleCramsWebhook],
   ["/api/max-support", handleSupport],
   ["/api/study-groups", handleStudyGroups],
+  ["/api/class-pacing", handleClassPacing],
 ]);
 const types = {
   ".html": "text/html; charset=utf-8",
