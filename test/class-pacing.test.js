@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { handleClassPacing, pacingBodyLimit } from "../server/class-pacing.js";
+import { handleUsage } from "../server/usage.js";
+import { usageWeek } from "../src/usage-week.js";
 import { classWeek, unitWeeks, validStartDate } from "../src/class-pacing.js";
 
 const origin = "https://study.example";
@@ -183,6 +185,32 @@ test(
         call("member", { action: "join", invite }),
         call("member", { action: "join", invite }),
       ]);
+      await call("owner", { action: "join", invite });
+      const weekStart = usageWeek();
+      const usageDeps = {
+        db,
+        now: () => new Date(weekStart + "T12:00:00Z"),
+        sessions: async () => ({ admin: true, site: true }),
+        verify: async () => "member",
+      };
+      for (const event of ["active", "signups"]) {
+        assert.equal(
+          (await handleUsage(new Request(origin + "/api/usage?event=" + event, {
+            method: "POST",
+            headers: { origin, authorization: "Bearer member" },
+          }), env, usageDeps)).status,
+          200,
+        );
+      }
+      const report = await handleUsage(new Request(origin + "/api/usage"), env, usageDeps);
+      assert.equal(report.status, 200);
+      assert.deepEqual(await report.json(), {
+        trackingSince: weekStart,
+        signups: "1",
+        invitesAccepted: "1",
+        currentMemberships: "1",
+        weeks: [{ week: weekStart, active: "1", signups: "1", invitesAccepted: "1" }],
+      });
       assert.deepEqual((await call("member", { action: "list" })).classes, [
         { id, name: "Biology", owner: false },
       ]);
@@ -206,6 +234,9 @@ test(
       assert.equal(later.week, first.week);
       await call("owner", update, 409);
       await call("outsider", { action: "get", id }, 404);
+      await db.query("DROP TABLE usage_counts");
+      await call("outsider", { action: "join", invite });
+      assert.equal((await call("outsider", { action: "list" })).classes.length, 1);
     } finally {
       await db.end();
       await admin.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE");

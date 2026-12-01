@@ -11,6 +11,7 @@ import { handleStudyGroups } from "./study-groups.js";
 import { handleClassPacing } from "./class-pacing.js";
 import { handleSupport } from "./max-support.js";
 import { handleAI } from "./ai.js";
+import { handleUsage } from "./usage.js";
 
 const api = new Map([
   ["/api/trial-campaign", handleTrialCampaign],
@@ -22,6 +23,7 @@ const api = new Map([
   ["/api/max-support", handleSupport],
   ["/api/study-groups", handleStudyGroups],
   ["/api/class-pacing", handleClassPacing],
+  ["/api/usage", handleUsage],
 ]);
 const types = {
   ".html": "text/html; charset=utf-8",

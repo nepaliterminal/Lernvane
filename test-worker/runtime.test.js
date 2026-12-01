@@ -82,6 +82,13 @@ test("Workers routes real assets through the gate and preserves signed webhook b
   );
   const admin = await login("admin");
   assert.equal(
+    (await send("/api/usage", { headers: { cookie: site } })).status,
+    403,
+  );
+  const usage = await send("/api/usage", { headers: { cookie: admin } });
+  assert.equal(usage.status, 503);
+  assert.deepEqual(await usage.json(), { error: "Usage counts are unavailable." });
+  assert.equal(
     (await (await send("/api/security", { headers: { cookie: admin } })).json())
       .admin,
     true,

@@ -101,6 +101,8 @@ Open **Class pacing** from the workspace sidebar, sign in, and create a schedule
 
 To enable class pacing, apply `scripts/class-pacing.sql` to the existing private PostgreSQL database configured by `CRAMLY_DATABASE_URL`. Until then the Class pacing page shows “Class pacing isn't set up yet,” and the rest of the workspace remains available. The app does not create or migrate database tables. Class pacing uses the existing Firebase sign-in and does not require a paid plan. Class schedules are separate from personal curriculum, notes, and backups.
 
+Reapply `scripts/class-pacing.sql` before deploying the owner-only **Usage** report on `/admin`, even if class pacing is already enabled. Usage stores weekly counters, not account identifiers. Weeks start Monday UTC. Active students are estimated from one report per signed-in browser per week, so shared browsers and multiple devices can affect the count. Sign-ups and new class memberships are counted from rollout onward; current memberships include older rows that still exist. There is no historical backfill.
+
 ### Hosted AI
 
 Lernvane AI uses FreeModel through the protected `/api/ai` route. Set the server-only `CRAMLY_AI_API_KEY` in the hosting environment and deploy. The default model is `deepseek-v4.1-flash-1017`; optionally set `CRAMLY_AI_MODEL` to another model enabled on your account. Apply `scripts/ai-usage.sql` to the same PostgreSQL database as the Crams wallet before deployment. AI requests fail closed when the usage database is unavailable. Test cloud generation locally with the protected server (`npm run build` followed by `node --env-file=.env.local server/serve.mjs`).
