@@ -38,6 +38,7 @@ export function parseCurriculumScreenshot(
     let line = raw
       .trim()
       .replace(/^[|•]\s*/, "")
+      .replace(/^[-*]\s+(?=(?:weeks?\b|quarter\b|q\s*\d))/i, "")
       .replace(/\s*\|$/, "");
     if (!line) continue;
     const field = line.match(/^([a-z /]+)\s*:\s*(.+)$/i);

@@ -302,6 +302,23 @@ test("merging objectives preserves existing repeated lines and formatting exactl
   assert.equal(draft.units[0].detail, detail);
 });
 
+test("bulleted week outlines map ranges while objectives keep their week references", () => {
+  const parsed = parseCurriculumScreenshot(
+    "- Quarter 2\n- Weeks 3–4: Fractions\n- Compare fractions from Week 1\n* Week 5: Ratios\n• Weeks 6-7: Decimals",
+    1,
+    9,
+  );
+  assert.deepEqual(
+    parsed.units.map((u) => [u.quarter, u.startWeek, u.endWeek, u.title]),
+    [
+      [2, 3, 4, "Fractions"],
+      [2, 5, 5, "Ratios"],
+      [2, 6, 7, "Decimals"],
+    ],
+  );
+  assert.equal(parsed.units[0].detail, "- Compare fractions from Week 1");
+});
+
 test("capacity and empty text failures are atomic, not silent truncations", () => {
   const fullText = { ...empty(), material: "a".repeat(40000) };
   assert.throws(
