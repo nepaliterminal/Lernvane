@@ -126,6 +126,9 @@ const collections = {
     explanation: optional(string),
     resolved: bool,
     options: optional(strings),
+    unit: optional(string),
+    studentAnswer: optional(string),
+    source: optional(string),
   }),
   sessions: fields({ id: optional(string), date: day, minutes: finite }),
   plans: fields({
