@@ -112,6 +112,7 @@ import CardMatch from "./CardMatch";
 import ReviewForecast from "./ReviewForecast";
 import QuizDebrief from "./QuizDebrief.tsx";
 import PhotoStudy from "./PhotoStudy";
+import GradedTestImport from "./GradedTestImport";
 import FocusReader from "./FocusReader";
 import FocusRoom from "./FocusRoom";
 import { blankSelection, addClozeCard } from "./clozeCard";
@@ -2950,6 +2951,7 @@ const freeFeatures = [
   "Grade calculator and progress tracking",
   "Light and dark themes",
   "Mistake bank",
+  "Graded test photo import with targeted practice",
 ];
 const proFeatures = [
   "Unlimited subjects and flashcards",
@@ -4932,11 +4934,64 @@ function Focus() {
   );
 }
 function Mistakes() {
-  const { s, set, subject, form, pro } = useApp();
+  const { s, set, subject, form, pro, settings, makeSet, notify, go } =
+    useApp();
   const [resolved, showResolved] = useState(false);
-  const mistakes = s.mistakes.filter(
+  const [unit, setUnit] = useState("");
+  const listed = s.mistakes.filter(
     (m) =>
       (subject === "all" || m.subject === subject) && m.resolved === resolved,
+  );
+  const units = [
+    ...new Set(listed.map((m) => m.unit).filter(Boolean)),
+  ] as string[];
+  const mistakes = units.includes(unit)
+    ? listed.filter((m) => m.unit === unit)
+    : listed;
+  const importer = (
+    <GradedTestImport
+      subjects={s.subjects}
+      defaultSubject={subject}
+      curriculum={s.curriculum}
+      aiOn={settings.provider !== "offline"}
+      file={(found) => {
+        const added =
+          appendQuizMistakes(s.mistakes, found).length - s.mistakes.length;
+        set((old) => ({
+          ...old,
+          mistakes: appendQuizMistakes(old.mistakes, found),
+        }));
+        showResolved(false);
+        notify(
+          added
+            ? `${added} ${added === 1 ? "mistake" : "mistakes"} filed in your Mistake bank.`
+            : "These mistakes are already in your Mistake bank.",
+        );
+        return added;
+      }}
+      addQuiz={(quiz) => {
+        set((old) => ({ ...old, quizzes: [...old.quizzes, quiz] }));
+        notify("Fix-it quiz saved. Start it from Quizzes.");
+        go("Quizzes", { subject: quiz.subject });
+      }}
+      addCards={(cards) => {
+        const added = pro
+          ? cards
+          : cards.slice(0, Math.max(0, 100 - s.cards.length));
+        if (!added.length) {
+          notify("Free includes up to 100 flashcards.");
+          return false;
+        }
+        set((old) => ({ ...old, cards: [...old.cards, ...added] }));
+        notify(
+          added.length < cards.length
+            ? `${added.length} of ${cards.length} flashcards added. Free includes up to 100.`
+            : `${added.length} flashcards added and due today.`,
+        );
+        return true;
+      }}
+      aiPractice={(notes, sub, title) => makeSet(notes, sub, title, true)}
+    />
   );
   const bank = (
     <>
@@ -4998,6 +5053,31 @@ function Mistakes() {
           Add a learning moment
         </button>
       </div>
+      {units.length > 0 && (
+        <div
+          className="unit-filter"
+          role="group"
+          aria-label="Filter by curriculum unit"
+        >
+          <button
+            className={!units.includes(unit) ? "selected" : ""}
+            aria-pressed={!units.includes(unit)}
+            onClick={() => setUnit("")}
+          >
+            All units
+          </button>
+          {units.map((u) => (
+            <button
+              key={u}
+              className={unit === u ? "selected" : ""}
+              aria-pressed={unit === u}
+              onClick={() => setUnit(u)}
+            >
+              {u} · {listed.filter((m) => m.unit === u).length}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="grid-two">
         {mistakes.map((m) => (
           <Section
@@ -5005,6 +5085,12 @@ function Mistakes() {
             title={m.question}
             action={<Tag>{subjectName(s, m.subject)}</Tag>}
           >
+            {(m.unit || m.source) && (
+              <div className="mistake-meta">
+                {m.unit && <Tag color="lavender">{m.unit}</Tag>}
+                {m.source && <Tag color="peach">From {m.source}</Tag>}
+              </div>
+            )}
             <div className="answer-block">
               <span className="tiny-caps">THE IDEA TO TAKE WITH YOU</span>
               <p>{m.answer}</p>
@@ -5050,13 +5136,13 @@ function Mistakes() {
           description={
             resolved
               ? "Mark a learning moment as understood when you’re ready."
-              : "Missed quiz questions land here automatically, or add one yourself."
+              : "Missed quiz questions land here automatically. Import a graded test or add one yourself."
           }
         />
       )}
     </>
   );
-  return pro && !resolved ? (
+  const practice = pro && !resolved ? (
     <RecallPractice
       key={subject}
       items={mistakes}
@@ -5075,6 +5161,12 @@ function Mistakes() {
     </RecallPractice>
   ) : (
     bank
+  );
+  return (
+    <>
+      {importer}
+      {practice}
+    </>
   );
 }
 function Insights() {

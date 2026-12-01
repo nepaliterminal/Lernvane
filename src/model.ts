@@ -65,6 +65,9 @@ export type Mistake = {
   options?: string[];
   explanation: string;
   resolved: boolean;
+  unit?: string;
+  studentAnswer?: string;
+  source?: string;
 };
 export type StudyPlan = {
   id: string;
