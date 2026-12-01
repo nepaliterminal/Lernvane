@@ -151,7 +151,35 @@ export async function requestCramlyAI(body, token, fetcher = globalThis.fetch) {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(45_000),
   });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || 'Cramly AI is unavailable right now.');
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    // The access gate and hosting/CDN failures may return text or HTML, not the
+    // API's JSON envelope. Never mistake those for a malformed model answer.
+    throw aiResponseError(response.status);
+  }
+  if (!response.ok) {
+    if (typeof data?.error === 'string' && data.error.trim()) throw new Error(data.error);
+    throw aiResponseError(response.status);
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw aiResponseError(response.status);
   return data;
+}
+
+function aiResponseError(status) {
+  const message = status === 401
+    ? 'Your Cramly sign-in expired or is missing. Reload this page to sign in again, then retry. Your saved study work stays on this device.'
+    : status === 403
+      ? 'The server blocked this AI request. Reload Cramly and retry; contact the site owner if it continues.'
+      : status === 404 || status === 405
+        ? 'This site is not serving the Cramly AI endpoint. The site owner needs to check the AI deployment.'
+        : status === 408 || status === 504
+          ? 'Cramly AI took too long to respond. Please retry; contact the site owner if it keeps timing out.'
+          : status === 429
+            ? 'Cramly AI is busy. Wait a moment, then retry.'
+            : status >= 500
+              ? `The Cramly AI server could not complete this request (HTTP ${status}). Please retry; contact the site owner if it continues.`
+              : 'Cramly AI returned an unreadable response. Please retry; contact the site owner if it continues.';
+  return Object.assign(new Error(message), { status });
 }
