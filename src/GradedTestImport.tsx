@@ -448,14 +448,14 @@ export default function GradedTestImport({
       {open && filed && (
         <div className="graded-test-body">
           <h3>
-            Filed {filed.mistakes.length}{" "}
-            {filed.mistakes.length === 1 ? "mistake" : "mistakes"} from{" "}
-            {filed.test}
+            {filed.added
+              ? `Filed ${filed.added} new ${filed.added === 1 ? "mistake" : "mistakes"} from ${filed.test}`
+              : `Already in your Mistake bank: ${filed.test}`}
           </h3>
-          {filed.added < filed.mistakes.length && (
+          {filed.added > 0 && filed.added < filed.mistakes.length && (
             <p className="small muted">
-              {filed.mistakes.length - filed.added} of these were already in
-              your Mistake bank.
+              {filed.mistakes.length - filed.added} more were already in your
+              Mistake bank.
             </p>
           )}
           <ul
