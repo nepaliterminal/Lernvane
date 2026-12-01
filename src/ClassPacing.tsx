@@ -29,6 +29,8 @@ type Schedule = Draft &
 
 export const pacingParam = "class-pacing";
 
+class PacingUnavailable extends Error {}
+
 function shareUrl(invite: string) {
   const url = new URL("/", location.origin);
   url.searchParams.set(pacingParam, "");
@@ -51,6 +53,8 @@ async function request<T>(
     signal,
   });
   const result = await response.json().catch(() => null);
+  if (response.status === 503 && result?.code === "class_pacing_unavailable")
+    throw new PacingUnavailable(result.error);
   if (!response.ok || !result)
     throw Error(
       result?.error ??
@@ -413,7 +417,7 @@ function Classes({ user }: { user: User }) {
   const [selected, setSelected] = useState("");
   const [creating, setCreating] = useState(false);
   const [joining, setJoining] = useState(false);
-  const [listError, setListError] = useState("");
+  const [listError, setListError] = useState<Error | null>(null);
   const [joinError, setJoinError] = useState("");
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -427,10 +431,10 @@ function Classes({ user }: { user: User }) {
         if (controller.signal.aborted) return;
         setClasses(classes);
         setSelected((id) => id || classes[0]?.id || "");
-        setListError("");
+        setListError(null);
       })
       .catch((error) => {
-        if (!controller.signal.aborted) setListError(error.message);
+        if (!controller.signal.aborted) setListError(error);
       });
     return () => controller.abort();
   }, [user, retry]);
@@ -450,6 +454,17 @@ function Classes({ user }: { user: User }) {
       history.replaceState(history.state, "", url);
     }
   };
+  if (listError instanceof PacingUnavailable)
+    return (
+      <section className="panel pacing-entry">
+        <h2 role="status">{listError.message}</h2>
+        <p className="muted">
+          You can keep using the rest of your workspace. Come back later to
+          create or join a class schedule.
+        </p>
+        <button onClick={() => setRetry((n) => n + 1)}>Try again</button>
+      </section>
+    );
   if (invite !== null)
     return (
       <section className="panel pacing-entry">
@@ -508,7 +523,7 @@ function Classes({ user }: { user: User }) {
   if (listError && !classes)
     return (
       <section className="panel pacing-entry">
-        <p role="status">{listError}</p>
+        <p role="status">{listError.message}</p>
         <button onClick={() => setRetry((n) => n + 1)}>Try again</button>
       </section>
     );

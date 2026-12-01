@@ -99,7 +99,7 @@ If your teacher skips a unit, choose **My teacher changed the order** under this
 
 Open **Class pacing** from the workspace sidebar, sign in, and create a schedule with your class's start date and ordered units. Copy the invite link for classmates. After joining, they can revisit the schedule under **My classes**, see the same current week (weeks change at midnight UTC), and pick up the owner's edits automatically while the schedule is open. Only the owner can edit or see the invite link in the workspace. Do not share it outside the class.
 
-Before deploying, apply `scripts/class-pacing.sql` to the existing private PostgreSQL database configured by `CRAMLY_DATABASE_URL`. This feature uses the existing Firebase sign-in and does not require a paid plan. Class schedules are separate from personal curriculum, notes, and backups.
+To enable class pacing, apply `scripts/class-pacing.sql` to the existing private PostgreSQL database configured by `CRAMLY_DATABASE_URL`. Until then the Class pacing page shows “Class pacing isn't set up yet,” and the rest of the workspace remains available. The app does not create or migrate database tables. Class pacing uses the existing Firebase sign-in and does not require a paid plan. Class schedules are separate from personal curriculum, notes, and backups.
 
 ### Hosted AI
 

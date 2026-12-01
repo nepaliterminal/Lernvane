@@ -18,6 +18,14 @@ const json = (value, status = 200) =>
   Response.json(value, { status, headers: privateHeaders() });
 const error = (message, status = 400) => json({ error: message }, status);
 const missing = () => error("Class schedule not found.", 404);
+const unavailable = () =>
+  json(
+    {
+      code: "class_pacing_unavailable",
+      error: "Class pacing isn't set up yet.",
+    },
+    503,
+  );
 const text = (value, limit) =>
   typeof value === "string" && value.length <= limit && !value.includes("\0")
     ? value.trim()
@@ -147,8 +155,7 @@ export async function handleClassPacing(request, env = process.env, deps = {}) {
     request.headers.get("sec-fetch-site") === "cross-site"
   )
     return error("Open Lernvane to use class pacing.", 403);
-  if (!env.VITE_FIREBASE_PROJECT_ID)
-    return error("Class pacing is unavailable.", 503);
+  if (!env.VITE_FIREBASE_PROJECT_ID) return unavailable();
   let account;
   try {
     const token = request.headers
@@ -182,11 +189,9 @@ export async function handleClassPacing(request, env = process.env, deps = {}) {
     return error("Invalid pacing request.");
   }
   try {
-    return await run(deps.db ?? database(env), account, body);
+    const db = deps.db ?? (env.CRAMLY_DATABASE_URL ? database(env) : null);
+    return db ? await run(db, account, body) : unavailable();
   } catch {
-    return error(
-      "Class pacing is unavailable right now. Try again shortly.",
-      503,
-    );
+    return unavailable();
   }
 }

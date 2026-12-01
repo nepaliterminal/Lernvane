@@ -12,6 +12,10 @@ const deps = {
   sessions: async () => ({ site: true }),
   verify: async (token) => token,
 };
+const unavailable = {
+  code: "class_pacing_unavailable",
+  error: "Class pacing isn't set up yet.",
+};
 const post = (body, headers = {}) =>
   new Request(origin + "/api/class-pacing", {
     method: "POST",
@@ -84,6 +88,29 @@ test("class pacing rejects cross-origin, unsigned and oversized requests before 
   assert.equal(storageRead, false);
 });
 
+test("class pacing is unavailable without a database or when storage cannot connect", async () => {
+  for (const overrides of [
+    {},
+    {
+      db: {
+        query: async () => {
+          throw Object.assign(Error("Connection refused"), {
+            code: "ECONNREFUSED",
+          });
+        },
+      },
+    },
+  ]) {
+    const response = await handleClassPacing(post({ action: "list" }), env, {
+      ...deps,
+      ...overrides,
+    });
+    assert.equal(response.status, 503);
+    assert.match(response.headers.get("cache-control"), /no-store/);
+    assert.deepEqual(await response.json(), unavailable);
+  }
+});
+
 test(
   "a classmate joins by invite and sees reordered units without gaining edit access",
   { skip: !process.env.CRAMLY_TEST_DATABASE_URL },
@@ -105,6 +132,16 @@ test(
     };
     try {
       await admin.query("CREATE SCHEMA " + schema);
+      assert.deepEqual(
+        await call("owner", { action: "list" }, 503),
+        unavailable,
+      );
+      const {
+        rows: [beforeMigration],
+      } = await db.query(
+        "SELECT to_regclass('class_pacing') AS pacing, to_regclass('class_pacing_members') AS members",
+      );
+      assert.deepEqual(beforeMigration, { pacing: null, members: null });
       const migration = await readFile(
         new URL("../scripts/class-pacing.sql", import.meta.url),
         "utf8",

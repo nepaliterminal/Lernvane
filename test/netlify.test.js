@@ -84,6 +84,7 @@ test("Netlify dispatches private pages, assets and all release APIs behind the s
   const get = (path, cookie = site) => send(path, { headers: { cookie } });
   for (const [path, body] of [
     ["/", "workspace"],
+    ["/?class-pacing=", "workspace"],
     ["/workspace/", "workspace"],
     ["/index.html", "classic"],
     ["/workspace/assets/app.js", "asset"],
@@ -92,6 +93,9 @@ test("Netlify dispatches private pages, assets and all release APIs behind the s
     assert.equal(await res.text(), body);
     assert.match(res.headers.get("cache-control"), /private, no-store/);
   }
+  const pacing = await post("/api/class-pacing", { action: "list" }, site);
+  assert.equal(pacing.status, 503);
+  assert.equal((await pacing.json()).code, "class_pacing_unavailable");
   assert.match(await (await get("/admin")).text(), /Admin password/);
   const admin = await login("admin");
   assert.equal(await (await get("/admin/", admin)).text(), "workspace");
