@@ -412,13 +412,16 @@ test("admin codes redeem into verified grants; expiry, tampering and wrong audie
   assert.equal((await redeem(codes[0].code)).status, 200);
 });
 
-test("logout expires both auth cookies and sign-in attempts receive a bounded cooldown", async () => {
+test("logout expires site, admin and demo cookies and sign-in attempts receive a bounded cooldown", async () => {
   const admin = await login("admin");
   const logout = await handleSecurity(
     request({ action: "logout" }, admin),
     env,
   );
-  assert.equal(logout.headers.getSetCookie().length, 2);
+  assert.deepEqual(
+    logout.headers.getSetCookie().map((value) => value.split("=")[0]),
+    ["cramly_site", "cramly_admin", "cramly_demo"],
+  );
   assert.ok(
     logout.headers.getSetCookie().every((value) => value.includes("Max-Age=0")),
   );

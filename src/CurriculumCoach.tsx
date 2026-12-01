@@ -16,6 +16,7 @@ import {
   Upload,
 } from "lucide-react";
 import AnswerMarkdown from "./AnswerMarkdown";
+import NextTestForecast from "./NextTestForecast";
 import {
   curriculumContext,
   curriculumPeriod,
@@ -40,6 +41,7 @@ type Props = {
   runAI: (kind: string, context: string, message: string) => Promise<string>;
   allowance: number | null | undefined;
   offline: boolean;
+  offlineHint?: string;
   addSession: (title: string) => void;
   sessionTitles: string[];
   openPlanner: () => void;
@@ -75,6 +77,7 @@ export default function CurriculumCoach({
   runAI,
   allowance,
   offline,
+  offlineHint = "Turn on Lernvane AI in Settings to use the coach.",
   addSession,
   sessionTitles,
   openPlanner,
@@ -199,6 +202,10 @@ export default function CurriculumCoach({
           {period && !period.outsideYear && <small>{period.label}</small>}
         </div>
       </section>
+
+      {p && !editing && !changingOrder && (
+        <NextTestForecast profile={p} today={day} />
+      )}
 
       {editing && (
         <form
@@ -792,7 +799,7 @@ export default function CurriculumCoach({
                   : `${allowance} shared tutor messages left today`}
               .{" "}
               {offline
-                ? "Turn on Lernvane AI in Settings to use the coach."
+                ? offlineHint
                 : "Answers use your saved curriculum and pacing."}
             </p>
             {import.meta.env.DEV && (

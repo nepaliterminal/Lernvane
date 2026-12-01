@@ -119,6 +119,10 @@ Google sign-in uses your own `VITE_FIREBASE_*` settings. Build/start generates p
 
 ## Accounts and local data
 
+### Demo workspace
+
+`/demo` lets visitors try Lernvane with no account. It sets a signed four-hour `cramly_demo` cookie (the deployment's `CRAMLY_SESSION_SECRET` must be set) and opens `/workspace/?demo` with a sample tenth grader's curriculum, notes, flashcards, quizzes, grades, mistakes and study history, dated relative to today. The demo cookie loads only the workspace bundle: classic pages, admin and every `/api/*` route stay locked, so Lernvane AI, cloud backups and crams need a real account. Demo edits are saved in this browser under `cramly:workspace:demo`, separate from guest and account workspaces; **Reset demo** restores the sample data.
+
 Study data is saved on every edit in local storage, namespaced by Firebase UID or a separate guest workspace. Google sign-in alone does not sync study data across devices. The crams wallet is separate: balances, shop unlocks and reward counters are stored on the server and follow the Google account. Configure your own Firebase Authentication project and authorize your deployment domains and localhost. Sign-in failures do not prevent local study.
 
 For the domain transition, keep both `lernvane.krynolux.work` and `cramly.krynolux.work` in Firebase Authentication’s Authorized domains while both sites are in use. Browsers keep local workspaces separate by hostname. To move a local workspace, use **Settings → Backup workspace** on the old site and **Settings → Restore backup** on the new one.
