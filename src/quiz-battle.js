@@ -8,19 +8,18 @@ export function battleQuestions(questions) {
     questions.length > maxBattleQuestions
   )
     return null;
-  const cleanText = (value, max) =>
+  const cleanText = (value) =>
     typeof value === "string" &&
     !value.includes("\0") &&
-    value.trim().length > 0 &&
-    value.length <= max;
+    value.trim().length > 0;
   const clean = [];
   for (const q of questions) {
     if (
-      !cleanText(q?.prompt, 500) ||
+      !cleanText(q?.prompt) ||
       !Array.isArray(q.options) ||
       q.options.length < 2 ||
       q.options.length > 6 ||
-      !q.options.every((value) => cleanText(value, 220)) ||
+      !q.options.every((value) => cleanText(value) && value.length <= 220) ||
       !Number.isInteger(q.answer) ||
       q.answer < 0 ||
       q.answer >= q.options.length

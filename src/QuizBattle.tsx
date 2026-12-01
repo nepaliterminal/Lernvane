@@ -45,7 +45,12 @@ async function request(
   });
   const value = await response.json().catch(() => null);
   if (!response.ok || !value)
-    throw Error(value?.error ?? "Quiz Battle is unavailable right now.");
+    throw Error(
+      value?.error ??
+        (response.status === 413
+          ? "This quiz is too large to post as a battle."
+          : "Quiz Battle is unavailable right now."),
+    );
   const view = value as BattleView;
   return { view, deadline: sentAt + (view.battle?.remainingMs ?? 0) };
 }

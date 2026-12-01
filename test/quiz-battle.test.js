@@ -30,11 +30,18 @@ const post = (path, account, body, headers) =>
     body: JSON.stringify(body),
   });
 const questions = [
-  { prompt: "Which is a fraction?", options: ["1/2", "Red"], answer: 0 },
+  {
+    prompt:
+      "This worksheet uses examples from last week's math class. ".repeat(10) +
+      "Which is a fraction?",
+    options: ["1/2", "Red"],
+    answer: 0,
+  },
   { prompt: "What is half of 8?", options: ["4", "8"], answer: 0 },
 ];
 
 test("battle uses valid multiple-choice quizzes and ranks by score, speed, then shared rank", () => {
+  assert.ok(questions[0].prompt.length > 500);
   assert.equal(
     battleQuestions([{ ...questions[0], options: ["4", " 4 "] }]),
     null,
