@@ -97,7 +97,7 @@ export function parseCurriculumScreenshot(
         "Weeks $1: ",
       );
     const weeks = line.match(
-      /\bweeks?\s*(\d{1,2})(?:\s*(?:-|to)\s*(\d{1,2}))?\b/i,
+      /^weeks?\s*(\d{1,2})(?:\s*(?:-|to)\s*(\d{1,2}))?\b/i,
     );
     if (weeks) {
       current = undefined;

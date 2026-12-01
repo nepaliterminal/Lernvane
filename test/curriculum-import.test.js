@@ -227,6 +227,20 @@ test("quarter tables keep their quarter column separate from week numbers", () =
   }
 });
 
+test("week references in objectives remain objectives, not new scheduled topics", () => {
+  const parsed = parseCurriculumScreenshot(
+    "Q1\nWeek 1: Cells\nObjectives: Review concepts from Week 2 before the quiz.\nPractice material from Weeks 3-4.",
+    1,
+    9,
+  );
+  assert.equal(parsed.units.length, 1);
+  assert.equal(parsed.units[0].title, "Cells");
+  assert.equal(
+    parsed.units[0].detail,
+    "Review concepts from Week 2 before the quiz.\nPractice material from Weeks 3-4.",
+  );
+});
+
 test("capacity and empty text failures are atomic, not silent truncations", () => {
   const fullText = { ...empty(), material: "a".repeat(40000) };
   assert.throws(
