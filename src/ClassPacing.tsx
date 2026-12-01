@@ -1,12 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import {
-  ArrowDown,
-  ArrowUp,
-  CalendarRange,
-  Link2,
-  Plus,
-  Trash2,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, Link2, Plus, Trash2 } from "lucide-react";
 import {
   MAX_CLASS_NAME,
   MAX_UNIT_TITLE,
@@ -593,16 +586,6 @@ export default function ClassPacing({
 }) {
   return (
     <div className="class-pacing">
-      <header className="pacing-heading">
-        <span className="tiny-caps">
-          <CalendarRange size={16} /> Shared study
-        </span>
-        <h1>Class pacing</h1>
-        <p className="muted">
-          One schedule for the whole class, even when the teacher changes the
-          order.
-        </p>
-      </header>
       {user ? (
         <Classes key={user.uid} user={user} />
       ) : (

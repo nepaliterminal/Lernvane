@@ -1248,6 +1248,8 @@ function App() {
                           "Your study goal, upcoming work and cards due for review.",
                         "Study Library": "Browse lessons and practice by grade and subject.",
                         "Curriculum coach": "Study with your school’s curriculum, one week at a time.",
+                        "Class pacing":
+                          "One schedule for the whole class, even when the teacher changes the order.",
                         Subjects:
                           "Organize your notes, cards and quizzes by subject.",
                         Notes:

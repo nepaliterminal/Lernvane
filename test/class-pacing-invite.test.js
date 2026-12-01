@@ -60,6 +60,7 @@ test("a second invite opened in the same tab shows a new join prompt", async (t)
       .findAllByType("button")
       .find((button) => button.children.includes("Join class"));
   try {
+    assert.equal(page.root.findAllByType("h1").length, 0);
     await renderer.act(async () => joinButton().props.onClick());
     assert.equal(location.hash, "");
     assert.equal(joinButton(), undefined);

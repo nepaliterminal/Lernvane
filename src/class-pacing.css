@@ -4,7 +4,7 @@
   max-width: 58rem;
 }
 
-.class-pacing :where(h1, h2, h3, p) {
+.class-pacing :where(h2, h3, p) {
   margin-block: 0;
   overflow-wrap: anywhere;
 }
@@ -16,11 +16,6 @@
   margin-bottom: 0;
 }
 
-.pacing-heading {
-  padding: 0.75rem 0;
-}
-
-.pacing-heading .tiny-caps,
 .pacing-share h3 {
   display: flex;
   align-items: center;
