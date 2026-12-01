@@ -1,0 +1,126 @@
+.next-test {
+  margin: 0;
+  container-type: inline-size;
+}
+.next-test-heading-title,
+.next-test-results h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.next-test-heading {
+  margin-bottom: 12px;
+}
+.next-test-heading-title {
+  gap: 12px;
+  min-width: 0;
+}
+.next-test-heading .eyebrow {
+  margin: 0 0 3px;
+}
+.next-test-heading h2 {
+  margin: 0;
+}
+.next-test > p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.next-test-form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 18px 0 0;
+}
+.next-test-form .field {
+  margin: 0;
+}
+.next-test-form button {
+  min-height: 42px;
+}
+.next-test > .next-test-notice {
+  margin: 18px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--sage);
+  color: var(--sage-text);
+}
+.next-test-results {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: start;
+  gap: 18px;
+  margin-top: 18px;
+}
+.next-test-results > section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.next-test-results h3 {
+  margin: 0;
+  font: 650 14px var(--font);
+}
+.next-test-results h3 svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.next-test-results h3 + p {
+  margin: 6px 0 12px;
+}
+.next-test-topics,
+.next-test-days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.next-test-topics li,
+.next-test-days li {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg) 48%, var(--surface));
+}
+.next-test-topics li + li,
+.next-test-days li + li {
+  margin-top: 7px;
+}
+.next-test-results li p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.next-test-results li strong {
+  font-size: 13px;
+  font-weight: 650;
+}
+.next-test-topics .tag {
+  margin-top: 7px;
+}
+.next-test-days li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+.next-test-days time {
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-muted);
+}
+.next-test-days .tag {
+  white-space: nowrap;
+}
+@container (max-width: 680px) {
+  .next-test-results {
+    grid-template-columns: 1fr;
+  }
+}
+@container (max-width: 360px) {
+  .next-test-days li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .next-test-days time {
+    grid-column: 1 / -1;
+  }
+}
