@@ -218,3 +218,46 @@ test("letter answers follow the printed labels when OCR drops a choice", () => {
   assert.equal(t.items[0].studentAnswer, "blue");
   assert.equal(t.items[0].correctAnswer, "green");
 });
+
+test("equivalent answers are never offered as wrong choices", () => {
+  const mistakes = [
+    {
+      id: "a",
+      subject: "m",
+      question: "Half of 1?",
+      answer: "1/2",
+      explanation: "",
+      resolved: false,
+    },
+    {
+      id: "b",
+      subject: "m",
+      question: "0.25 + 0.25?",
+      answer: "0.5",
+      explanation: "",
+      resolved: false,
+    },
+    {
+      id: "c",
+      subject: "m",
+      question: "3 - 1?",
+      answer: "2",
+      explanation: "",
+      resolved: false,
+    },
+    {
+      id: "d",
+      subject: "m",
+      question: "1 + 2?",
+      answer: "3",
+      explanation: "",
+      resolved: false,
+    },
+  ];
+  let n = 0;
+  const quiz = practiceQuiz(mistakes, [], "T", () => "q" + n++);
+  for (const q of quiz.questions) {
+    const values = q.options.map((o) => (o.includes("/") ? 0.5 : Number(o)));
+    assert.equal(new Set(values).size, values.length, q.options.join(","));
+  }
+});

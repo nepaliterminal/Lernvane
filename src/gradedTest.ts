@@ -60,6 +60,22 @@ const normal = (text: string) =>
     .replace(/[^\p{L}\p{N}.\/-]+/gu, " ")
     .trim();
 
+function numberValue(text: string) {
+  const t = text.replace(/\s+/g, "");
+  const fraction = /^(-?\d+)\/(\d+)$/u.exec(t);
+  if (fraction && Number(fraction[2]))
+    return Number(fraction[1]) / Number(fraction[2]);
+  return /^-?\d*\.?\d+$/u.test(t) ? Number(t) : null;
+}
+const sameAnswer = (a: string, b: string) => {
+  const x = numberValue(a),
+    y = numberValue(b);
+  return (
+    normal(a) === normal(b) ||
+    (x !== null && y !== null && Math.abs(x - y) < 1e-9)
+  );
+};
+
 function letterChoice(answer: string, options: string[], labels: string[]) {
   const letter = /^\(?([a-f])\)?\.?$/iu.exec(answer.trim());
   if (!letter) return answer;
@@ -116,8 +132,7 @@ export function parseGradedTest(text: string): GradedTest {
     correctAnswer = letterChoice(correctAnswer, options, labels);
     let verdict: boolean | null = wrong ? true : right ? false : null;
     if (verdict === null && correctAnswer)
-      verdict =
-        !studentAnswer || normal(studentAnswer) !== normal(correctAnswer);
+      verdict = !studentAnswer || !sameAnswer(studentAnswer, correctAnswer);
     return {
       number,
       prompt: stripMarks(prompt.join(" ")),
@@ -219,7 +234,13 @@ export function targetedPractice(
     const topic = m.unit || m.source || "Graded test";
     let options = m.options?.length ? [...m.options] : [];
     if (!options.includes(m.answer)) {
-      const others = answers.filter((a) => a !== m.answer).slice(0, 3);
+      const others = answers
+        .filter(
+          (a, i) =>
+            !sameAnswer(a, m.answer) &&
+            answers.findIndex((b) => sameAnswer(a, b)) === i,
+        )
+        .slice(0, 3);
       if (others.length < 2) continue;
       options = [...others];
       options.splice(m.id.length % (others.length + 1), 0, m.answer);
