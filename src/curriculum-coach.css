@@ -365,6 +365,14 @@
   gap: 10px;
   padding-top: 16px;
 }
+.curriculum-screenshot {
+  border-top: 1px solid var(--border);
+  margin-top: 20px;
+  padding-top: 16px;
+}
+.curriculum-screenshot-review {
+  margin-top: 12px;
+}
 .curriculum-unit-list {
   display: grid;
   gap: 16px;
