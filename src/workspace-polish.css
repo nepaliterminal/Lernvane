@@ -599,6 +599,25 @@
     min-height: 24px;
   }
 }
+@media (max-width: 380px) {
+  .app-shell .topbar {
+    padding-inline: max(12px, env(safe-area-inset-left, 0px))
+      max(12px, env(safe-area-inset-right, 0px));
+  }
+  .app-shell .mobile-brand {
+    font-size: 22px;
+    gap: 6px;
+  }
+  .app-shell .top-actions {
+    gap: 4px;
+  }
+  .app-shell .plan-pill {
+    font-size: 11px;
+    padding-inline: 9px;
+    gap: 5px;
+    white-space: nowrap;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .app-shell button,
   .app-shell .button {
