@@ -418,6 +418,121 @@ test("admin codes redeem into verified grants; expiry, tampering and wrong audie
   assert.equal((await redeem(codes[0].code)).status, 200);
 });
 
+test("access-code Pro grants are bound to the redeeming account and never leak across Google accounts", async () => {
+  const admin = await login("admin");
+  const loginAs = async (accountId) => {
+    const response = await handleSecurity(
+      request({ action: "site-login", idToken: "token-" + accountId }),
+      env,
+      undefined,
+      async () => accountId,
+    );
+    assert.equal(response.status, 200);
+    return cookieOf(response);
+  };
+  const accountA = await loginAs("google-account-a");
+  const accountB = await loginAs("google-account-b");
+  const { codes } = await (
+    await handleSecurity(
+      request(
+        { action: "generate", count: 1, days: 31, redeemDays: 7, label: "Isolation" },
+        admin,
+      ),
+      env,
+    )
+  ).json();
+  const code = codes[0].code;
+
+  // Admin-only session without a Google/Firebase account cannot redeem a code.
+  assert.equal(
+    (await handleSecurity(request({ action: "redeem", code }, admin), env)).status,
+    401,
+  );
+
+  // Account A redeems the code.
+  const redeemedA = await handleSecurity(
+    request({ action: "redeem", code }, accountA),
+    env,
+  );
+  assert.equal(redeemedA.status, 200);
+  const proA = cookieOf(redeemedA);
+
+  const statusOf = async (cookie) =>
+    (
+      await handleSecurity(
+        new Request("https://study.example/api/security", {
+          headers: { Cookie: cookie },
+        }),
+        env,
+      )
+    ).json();
+
+  // Account A sees its own Pro grant; Account B and admin-only do not.
+  assert.ok((await statusOf(accountA + "; " + proA)).access?.expiresAt > Date.now());
+  assert.equal((await statusOf(accountB + "; " + proA)).access, null);
+  assert.equal((await statusOf(admin + "; " + proA)).access, null);
+
+  // Legacy unbound cramly_pro cookies (without an account claim) grant nothing.
+  const legacyPro =
+    "cramly_pro=" +
+    (await signToken("pro", { days: 31 }, Date.now() + 86400000, env));
+  assert.equal((await statusOf(accountA + "; " + legacyPro)).access, null);
+  assert.equal((await statusOf(accountB + "; " + legacyPro)).access, null);
+
+  // Account B can still redeem its own code even while Account A's cookie is in the browser.
+  const redeemedB = await handleSecurity(
+    request({ action: "redeem", code }, accountB + "; " + proA),
+    env,
+  );
+  assert.equal(redeemedB.status, 200);
+  const proB = cookieOf(redeemedB);
+  assert.ok((await statusOf(accountB + "; " + proB)).access?.expiresAt > Date.now());
+  assert.equal((await statusOf(accountA + "; " + proB)).access, null);
+
+  // Returning to Account A with its own cookie still restores Account A's grant.
+  assert.ok((await statusOf(accountA + "; " + proA)).access?.expiresAt > Date.now());
+
+  // AI usage checks verify the Bearer token account matches the Pro cookie's account.
+  const aiEnv = {
+    ...env,
+    CRAMLY_AI_API_KEY: "test-only-provider-key",
+    CRAMLY_DATABASE_URL: "test-only",
+  };
+  const aiUsage = async (cookie, bearerAccount) =>
+    (
+      await handleAI(
+        new Request("https://study.example/api/ai", {
+          method: "POST",
+          headers: {
+            origin: "https://study.example",
+            cookie,
+            authorization: "Bearer " + bearerAccount,
+          },
+          body: JSON.stringify({ kind: "usage" }),
+        }),
+        aiEnv,
+        {
+          verify: async (token) => token,
+          plan: async () => "free",
+          usage: { remaining: async (_account, plan) => ({ plan }) },
+        },
+      )
+    ).json();
+
+  assert.deepEqual(
+    await aiUsage(accountA + "; " + proA, "google-account-a"),
+    { remaining: { plan: "pro" } },
+  );
+  assert.deepEqual(
+    await aiUsage(accountA + "; " + proA, "google-account-b"),
+    { remaining: { plan: "free" } },
+  );
+  assert.deepEqual(
+    await aiUsage(accountB + "; " + proA, "google-account-b"),
+    { remaining: { plan: "free" } },
+  );
+});
+
 test("logout expires site, admin and demo cookies and sign-in attempts receive a bounded cooldown", async () => {
   const admin = await login("admin");
   const logout = await handleSecurity(
