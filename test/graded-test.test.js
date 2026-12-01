@@ -269,3 +269,10 @@ test("a fraction is not accepted when the correction asks for a decimal", () => 
   );
   assert.equal(t.items[0].wrong, true);
 });
+
+test("a teacher score after a marked choice is not kept in the choice", () => {
+  const t = parseGradedTest(
+    "1. Pick\na) 1/2\nb) 2/5 ✗ (0/2)\nc) It equals (6/8)\nAnswer: b\nCorrect: a",
+  );
+  assert.deepEqual(t.items[0].options, ["1/2", "2/5", "It equals (6/8)"]);
+});

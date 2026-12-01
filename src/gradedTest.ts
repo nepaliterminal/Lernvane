@@ -41,16 +41,17 @@ const scoreLine =
   /\b(?:score|grade|total|marks?)\b\s*[:=]?\s*(\d{1,3}(?:\.\d+)?)\s*(?:\/|out of)\s*(\d{1,3}(?:\.\d+)?)/iu;
 // Marks are only removed from the end of a line, so fractions in parentheses
 // and words like "incorrect" inside questions and choices survive.
-const markSymbols = /[✗✘❌✕✓✔☑✅]/gu;
+const markSymbols = /[✗✘❌✕✓✔☑✅]/u;
+const allMarkSymbols = /[✗✘❌✕✓✔☑✅]/gu;
 const trailingMark =
   /(?:^|\s)(?:\(\s*\d+(?:\.\d+)?\s*\/\s*\d+\s*\)|[-−]\s?\d+(?:\.\d+)?\s*(?:pts?|points?|marks?)\.?|[X×])\s*$/iu;
 
 const clean = (text: string) => text.replace(/\s+/g, " ").trim();
-// Answer choices keep a trailing "(6/8)": there it is content, not a score.
+// Answer choices keep a trailing "(6/8)" unless a teacher mark shows it is a score.
 const trailingX = /(?:^|\s)[X×]\s*$/u;
 function stripMarks(text: string, scores = true) {
   const mark = scores ? trailingMark : trailingX;
-  let out = clean(text.replace(markSymbols, " "));
+  let out = clean(text.replace(allMarkSymbols, " "));
   for (let next = out; (next = clean(out.replace(mark, ""))) !== out; )
     out = next;
   return out;
@@ -125,7 +126,7 @@ export function parseGradedTest(text: string): GradedTest {
       if (correct) correctAnswer = stripMarks(correct[1]);
       else if (student) studentAnswer = stripMarks(student[1]);
       else if (option) {
-        options.push(stripMarks(option[2], false));
+        options.push(stripMarks(option[2], markSymbols.test(option[2])));
         labels.push(option[1].toLowerCase());
       } else if (!options.length) prompt.push(line);
     }
