@@ -650,7 +650,7 @@ function App() {
           setSubject("all");
           setDestination(undefined);
           form(null);
-          setPage((p) => (p === "Plans" || p === "Crams" ? p : "Overview"));
+          setPage((p) => (["Plans", "Crams", "Curriculum coach"].includes(p) ? p : "Overview"));
           setMobile(false);
           notify("");
         });
