@@ -304,3 +304,10 @@ test("a marked choice ending in the letter X keeps it", () => {
   assert.equal(t.items[0].options[0], "Chromosome X");
   assert.equal(t.items[0].studentAnswer, "Chromosome X");
 });
+
+test("marks on both sides of a choice are all removed", () => {
+  const t = parseGradedTest(
+    "1. Pick\na) ✓ 3/5 ✓\nb) 2/5\nAnswer: b\nCorrect: a",
+  );
+  assert.equal(t.items[0].options[0], "3/5");
+});

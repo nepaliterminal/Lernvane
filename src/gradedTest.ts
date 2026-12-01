@@ -136,7 +136,9 @@ export function parseGradedTest(text: string): GradedTest {
       else if (option) {
         const text = option[2].replace(markedScore, "");
         options.push(
-          text === option[2] ? stripMarks(text, false) : clean(text),
+          text === option[2]
+            ? stripMarks(text, false)
+            : clean(text.replace(allMarkSymbols, " ")),
         );
         labels.push(option[1].toLowerCase());
       } else if (!options.length) prompt.push(line);
