@@ -2,6 +2,63 @@
   display: grid;
   gap: 24px;
 }
+.curriculum-order-button {
+  margin: 8px 0 14px;
+  text-align: left;
+}
+.curriculum-order-note,
+.curriculum-order-preview {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--sage);
+  color: var(--sage-text);
+  margin: 8px 0 18px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.curriculum-order-note p {
+  margin: 6px 0 0;
+}
+.curriculum-order-editor h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.curriculum-order-preview p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.curriculum-order-preview span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.curriculum-order-preview small {
+  display: block;
+  margin-top: 16px;
+}
+.curriculum-order-hint {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.curriculum-order-overlap {
+  background: var(--yellow);
+  color: var(--yellow-text);
+  border-radius: 8px;
+  padding: 16px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.curriculum-order-overlap label {
+  flex-direction: row;
+  align-items: center;
+}
+.curriculum-order-overlap input {
+  width: auto;
+}
 .curriculum-hero {
   display: flex;
   justify-content: space-between;
