@@ -114,12 +114,15 @@ test(
     }
     try {
       await admin.query("CREATE SCHEMA " + schema);
-      await db.query(
-        await readFile(
-          new URL("../scripts/class-pacing.sql", import.meta.url),
-          "utf8",
-        ),
+      const migration = await readFile(
+        new URL("../scripts/class-pacing.sql", import.meta.url),
+        "utf8",
       );
+      const battleSchema = migration.indexOf(
+        "CREATE TABLE IF NOT EXISTS quiz_battles",
+      );
+      assert.ok(battleSchema > 0);
+      await db.query(migration.slice(0, battleSchema));
       const schedule = {
         action: "create",
         name: "Math",
@@ -145,6 +148,16 @@ test(
         questions,
       };
       const read = { action: "view", classId };
+      assert.deepEqual(await call("first", read, 503), {
+        code: "quiz_battle_not_set_up",
+        error: "Quiz Battle isn't set up yet.",
+      });
+      assert.equal(
+        (await call("first", { action: "get", id: classId }, 200, true)).name,
+        "Math",
+      );
+      await db.query(migration);
+      await db.query(migration);
       assert.deepEqual(await call("first", read), {
         topic: "Fractions",
         week: 2,

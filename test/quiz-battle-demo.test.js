@@ -82,3 +82,79 @@ test("the demo reuses its current-topic quiz and a visitor can race again withou
     renderer.act(() => page.unmount());
   }
 });
+
+test("Class pacing stays usable and shows a friendly battle message before migration", async (t) => {
+  const vite = await createServer({
+    appType: "custom",
+    server: { middlewareMode: true, hmr: false, watch: null },
+  });
+  t.after(() => vite.close());
+  const { default: ClassPacing } = await vite.ssrLoadModule(
+    "/src/ClassPacing.tsx",
+  );
+
+  const fetch = globalThis.fetch;
+  globalThis.location = new URL("https://study.example/?class-pacing=");
+  globalThis.window = Object.assign(new EventTarget(), {
+    setInterval,
+    clearInterval,
+  });
+  globalThis.document = Object.assign(new EventTarget(), {
+    visibilityState: "visible",
+  });
+  t.after(() => {
+    globalThis.fetch = fetch;
+    delete globalThis.location;
+    delete globalThis.window;
+    delete globalThis.document;
+  });
+  const item = { id: "class", name: "Grade 6 Math", owner: true };
+  globalThis.fetch = async (url, { body }) => {
+    const { action } = JSON.parse(body);
+    if (url === "/api/class-pacing") {
+      if (action === "list") return Response.json({ classes: [item] });
+      assert.equal(action, "get");
+      return Response.json({
+        ...item,
+        startDate: "2026-09-01",
+        units: [{ title: "Fractions", weeks: 2 }],
+        week: 1,
+        revision: 1,
+      });
+    }
+    assert.equal(url, "/api/quiz-battle");
+    assert.equal(action, "view");
+    return Response.json(
+      {
+        code: "quiz_battle_not_set_up",
+        error: "Quiz Battle isn't set up yet.",
+      },
+      { status: 503 },
+    );
+  };
+  let page;
+  try {
+    await renderer.act(async () => {
+      page = renderer.create(
+        React.createElement(ClassPacing, {
+          user: { uid: "owner", getIdToken: async () => "test-token" },
+          signIn() {},
+          authBusy: false,
+          quizzes: [],
+        }),
+      );
+    });
+    const headings = page.root
+      .findAllByType("h2")
+      .flatMap((node) => node.children);
+    assert.ok(headings.includes("Grade 6 Math"));
+    assert.ok(headings.includes("Unit roadmap"));
+    const battle = page.root.findByProps({ "aria-label": "Quiz Battle" });
+    assert.deepEqual(battle.findByProps({ role: "status" }).children, [
+      "Quiz Battle isn't set up yet.",
+    ]);
+    assert.equal(battle.findAllByType("button").length, 0);
+  } finally {
+    if (page) renderer.act(() => page.unmount());
+  }
+});

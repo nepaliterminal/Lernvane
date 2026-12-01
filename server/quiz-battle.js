@@ -224,7 +224,15 @@ export async function handleQuizBattle(request, env = process.env, deps = {}) {
     return db
       ? await run(db, account, body, deps.now ?? Date.now)
       : unavailable();
-  } catch {
+  } catch (cause) {
+    if (cause?.code === "42P01")
+      return json(
+        {
+          code: "quiz_battle_not_set_up",
+          error: "Quiz Battle isn't set up yet.",
+        },
+        503,
+      );
     return unavailable();
   }
 }
