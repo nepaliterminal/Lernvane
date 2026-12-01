@@ -241,6 +241,42 @@ test("week references in objectives remain objectives, not new scheduled topics"
   );
 });
 
+test("matching topics combine distinct objectives without dropping or duplicating existing work", () => {
+  const text =
+    "Q1\nWeek 1 | Cells | Name organelles\nWeek 1 | Cells | Explain cell function";
+  const first = applyCurriculumScreenshot(empty(), text, "a.png", id);
+  assert.equal(first.added, 1);
+  assert.equal(
+    first.draft.units[0].detail,
+    "Name organelles\nExplain cell function",
+  );
+  const before = structuredClone(first.draft);
+  const next = applyCurriculumScreenshot(
+    first.draft,
+    "Q1\nWeek 1 | Cells | Compare cell types",
+    "b.png",
+    id,
+  );
+  assert.equal(next.added, 0);
+  assert.equal(next.updated, 1);
+  assert.deepEqual(first.draft, before);
+  assert.equal(next.draft.units[0].id, before.units[0].id);
+  assert.equal(
+    next.draft.units[0].detail,
+    "Name organelles\nExplain cell function\nCompare cell types",
+  );
+  const repeat = applyCurriculumScreenshot(next.draft, text, "a.png", id);
+  assert.equal(repeat.updated, 0);
+  assert.equal(repeat.draft.units[0].detail, next.draft.units[0].detail);
+  const full = {
+    ...next.draft,
+    units: [{ ...next.draft.units[0], detail: "x".repeat(2000) }],
+  };
+  const overflow = applyCurriculumScreenshot(full, text, "a.png", id);
+  assert.equal(overflow.draft.units[0].detail, full.units[0].detail);
+  assert.match(overflow.warnings.join(" "), /additional objectives remain/);
+});
+
 test("capacity and empty text failures are atomic, not silent truncations", () => {
   const fullText = { ...empty(), material: "a".repeat(40000) };
   assert.throws(

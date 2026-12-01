@@ -134,6 +134,10 @@ export function parseCurriculumScreenshot(
         const detail = objectives
           .join("\n")
           .replace(/^(?:learning\s+)?objectives?\s*:\s*/i, "");
+        if (detail.length > 2000)
+          warnings.add(
+            "Some objectives were kept only in the source text because they are long.",
+          );
         current = {
           ...range,
           title,
@@ -209,9 +213,27 @@ export function applyCurriculumScreenshot(
     a.startWeek === b.startWeek &&
     a.endWeek === b.endWeek;
   const additions: Topic[] = [];
+  const existing = draft.units.map((u) => ({ ...u }));
+  const warnings = new Set(parsed.warnings);
   for (const unit of parsed.units) {
-    if (![...draft.units, ...additions].some((old) => sameTopic(old, unit)))
-      additions.push(unit);
+    const match = [...existing, ...additions].find((old) =>
+      sameTopic(old, unit),
+    );
+    if (!match) additions.push({ ...unit });
+    else if (unit.detail) {
+      const detail = [
+        ...new Set(
+          [match.detail, unit.detail]
+            .filter(Boolean)
+            .flatMap((value) => value.split("\n")),
+        ),
+      ].join("\n");
+      if (detail.length <= 2000) match.detail = detail;
+      else
+        warnings.add(
+          "A matching topic has more objectives than fit. Its additional objectives remain in the source text.",
+        );
+    }
   }
   if (draft.units.length + additions.length > 60)
     throw Error(
@@ -221,7 +243,7 @@ export function applyCurriculumScreenshot(
     ...draft,
     material: combined,
     sourceName: draft.sourceName || filename.slice(0, 300),
-    units: [...draft.units, ...additions.map((u) => ({ ...u, id: makeId() }))],
+    units: [...existing, ...additions.map((u) => ({ ...u, id: makeId() }))],
   };
   let filled = 0;
   for (const field of Object.keys(parsed.fields) as Field[]) {
@@ -233,7 +255,9 @@ export function applyCurriculumScreenshot(
   return {
     draft: next,
     added: additions.length,
+    updated: existing.filter((u, i) => u.detail !== draft.units[i].detail)
+      .length,
     filled,
-    warnings: parsed.warnings,
+    warnings: [...warnings],
   };
 }

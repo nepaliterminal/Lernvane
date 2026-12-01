@@ -160,7 +160,7 @@ export default function CurriculumScreenshotImport({
                   setPreview(null);
                   setError("");
                   setStatus(
-                    `Screenshot added: ${result.filled} details filled and ${result.added} topics added. Review your curriculum, add anything missing, then save. ${result.warnings.join(" ")}`,
+                    `Screenshot added: ${result.filled} details filled and ${result.added} topics added.${result.updated ? ` Objectives updated on ${result.updated} existing topics.` : ""} Review your curriculum, add anything missing, then save. ${result.warnings.join(" ")}`,
                   );
                 } catch (e) {
                   setError((e as Error).message);
