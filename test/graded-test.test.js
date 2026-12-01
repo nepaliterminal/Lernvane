@@ -210,3 +210,11 @@ test("fractions in parentheses and words like incorrect stay in questions and ch
   assert.equal(t.items[1].prompt, "Which is correct?");
   assert.equal(t.items[1].wrong, true);
 });
+
+test("letter answers follow the printed labels when OCR drops a choice", () => {
+  const t = parseGradedTest(
+    "1. Pick one\na) red\nc) green\nd) blue\nAnswer: d ✗\nCorrect: c",
+  );
+  assert.equal(t.items[0].studentAnswer, "blue");
+  assert.equal(t.items[0].correctAnswer, "green");
+});

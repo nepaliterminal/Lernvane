@@ -60,10 +60,10 @@ const normal = (text: string) =>
     .replace(/[^\p{L}\p{N}.\/-]+/gu, " ")
     .trim();
 
-function letterChoice(answer: string, options: string[]) {
+function letterChoice(answer: string, options: string[], labels: string[]) {
   const letter = /^\(?([a-f])\)?\.?$/iu.exec(answer.trim());
   if (!letter) return answer;
-  return options[letter[1].toLowerCase().charCodeAt(0) - 97] ?? answer;
+  return options[labels.indexOf(letter[1].toLowerCase())] ?? answer;
 }
 
 export function parseGradedTest(text: string): GradedTest {
@@ -93,6 +93,7 @@ export function parseGradedTest(text: string): GradedTest {
   const items = blocks.map(({ number, lines }): GradedItem => {
     const prompt: string[] = [];
     const options: string[] = [];
+    const labels: string[] = [];
     let studentAnswer = "",
       correctAnswer = "",
       wrong = false,
@@ -106,11 +107,13 @@ export function parseGradedTest(text: string): GradedTest {
       const option = optionLine.exec(line);
       if (correct) correctAnswer = stripMarks(correct[1]);
       else if (student) studentAnswer = stripMarks(student[1]);
-      else if (option) options.push(stripMarks(option[2], false));
-      else if (!options.length) prompt.push(line);
+      else if (option) {
+        options.push(stripMarks(option[2], false));
+        labels.push(option[1].toLowerCase());
+      } else if (!options.length) prompt.push(line);
     }
-    studentAnswer = letterChoice(studentAnswer, options);
-    correctAnswer = letterChoice(correctAnswer, options);
+    studentAnswer = letterChoice(studentAnswer, options, labels);
+    correctAnswer = letterChoice(correctAnswer, options, labels);
     let verdict: boolean | null = wrong ? true : right ? false : null;
     if (verdict === null && correctAnswer)
       verdict =
