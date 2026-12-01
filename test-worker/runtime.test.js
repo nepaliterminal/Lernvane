@@ -90,7 +90,7 @@ test("Workers routes real assets through the gate and preserves signed webhook b
     (
       await post("/api/security", { action: "logout" }, admin)
     ).headers.getSetCookie().length,
-    2,
+    3,
   );
   const payload =
     JSON.stringify({ type: "ping", data: { object: {} } }, null, 2) + "\n";
