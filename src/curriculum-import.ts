@@ -1,4 +1,6 @@
 import type { CurriculumProfile, CurriculumUnit } from "./curriculum";
+import { curriculumPeriod } from "./curriculum.ts";
+import { today } from "./model.ts";
 
 const labels = {
   school: "school",
@@ -107,7 +109,7 @@ export function parseCurriculumScreenshot(
       }
       if (!explicitQuarter)
         warnings.add(
-          `Week ranges without a quarter use your selected quarter (${quarter}).`,
+          `Week ranges without a quarter use your current quarter (${quarter}).`,
         );
       const remainder = line
         .replace(weeks[0], "")
@@ -163,11 +165,24 @@ export function parseCurriculumScreenshot(
 }
 
 // Apply only after review. Existing metadata, notes and custom pacing survive.
+export function previewCurriculumScreenshot(
+  draft: CurriculumProfile,
+  text: string,
+  day = today(),
+) {
+  return parseCurriculumScreenshot(
+    text,
+    curriculumPeriod(draft, day).quarter,
+    draft.weeksPerQuarter,
+  );
+}
+
 export function applyCurriculumScreenshot(
   draft: CurriculumProfile,
   text: string,
   filename: string,
   makeId: () => string,
+  day = today(),
 ) {
   const material = draft.material.trim();
   const imported = text.trim();
@@ -179,11 +194,7 @@ export function applyCurriculumScreenshot(
     throw Error(
       "The combined curriculum text exceeds 40,000 characters. Shorten the text before importing.",
     );
-  const parsed = parseCurriculumScreenshot(
-    imported,
-    draft.quarter,
-    draft.weeksPerQuarter,
-  );
+  const parsed = previewCurriculumScreenshot(draft, imported, day);
   const sameTopic = (a: Topic, b: Topic) =>
     a.title.toLowerCase() === b.title.toLowerCase() &&
     a.quarter === b.quarter &&

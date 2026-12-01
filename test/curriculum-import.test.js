@@ -146,7 +146,7 @@ test("recognizes week tables and OCR-separated titles without inventing a quarte
   assert.equal(parsed.units[0].detail, "Add fractions");
   assert.equal(parsed.units[2].detail, "Compare ratios.");
   assert.ok(parsed.units.every((u) => u.quarter === 3));
-  assert.match(parsed.warnings.join(" "), /selected quarter \(3\)/);
+  assert.match(parsed.warnings.join(" "), /current quarter \(3\)/);
   const quarters = parseCurriculumScreenshot(
     "Quarter | Weeks | Topic\n1 | 1-2 | Fractions\n2 | 3-4 | Algebra",
     4,
@@ -166,6 +166,29 @@ test("unknown layouts and unsupported ranges stay in source text rather than bec
   assert.equal(result.draft.material, text);
   assert.match(result.warnings.join(" "), /No supported weekly topics/);
   assert.equal(validCurriculum(result.draft), true);
+});
+
+test("unlabeled quarters follow active calendar pacing, not the hidden manual quarter", () => {
+  const draft = { ...empty(), automatic: true, quarter: 1 };
+  const result = applyCurriculumScreenshot(
+    draft,
+    "Week 6: Linear equations",
+    "a.png",
+    id,
+    "2026-11-30",
+  );
+  assert.equal(result.draft.units[0].quarter, 2);
+  assert.match(result.warnings.join(" "), /current quarter \(2\)/);
+  assert.equal(result.draft.quarter, 1);
+  const outside = applyCurriculumScreenshot(
+    draft,
+    "Week 6: Linear equations",
+    "a.png",
+    id,
+    "2027-08-01",
+  );
+  assert.equal(outside.added, 0);
+  assert.match(outside.draft.material, /Linear equations/);
 });
 
 test("capacity and empty text failures are atomic, not silent truncations", () => {

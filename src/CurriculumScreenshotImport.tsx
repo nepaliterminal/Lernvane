@@ -3,7 +3,7 @@ import { ImagePlus } from "lucide-react";
 import type { CurriculumProfile } from "./curriculum";
 import {
   applyCurriculumScreenshot,
-  parseCurriculumScreenshot,
+  previewCurriculumScreenshot,
 } from "./curriculum-import";
 import { readCurriculumScreenshot } from "./curriculum-screenshot";
 import { uid } from "./model";
@@ -30,11 +30,7 @@ export default function CurriculumScreenshotImport({
   const pending = scanning || preview !== null;
   useEffect(() => onBusy(pending), [onBusy, pending]);
   const parsed = preview
-    ? parseCurriculumScreenshot(
-        preview.text,
-        draft.quarter,
-        draft.weeksPerQuarter,
-      )
+    ? previewCurriculumScreenshot(draft, preview.text)
     : null;
 
   return (
