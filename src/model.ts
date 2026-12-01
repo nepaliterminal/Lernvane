@@ -1,4 +1,5 @@
 import type { MockExam } from "./max/mock-exams/exam";
+import type { CurriculumProfile } from "./curriculum";
 
 export type Subject = { id: string; name: string; color: string; exam: string };
 export type Note = {
@@ -74,6 +75,7 @@ export type StudyPlan = {
   done: boolean;
 };
 export type State = {
+  curriculum?: CurriculumProfile;
   libraryUnit?: string;
   libraryNotes?: Record<string, string>;
   mockExam?: MockExam;

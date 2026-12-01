@@ -34,6 +34,43 @@ export function studySnapshot(value, { trustArchivedExpiry = false } = {}) {
     (exam.deadline <= Date.now() ||
       (trustArchivedExpiry && exam.expired === true));
   return {
+    ...(s.curriculum
+      ? {
+          curriculum: Object.fromEntries(
+            [
+              "scope",
+              "school",
+              "county",
+              "state",
+              "grade",
+              "course",
+              "yearStart",
+              "automatic",
+              "weeksPerQuarter",
+              "quarter",
+              "week",
+              "sourceName",
+              "sourceUrl",
+              "material",
+              "currentTopic",
+            ]
+              .map((key) => [key, s.curriculum[key]])
+              .concat([
+                [
+                  "units",
+                  rows(s.curriculum.units, [
+                    "id",
+                    "title",
+                    "detail",
+                    "quarter",
+                    "startWeek",
+                    "endWeek",
+                  ]),
+                ],
+              ]),
+          ),
+        }
+      : {}),
     ...(exam && (exam.submitted || expired)
       ? {
           mockExam: {

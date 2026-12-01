@@ -85,6 +85,7 @@ import { isPro, exportCSV } from "../docs/study-data.js";
 import { readStudyFile } from "./studyFile";
 import "./styles.css";
 import StudyLibrary from "./study-library/StudyLibrary";
+import CurriculumCoach from "./CurriculumCoach";
 import { findStudyUnit, type StudyUnit } from "./study-library/units";
 import Admin from "./Admin";
 import ProDesk from "./ProDesk";
@@ -190,6 +191,7 @@ const useApp = () => useContext(Ctx);
 const nav = [
   ["Overview", LayoutDashboard],
   ["Study Library", BookOpen],
+  ["Curriculum coach", GraduationCap],
   ["Subjects", BookOpen],
   ["Notes", NotebookPen],
   ["Flashcards", Layers],
@@ -359,7 +361,9 @@ function App() {
   const [toolExit] = useState(createToolExitGuard);
   const [s, rawSet] = useState<State>(() => restore("cramly:workspace:guest"));
   const [page, setPage] = useState(
-    new URLSearchParams(location.search).has("crams")
+    new URLSearchParams(location.search).has("coach")
+      ? "Curriculum coach"
+      : new URLSearchParams(location.search).has("crams")
       ? "Crams"
       : (new URLSearchParams(location.search).has("plans") || isTrialLink())
         ? "Plans"
@@ -646,7 +650,7 @@ function App() {
           setSubject("all");
           setDestination(undefined);
           form(null);
-          setPage((p) => (p === "Plans" || p === "Crams" ? p : "Overview"));
+          setPage((p) => (["Plans", "Crams", "Curriculum coach"].includes(p) ? p : "Overview"));
           setMobile(false);
           notify("");
         });
@@ -697,7 +701,7 @@ function App() {
     }
   }, [billingUser, identity]);
   useEffect(() => {
-    if (page !== "AI studio" || settings.provider === "offline") return;
+    if (!["AI studio", "Curriculum coach"].includes(page) || settings.provider === "offline") return;
     void refreshAIUsage();
     window.addEventListener("focus", refreshAIUsage);
     const timer = window.setInterval(refreshAIUsage, 60_000);
@@ -711,7 +715,7 @@ function App() {
     if (aiUsage?.key === identity.key) return aiUsage.remaining[aiBucket(kind)];
   }
   async function runAI(kind: string, context: string, message: string) {
-    if (!pro && kind !== "tutor") throw Error("This tool requires Cramly Pro.");
+    if (!pro && kind !== "tutor" && kind !== "curriculum-coach") throw Error("This tool requires Cramly Pro.");
     try {
       const result = await priority(pro, async () =>
         textAI(kind, context, message, settings,
@@ -919,6 +923,12 @@ function App() {
     "Mistake bank": <Mistakes />,
     Insights: <Insights />,
     "AI studio": <Studio />,
+    "Curriculum coach": <CurriculumCoach key={key} profile={s.curriculum}
+      save={curriculum => { set(old => ({ ...old, curriculum })); notify("Curriculum saved. Your coach will use this context."); }}
+      runAI={runAI} allowance={remainingAI("curriculum-coach")} offline={settings.provider === "offline"}
+      sessionTitles={s.plans.filter(p => p.date === today()).map(p => p.title)}
+      addSession={title => { set(old => old.plans.some(p => p.title === title && p.date === today()) ? old : ({ ...old, plans: [...old.plans, { id: uid(), subject: "", title, date: today(), minutes: 25, done: false }] })); notify("Study session added to today’s planner."); }}
+      openPlanner={() => go("Planner")} />,
     Crams: (
       <>
         <Crams
@@ -1232,6 +1242,7 @@ function App() {
                         Overview:
                           "Your study goal, upcoming work and cards due for review.",
                         "Study Library": "Browse lessons and practice by grade and subject.",
+                        "Curriculum coach": "Study with your school’s curriculum, one week at a time.",
                         Subjects:
                           "Organize your notes, cards and quizzes by subject.",
                         Notes:
