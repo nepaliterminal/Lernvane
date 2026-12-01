@@ -191,6 +191,42 @@ test("unlabeled quarters follow active calendar pacing, not the hidden manual qu
   assert.match(outside.draft.material, /Linear equations/);
 });
 
+test("quarter tables keep their quarter column separate from week numbers", () => {
+  for (const row of [
+    "2 3-4 Linear equations",
+    "2\t3-4\tLinear equations",
+    "2 | 3-4 | Linear equations",
+  ]) {
+    const parsed = parseCurriculumScreenshot(
+      `Quarter | Weeks | Topic\n${row}`,
+      1,
+      9,
+    );
+    assert.deepEqual(parsed.units, [
+      {
+        quarter: 2,
+        startWeek: 3,
+        endWeek: 4,
+        title: "Linear equations",
+        detail: "",
+      },
+    ]);
+  }
+  for (const row of [
+    "5 | 3-4 | Bad quarter",
+    "0 3-4 Bad quarter",
+    "2 | ? | Missing week",
+  ]) {
+    const parsed = parseCurriculumScreenshot(
+      `Quarter | Weeks | Topic\n${row}`,
+      1,
+      9,
+    );
+    assert.equal(parsed.units.length, 0);
+    assert.ok(parsed.warnings.length);
+  }
+});
+
 test("capacity and empty text failures are atomic, not silent truncations", () => {
   const fullText = { ...empty(), material: "a".repeat(40000) };
   assert.throws(

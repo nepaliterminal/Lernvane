@@ -65,9 +65,17 @@ export function parseCurriculumScreenshot(
     }
     if (quarterTable) {
       const row = line.match(
-        /^([1-4])\s*\|\s*(\d{1,2}(?:\s*-\s*\d{1,2})?)\s*\|\s*(.+)$/,
+        /^(\d+)\s*(?:\|\s*|\s+)(\d{1,2}(?:\s*(?:-|to)\s*\d{1,2})?)\s*(?:\|\s*|\s+)(.+)$/i,
       );
       if (row) line = `Q${row[1]} Weeks ${row[2]}: ${row[3]}`;
+      else if (/^\d/.test(line)) {
+        warnings.add(
+          "A quarter-table row could not be read. It remains in the source text; add its topic and pacing below.",
+        );
+        current = undefined;
+        pending = undefined;
+        continue;
+      }
     }
     const q = line.match(/^(?:quarter\s*:?\s*|q\s*)(\d+)\b\s*[:|.-]?\s*/i);
     if (q) {
@@ -83,7 +91,7 @@ export function parseCurriculumScreenshot(
       line = line.slice(q[0].length).trim();
       if (!line) continue;
     }
-    if (weekTable)
+    if (weekTable && !quarterTable)
       line = line.replace(
         /^(\d{1,2}(?:\s*(?:-|to)\s*\d{1,2})?)\s*(?:[|:]\s*|\s+)(?=\S)/i,
         "Weeks $1: ",
