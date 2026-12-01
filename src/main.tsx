@@ -715,7 +715,7 @@ function App() {
     if (aiUsage?.key === identity.key) return aiUsage.remaining[aiBucket(kind)];
   }
   async function runAI(kind: string, context: string, message: string) {
-    if (!pro && kind !== "tutor" && kind !== "curriculum-coach") throw Error("This tool requires Lernvane Pro.");
+    if (!pro && aiBucket(kind) !== "tutor") throw Error("This tool requires Lernvane Pro.");
     try {
       const result = await priority(pro, async () =>
         textAI(kind, context, message, settings,
