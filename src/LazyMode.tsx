@@ -1,0 +1,242 @@
+import React, { useId, useState } from "react";
+import {
+  ArrowRight,
+  CalendarDays,
+  Coffee,
+  Target,
+  Timer,
+  X,
+} from "lucide-react";
+import { idleTimer } from "./focus-timer.js";
+import { LAZY_MINUTES, lazyPlan } from "./lazyMode";
+import type { State } from "./model";
+import "./lazy-mode.css";
+
+type Destination = { subject: string; noteId?: string };
+
+const formatDate = (date: string) =>
+  new Intl.DateTimeFormat(undefined, {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(date + "T00:00:00Z"));
+const when = (days: number) =>
+  days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
+
+export default function LazyMode({
+  s,
+  set,
+  go,
+  today,
+}: {
+  s: State;
+  set: (update: (old: State) => State) => void;
+  go: (page: string, destination?: Destination) => void;
+  today: string;
+}) {
+  const heading = useId();
+  const [open, setOpen] = useState(false);
+  const [subject, setSubject] = useState("");
+  const [date, setDate] = useState("");
+
+  if (!open)
+    return (
+      <section className="lazy-launch" aria-label="Lazy mode">
+        <span className="lazy-icon" aria-hidden="true">
+          <Coffee size={20} />
+        </span>
+        <div>
+          <strong>Don’t feel like studying?</strong>
+          <p>
+            See what’s on your next test and get a {LAZY_MINUTES}-minute plan.
+          </p>
+        </div>
+        <button className="primary" onClick={() => setOpen(true)}>
+          <Coffee size={16} aria-hidden="true" /> Lazy mode
+        </button>
+      </section>
+    );
+
+  const plan = lazyPlan(s, today);
+  const close = (
+    <button
+      className="icon-button"
+      aria-label="Close lazy mode"
+      onClick={() => setOpen(false)}
+    >
+      <X size={18} />
+    </button>
+  );
+  const startTimer = () => {
+    set((old) => {
+      const timer = old.focusTimer;
+      const untouched =
+        !timer ||
+        (timer.deadline === null &&
+          (timer.remainingMs === 0 ||
+            timer.remainingMs === timer.duration * 60_000));
+      return untouched
+        ? { ...old, focusTimer: idleTimer("focus", LAZY_MINUTES) }
+        : old;
+    });
+    go("Focus", { subject: plan?.test.subject ?? "all" });
+  };
+
+  return (
+    <section className="panel lazy-mode" aria-labelledby={heading}>
+      <header className="lazy-head">
+        <span className="lazy-icon" aria-hidden="true">
+          <Coffee size={20} />
+        </span>
+        <div>
+          <p className="eyebrow">Lazy mode</p>
+          <h2 id={heading}>
+            {plan
+              ? `${plan.test.title} · ${when(plan.test.days)}`
+              : "When’s your next test?"}
+          </h2>
+          {plan && (
+            <p className="muted small">
+              <CalendarDays size={13} aria-hidden="true" />{" "}
+              {formatDate(plan.test.date)}
+              {plan.test.subjectName &&
+              plan.test.title !== `${plan.test.subjectName} test`
+                ? ` · ${plan.test.subjectName}`
+                : ""}
+            </p>
+          )}
+        </div>
+        {close}
+      </header>
+
+      {!plan &&
+        (s.subjects.length ? (
+          <form
+            className="lazy-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const id = subject || s.subjects[0].id;
+              set((old) => ({
+                ...old,
+                subjects: old.subjects.map((x) =>
+                  x.id === id ? { ...x, exam: date } : x,
+                ),
+              }));
+            }}
+          >
+            <p className="muted">
+              Tell Lernvane the subject and date. That’s the only work.
+            </p>
+            <label className="field">
+              Subject
+              <select
+                value={subject || s.subjects[0].id}
+                onChange={(event) => setSubject(event.target.value)}
+              >
+                {s.subjects.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              Test date
+              <input
+                type="date"
+                min={today}
+                required
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+              />
+            </label>
+            <button className="primary" type="submit">
+              Show my plan <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          </form>
+        ) : (
+          <div className="lazy-form">
+            <p className="muted">
+              Add the class your test is for, then come back here.
+            </p>
+            <button className="primary" onClick={() => go("Subjects")}>
+              Add a subject <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          </div>
+        ))}
+
+      {plan && (
+        <div className="lazy-body">
+          <section aria-label="What’s on the test">
+            <h3>
+              <Target size={16} aria-hidden="true" /> Probably on the test
+            </h3>
+            {plan.topics.length ? (
+              <ol className="lazy-topics">
+                {plan.topics.map((topic) => (
+                  <li key={topic.title}>
+                    <strong>{topic.title}</strong>
+                    <span>{topic.why}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="muted small">
+                Lernvane needs a quiz, mistakes or your class pacing for{" "}
+                {plan.test.subjectName || "this class"} to guess the topics.
+                Your teacher’s review sheet always wins.
+              </p>
+            )}
+          </section>
+          <section aria-label={`${LAZY_MINUTES}-minute plan`}>
+            <h3>
+              <Timer size={16} aria-hidden="true" /> Your {LAZY_MINUTES}-minute
+              plan
+            </h3>
+            <ol className="lazy-steps">
+              {plan.steps.map((step) => (
+                <li key={step.kind}>
+                  <span className="tag sage">{step.minutes} min</span>
+                  <div>
+                    <strong>{step.title}</strong>
+                    {step.items.length > 0 && (
+                      <ul>
+                        {step.items.map((item, i) => (
+                          <li key={i}>
+                            <details>
+                              <summary>{item.prompt}</summary>
+                              {item.answer}
+                            </details>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {step.kind === "topic" && step.noteId && (
+                      <button
+                        className="text-link"
+                        onClick={() =>
+                          go("Notes", {
+                            subject: "all",
+                            noteId: step.noteId,
+                          })
+                        }
+                      >
+                        Peek at your note first{" "}
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <button className="primary" onClick={startTimer}>
+              <Timer size={16} aria-hidden="true" /> Start a {LAZY_MINUTES}
+              -minute timer
+            </button>
+          </section>
+        </div>
+      )}
+    </section>
+  );
+}

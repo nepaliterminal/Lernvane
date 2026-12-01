@@ -117,6 +117,7 @@ import PhotoStudy from "./PhotoStudy";
 import GradedTestImport from "./GradedTestImport";
 import FocusReader from "./FocusReader";
 import FocusRoom from "./FocusRoom";
+import LazyMode from "./LazyMode";
 import { blankSelection, addClozeCard } from "./clozeCard";
 import { securityRequest, lockWebsite } from "./security";
 import { billingRequest } from "../docs/billing.js";
@@ -1597,6 +1598,7 @@ function Overview({
   const unit = findStudyUnit(s.libraryUnit);
   return (
     <>
+      <LazyMode s={s} set={set} go={go} today={today()} />
       <section className="library-resume" aria-label="Study Library">
         <span className="library-resume-icon">
           <BookOpen size={20} aria-hidden="true" />
