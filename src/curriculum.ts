@@ -136,8 +136,7 @@ export function changeTeacherOrder(
   const deferred = resolve(change.deferred);
   if (
     studying.id === deferred.id ||
-    (!change.studying.id &&
-      !change.deferred.id &&
+    ((!change.studying.id || !change.deferred.id) &&
       studying.title.toLowerCase() === deferred.title.toLowerCase())
   )
     throw Error(
