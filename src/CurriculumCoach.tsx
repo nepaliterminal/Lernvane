@@ -9,6 +9,7 @@ import {
   Plus,
   Send,
   Settings2,
+  Shuffle,
   Sparkles,
   Trash2,
   Upload,
@@ -20,12 +21,14 @@ import {
   curriculumTopic,
   currentCurriculumUnits,
   emptyCurriculum,
+  unitPeriodLabel,
   type CurriculumProfile,
   type CurriculumUnit,
 } from "./curriculum";
 import { validCurriculum } from "./curriculum-schema.js";
 import { readStudyFile } from "./studyFile";
 import CurriculumScreenshotImport from "./CurriculumScreenshotImport";
+import TeacherOrderChange from "./TeacherOrderChange";
 import { today, uid } from "./model";
 import "./curriculum-coach.css";
 
@@ -77,6 +80,7 @@ export default function CurriculumCoach({
   const day = today();
   const safe = profile && validCurriculum(profile) ? profile : undefined;
   const [editing, setEditing] = useState(!safe);
+  const [changingOrder, setChangingOrder] = useState(false);
   const [draft, setDraft] = useState(() => safe ?? emptyCurriculum(day));
   const [chat, setChat] = useState<
     { role: "You" | "Cramly AI"; text: string }[]
@@ -94,6 +98,7 @@ export default function CurriculumCoach({
   const topic = p ? curriculumTopic(p, day) : "";
   const sessionTitle = p ? `Curriculum: ${p.course} — ${topic}` : "";
   const planned = sessionTitles.includes(sessionTitle);
+  const deferredUnit = p?.units.find((u) => u.id === p.orderChange?.deferredId);
   const hasMaterial = !!p && !!(p.material.trim() || units.length);
   const update = <K extends keyof CurriculumProfile>(
     key: K,
@@ -168,7 +173,7 @@ export default function CurriculumCoach({
               <BookOpen size={16} /> Try an example
             </button>
           ) : (
-            <button onClick={edit} disabled={busy || editing}>
+            <button onClick={edit} disabled={busy || editing || changingOrder}>
               <Settings2 size={16} /> Edit curriculum & pacing
             </button>
           )}
@@ -207,13 +212,21 @@ export default function CurriculumCoach({
               );
               return;
             }
-            if (!validCurriculum(draft)) {
+            const next = { ...draft };
+            if (
+              next.orderChange &&
+              ![next.orderChange.studyingId, next.orderChange.deferredId].every(
+                (id) => next.units.some((u) => u.id === id),
+              )
+            )
+              delete next.orderChange;
+            if (!validCurriculum(next)) {
               setError(
                 "Check your dates and week ranges. Every unit must fit within your quarter length.",
               );
               return;
             }
-            save(draft);
+            save(next);
             setEditing(false);
             setChat([]);
             setError("");
@@ -619,7 +632,20 @@ export default function CurriculumCoach({
         </form>
       )}
 
-      {p && !editing && (
+      {p && changingOrder && (
+        <TeacherOrderChange
+          profile={p}
+          cancel={() => setChangingOrder(false)}
+          save={(next) => {
+            save(next);
+            setChangingOrder(false);
+            setChat([]);
+            setError("");
+          }}
+        />
+      )}
+
+      {p && !editing && !changingOrder && (
         <div className="curriculum-layout">
           <aside className="curriculum-brief">
             <section className="panel">
@@ -658,6 +684,22 @@ export default function CurriculumCoach({
             <section className="panel curriculum-plan">
               <p className="eyebrow">This week’s focus</p>
               <h3>{topic || "Let’s find your focus"}</h3>
+              <button
+                className="curriculum-order-button"
+                onClick={() => setChangingOrder(true)}
+                disabled={busy}
+              >
+                <Shuffle size={15} /> My teacher changed the order
+              </button>
+              {deferredUnit && (
+                <div className="curriculum-order-note">
+                  <strong>Saved teacher’s order</strong>
+                  <p>
+                    {deferredUnit.title} is scheduled for{" "}
+                    {unitPeriodLabel(deferredUnit).toLowerCase()}.
+                  </p>
+                </div>
+              )}
               {p.currentTopic && (
                 <span className="tag">Your topic override</span>
               )}
