@@ -5176,8 +5176,19 @@ function Mistakes() {
           go("Quizzes", { subject: quiz.subject });
         }}
         addCards={(cards) => {
-          set((old) => ({ ...old, cards: [...old.cards, ...cards] }));
-          notify(`${cards.length} flashcards added and due today.`);
+          const added = pro
+            ? cards
+            : cards.slice(0, Math.max(0, 100 - s.cards.length));
+          if (!added.length) {
+            notify("Free includes up to 100 flashcards.");
+            return;
+          }
+          set((old) => ({ ...old, cards: [...old.cards, ...added] }));
+          notify(
+            added.length < cards.length
+              ? `${added.length} of ${cards.length} flashcards added. Free includes up to 100.`
+              : `${added.length} flashcards added and due today.`,
+          );
         }}
         aiPractice={(notes, sub, title) => makeSet(notes, sub, title, true)}
       />
