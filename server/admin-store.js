@@ -21,7 +21,6 @@ export function adminStore(env) {
       try {
         await client.query("BEGIN");
         const keys = email ? ["email:" + email, "ip:" + ip] : ["ip:" + ip];
-        let blocked = false;
         for (const key of keys) {
           const { rows } = await client.query(
             `INSERT INTO cramly_admin_attempts (bucket) VALUES ($1)
@@ -29,11 +28,15 @@ export function adminStore(env) {
              RETURNING failures >= 5 AND expires_at > clock_timestamp() AS blocked`,
             [key],
           );
-          blocked ||= rows[0].blocked;
+          if (rows[0].blocked) {
+            await client.query("ROLLBACK");
+            return "lockout";
+          }
         }
 
         let success = false;
-        if (!blocked && email && steps.length) {
+        let blocked = false;
+        if (email && steps.length) {
           const { rowCount } = await client.query(
             `INSERT INTO cramly_admin_totp (singleton, last_step) VALUES (true, $1)
              ON CONFLICT (singleton) DO UPDATE SET last_step = EXCLUDED.last_step
@@ -47,7 +50,7 @@ export function adminStore(env) {
             "UPDATE cramly_admin_attempts SET failures = 0, expires_at = '-infinity' WHERE bucket = ANY($1::text[])",
             [keys],
           );
-        } else if (!blocked) {
+        } else {
           const { rows } = await client.query(
             `UPDATE cramly_admin_attempts SET
                failures = CASE WHEN expires_at > statement_timestamp() THEN failures + 1 ELSE 1 END,

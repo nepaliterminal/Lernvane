@@ -197,6 +197,11 @@ test(
           assert.equal(res.headers.has("set-cookie"), false);
         }
         assert.equal((await dispatch(makeLogin())).status, 429);
+        for (let i = 0; i < 101; i++)
+          assert.equal(
+            (await dispatch(makeLogin({ idToken: "" }))).status,
+            429,
+          );
         for (let i = 0; i < 3; i++) {
           const res = await dispatch(
             makeLogin({ password: "wrong" }),
@@ -278,7 +283,7 @@ test(
         );
         assert.equal(
           events.filter(({ action }) => action === "login_lockout").length,
-          4,
+          2,
         );
         assert.equal(events.at(-1).actor_email, null);
         assert.doesNotMatch(
