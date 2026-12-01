@@ -34,7 +34,6 @@ a{color:#a65035}
 .wrap{max-width:1040px;margin:0 auto;padding:0 24px}
 header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 0}
 .brand{display:inline-flex;align-items:center;gap:10px;font-size:25px;font-weight:750;color:inherit;text-decoration:none}
-.brand img{width:34px;height:34px;border-radius:9px}
 nav{display:flex;gap:8px;align-items:center}
 .button{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:10px 20px;border-radius:12px;border:1px solid #a65035;font-weight:650;text-decoration:none}
 .primary{background:#a65035;color:#fff}
@@ -69,11 +68,11 @@ export function homePage() {
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="/workspace/manifest.webmanifest" crossorigin="use-credentials">
-<link rel="apple-touch-icon" href="/workspace/icon-192.png">
-<link rel="icon" href="/workspace/icon.svg">
+<link rel="apple-touch-icon" href="/workspace/apple-touch-icon.png">
+<link rel="icon" href="/workspace/icon.svg" type="image/svg+xml">
 <title>Lernvane · The least work to not fail your next test</title><style nonce="${nonce}">${styles}</style></head>
 <body><div class="wrap">
-<header><a class="brand" href="/"><img src="/workspace/icon.svg" alt="">Lernvane.</a>
+<header><a class="brand" href="/"><img src="/workspace/icon.svg" width="34" height="34" alt="">Lernvane.</a>
 <nav aria-label="Account"><a class="button quiet secondary" href="/signin">Log in</a><a class="button secondary" href="/signin?signup">Sign up</a></nav></header>
 <main>
 <section class="hero" aria-labelledby="home-title">

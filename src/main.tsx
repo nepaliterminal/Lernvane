@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import { createRoot } from "react-dom/client";
 import AnswerMarkdown from "./AnswerMarkdown";
+import BrandMark from "./BrandMark";
 import { NextTestData } from "./NextTestForecast";
 import {
   ArrowUpRight,
@@ -1119,9 +1120,7 @@ function App() {
               setMobile(false);
             }}
           >
-            <span className="brand-icon">
-              <BookOpen size={22} />
-            </span>
+            <BrandMark />
             Lernvane<span className="brand-dot">.</span>
             {pro && <span className="pro-brand-seal">{max ? "Max" : "Pro"}</span>}
           </a>
@@ -1302,7 +1301,7 @@ function App() {
                 aria-label="Lernvane home"
                 onClick={() => go("Overview")}
               >
-                <BookOpen size={22} aria-hidden="true" />
+                <BrandMark size={24} />
                 Lernvane<span>.</span>
               </button>
               <span className="crumb">
