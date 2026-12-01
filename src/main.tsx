@@ -1,3 +1,4 @@
+import { demoState, demoWorkspaceKey, isDemoLink } from "./demo";
 import { isTrialLink, recordTrialVisit } from "../docs/trial-link.js";
 import React, {
   createContext,
@@ -243,6 +244,17 @@ function restore(key: string): State {
   if (validState(saved)) return saved;
   return initialState();
 }
+function restoreDemo(): State {
+  const saved = readJSON(demoWorkspaceKey, null);
+  if (validState(saved)) return saved;
+  const fresh = demoState();
+  try {
+    localStorage.setItem(demoWorkspaceKey, JSON.stringify(fresh));
+  } catch {
+    /* The demo still works in memory when storage is unavailable. */
+  }
+  return fresh;
+}
 function legacy() {
   return readJSON("cramly:v1", {});
 }
@@ -350,16 +362,21 @@ function App() {
   const [authStatus, setAuthStatus] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [authSDK, setAuthSDK] = useState<any>(null);
-  const key = account
-    ? "cramly:workspace:" + account.uid
-    : "cramly:workspace:guest";
+  const [demo] = useState(() => isDemoLink());
+  const key = demo
+    ? demoWorkspaceKey
+    : account
+      ? "cramly:workspace:" + account.uid
+      : "cramly:workspace:guest";
   const workspace = useRef<{ key: string; unsavedBase?: string | null }>({
     key,
   });
   const identity = workspace.current;
   const [quizExit] = useState(createQuizExitGuard);
   const [toolExit] = useState(createToolExitGuard);
-  const [s, rawSet] = useState<State>(() => restore("cramly:workspace:guest"));
+  const [s, rawSet] = useState<State>(() =>
+    demo ? restoreDemo() : restore("cramly:workspace:guest"),
+  );
   const [page, setPage] = useState(
     new URLSearchParams(location.search).has("coach")
       ? "Curriculum coach"
@@ -472,7 +489,10 @@ function App() {
         setMaxCheckout(!!result.maxCheckoutEnabled);
         setCramsEnabled(!!result.cramsEnabled);
         if (!result.site) {
-          location.reload();
+          // Demo visitors have no account session; keep them in the sample workspace.
+          if (demo) return;
+          if (result.demo) location.replace("/workspace/?demo");
+          else location.reload();
           return;
         }
         if (result.access) {
@@ -501,7 +521,8 @@ function App() {
   const pro =
     (isPro(access, now) && (!access?.remote || verifiedRemote)) ||
     (billing?.expiresAt ?? 0) > now ||
-    preview;
+    preview ||
+    demo;
   const persist = useCallback(
     (next: State) => {
       const outcome = saveWorkspace(identity, next);
@@ -615,6 +636,10 @@ function App() {
   useEffect(() => {
     let unsub = () => {};
     let live = true;
+    if (demo) {
+      setAuthStatus("Sign-in is off in the demo workspace.");
+      return;
+    }
     if (!FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.projectId) {
       setAuthStatus(
         "Google sign-in is not configured. You can study as a guest.",
@@ -667,6 +692,10 @@ function App() {
     };
   }, []);
   async function signIn() {
+    if (demo) {
+      if (quizExit.canLeave()) location.assign("/");
+      return;
+    }
     if (!authSDK) {
       notify(
         authStatus || "Google sign-in is still loading. Try again shortly.",
@@ -1117,15 +1146,15 @@ function App() {
             <div className="profile">
               <div className="avatar">{displayName[0].toUpperCase()}</div>
               <div>
-                <strong>{account ? displayName : "Your workspace"}</strong>
+                <strong>{account ? displayName : demo ? s.name + " · sample" : "Your workspace"}</strong>
                 <span>
-                  {max ? "Max plan" : preview ? "Pro preview" : pro ? "Pro plan" : "Free plan"} ·
+                  {max ? "Max plan" : demo ? "Demo" : preview ? "Pro preview" : pro ? "Pro plan" : "Free plan"} ·
                   on this device
                 </span>
               </div>
               <button
                 className="icon-button"
-                aria-label={account ? "Sign out" : "Sign in with Google"}
+                aria-label={account ? "Sign out" : demo ? "Create a Lernvane account" : "Sign in with Google"}
                 disabled={authBusy}
                 onClick={
                   account
@@ -1161,6 +1190,36 @@ function App() {
           className={"main-shell" + (page === "Overview" ? " is-home" : "")}
           ref={mainShell}
         >
+          {demo && (
+            <div className="demo-banner" role="region" aria-label="Demo workspace">
+              <p>
+                <strong>Demo workspace.</strong> Sample data for {s.name}, a tenth
+                grader, with Pro tools unlocked. Edits stay in this browser; Lernvane
+                AI and cloud tools need an account.
+              </p>
+              <div className="demo-banner-actions">
+                <button
+                  onClick={() => {
+                    if (!quizExit.canLeave() || !toolExit.canLeave()) return;
+                    const fresh = demoState();
+                    workspace.current = { key };
+                    if (saveWorkspace(workspace.current, fresh) !== "saved")
+                      notify("Storage is unavailable. The demo resets when you reload.");
+                    rawSet(fresh);
+                    setSubject("all");
+                    setDestination(undefined);
+                    setPage("Overview");
+                    notify("Demo reset to the original sample workspace.");
+                  }}
+                >
+                  <RotateCcw size={15} aria-hidden="true" /> Reset demo
+                </button>
+                <a className="primary" href="/">
+                  Create free account
+                </a>
+              </div>
+            </div>
+          )}
           <header className="topbar">
             <div className="row">
               <button
@@ -1206,7 +1265,7 @@ function App() {
               </button>
               <button className="plan-pill" onClick={() => go("Plans")}>
                 {pro && <Compass size={15} aria-hidden="true" />}
-                {max ? "Max" : preview ? "Pro preview" : pro ? "Pro" : "Free plan"}
+                {max ? "Max" : demo ? "Demo · Pro tools" : preview ? "Pro preview" : pro ? "Pro" : "Free plan"}
               </button>
             </div>
           </header>

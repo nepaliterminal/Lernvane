@@ -6,6 +6,7 @@ export const cookies = {
   site: "cramly_site",
   admin: "cramly_admin",
   pro: "cramly_pro",
+  demo: "cramly_demo",
 };
 const issuer = "cramly";
 const proCodePrefix = "LERNVANE-PRO-";
@@ -83,7 +84,7 @@ export function readCookie(request, name) {
 }
 
 export async function sessions(request, env = process.env) {
-  const [site, admin, pro] = await Promise.all(
+  const [site, admin, pro, demo] = await Promise.all(
     Object.entries(cookies).map(([kind, name]) =>
       verifyToken(kind, readCookie(request, name), env),
     ),
@@ -91,6 +92,7 @@ export async function sessions(request, env = process.env) {
   return {
     site: !!site || !!admin,
     admin: !!admin,
+    demo: !!demo && demo.demo === true,
     adminExpiresAt: admin ? admin.exp * 1000 : null,
     pro:
       pro && typeof pro.days === "number"
@@ -164,6 +166,7 @@ export async function handleSecurity(request, env = process.env, clientIp, verif
         env.VITE_FIREBASE_PROJECT_ID
       ),
       admin: auth.admin,
+      demo: auth.demo && !auth.site,
       ...(auth.admin ? { adminExpiresAt: auth.adminExpiresAt } : {}),
       access: auth.site ? auth.pro : null,
       ...(auth.admin
