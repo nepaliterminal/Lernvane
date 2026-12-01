@@ -204,6 +204,38 @@ test("existing topics in the return range require explicit shared-week confirmat
     /Unit 4/,
   );
 });
+test("a later reorder keeps earlier postponed dates in the coach context", () => {
+  const p = reorderedProfile();
+  p.units.push({
+    ...unit,
+    id: "unit7",
+    title: "Unit 7",
+    startWeek: 9,
+    endWeek: 9,
+  });
+  const first = changeTeacherOrder(p, orderChange, "2026-11-01");
+  const second = changeTeacherOrder(
+    { ...first, week: 7 },
+    {
+      studying: { id: "unit7", title: "" },
+      deferred: { id: "unit6", title: "" },
+      studyingWeeks: 1,
+      deferredWeeks: 2,
+      returnQuarter: 3,
+      returnWeek: 4,
+    },
+    "2026-11-01",
+  );
+  const context = JSON.parse(curriculumContext(second, "2026-11-01"));
+  assert.deepEqual(
+    context.unitSchedule.find((u) => u.title === "Unit 4"),
+    { title: "Unit 4", quarter: 3, startWeek: 1, endWeek: 2 },
+  );
+  assert.equal(
+    curriculumTopic({ ...second, quarter: 3, week: 1 }, "2026-11-01"),
+    "Unit 4",
+  );
+});
 test("manual pacing matches inclusive week ranges and topic overrides win", () => {
   const p = profile();
   assert.deepEqual(currentCurriculumUnits(p, "2026-11-01"), [unit]);

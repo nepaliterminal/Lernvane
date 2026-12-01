@@ -223,6 +223,12 @@ export function curriculumContext(p: CurriculumProfile, day: string) {
     pacing: period,
     studentTopicOverride: p.currentTopic,
     currentUnits: currentCurriculumUnits(p, day).slice(0, 6),
+    unitSchedule: p.units.map(({ title, quarter, startWeek, endWeek }) => ({
+      title,
+      quarter,
+      startWeek,
+      endWeek,
+    })),
     teacherOrderChange: p.orderChange
       ? {
           taughtEarlier: p.units.find(
