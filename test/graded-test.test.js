@@ -276,3 +276,16 @@ test("a teacher score after a marked choice is not kept in the choice", () => {
   );
   assert.deepEqual(t.items[0].options, ["1/2", "2/5", "It equals (6/8)"]);
 });
+
+test("a mark after a choice ending in a fraction keeps the fraction", () => {
+  const t = parseGradedTest(
+    "1. Pick\na) It equals (6/8) ✓\nb) 2/5\nAnswer: b\nCorrect: a",
+  );
+  assert.deepEqual(t.items[0].options, ["It equals (6/8)", "2/5"]);
+  assert.equal(t.items[0].correctAnswer, "It equals (6/8)");
+});
+
+test("decimals that differ only in trailing zeros are the same answer", () => {
+  const t = parseGradedTest("1. Half as a decimal\nAnswer: 0.50\nCorrect: 0.5");
+  assert.equal(t.items[0].wrong, false);
+});

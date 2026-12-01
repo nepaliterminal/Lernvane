@@ -41,13 +41,15 @@ const scoreLine =
   /\b(?:score|grade|total|marks?)\b\s*[:=]?\s*(\d{1,3}(?:\.\d+)?)\s*(?:\/|out of)\s*(\d{1,3}(?:\.\d+)?)/iu;
 // Marks are only removed from the end of a line, so fractions in parentheses
 // and words like "incorrect" inside questions and choices survive.
-const markSymbols = /[✗✘❌✕✓✔☑✅]/u;
+// A mark on a choice, with the score written after it: "2/5 ✗ (0/2)".
+const markedScore =
+  /\s*[✗✘❌✕✓✔☑✅][\s✗✘❌✕✓✔☑✅]*(?:\(\s*\d+(?:\.\d+)?\s*\/\s*\d+\s*\))?\s*$/u;
 const allMarkSymbols = /[✗✘❌✕✓✔☑✅]/gu;
 const trailingMark =
   /(?:^|\s)(?:\(\s*\d+(?:\.\d+)?\s*\/\s*\d+\s*\)|[-−]\s?\d+(?:\.\d+)?\s*(?:pts?|points?|marks?)\.?|[X×])\s*$/iu;
 
 const clean = (text: string) => text.replace(/\s+/g, " ").trim();
-// Answer choices keep a trailing "(6/8)" unless a teacher mark shows it is a score.
+// Answer choices keep a trailing "(6/8)": there it is content, not a score.
 const trailingX = /(?:^|\s)[X×]\s*$/u;
 function stripMarks(text: string, scores = true) {
   const mark = scores ? trailingMark : trailingX;
@@ -77,6 +79,12 @@ const sameAnswer = (a: string, b: string) => {
     (x !== null && y !== null && Math.abs(x - y) < 1e-9)
   );
 };
+
+// 0.50 and 0.5 match; 1/2 and 0.5 do not, since the format may be the skill.
+const decimal = /^-?\d*\.?\d+$/u;
+const sameWritten = (a: string, b: string) =>
+  normal(a) === normal(b) ||
+  (decimal.test(a.trim()) && decimal.test(b.trim()) && Number(a) === Number(b));
 
 function letterChoice(answer: string, options: string[], labels: string[]) {
   const letter = /^\(?([a-f])\)?\.?$/iu.exec(answer.trim());
@@ -126,7 +134,7 @@ export function parseGradedTest(text: string): GradedTest {
       if (correct) correctAnswer = stripMarks(correct[1]);
       else if (student) studentAnswer = stripMarks(student[1]);
       else if (option) {
-        options.push(stripMarks(option[2], markSymbols.test(option[2])));
+        options.push(stripMarks(option[2].replace(markedScore, ""), false));
         labels.push(option[1].toLowerCase());
       } else if (!options.length) prompt.push(line);
     }
@@ -134,8 +142,7 @@ export function parseGradedTest(text: string): GradedTest {
     correctAnswer = letterChoice(correctAnswer, options, labels);
     let verdict: boolean | null = wrong ? true : right ? false : null;
     if (verdict === null && correctAnswer)
-      verdict =
-        !studentAnswer || normal(studentAnswer) !== normal(correctAnswer);
+      verdict = !studentAnswer || !sameWritten(studentAnswer, correctAnswer);
     return {
       number,
       prompt: stripMarks(prompt.join(" ")),
