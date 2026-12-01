@@ -47,7 +47,10 @@ async function refreshRemoteAccess() {
     if (!result.configured) return;
     if (!result.site) { location.reload(); return; }
     if (result.access) { saved.access = result.access; remoteVerified = true; }
-    else if (saved.access?.remote) saved.access = null;
+    else {
+      remoteVerified = false;
+      if (saved.access?.remote) saved.access = null;
+    }
     billingEnabled = !!result.billingEnabled;
     subscription = billingEnabled && billingUser ? await billingRequest('status', billingUser).catch(() => null) : null;
     persist(); updateUsage(); updateUpgrade(); refreshAIUsage();
