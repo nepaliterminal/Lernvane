@@ -8,6 +8,8 @@ export const cookies = {
   pro: "cramly_pro",
 };
 const issuer = "cramly";
+const proCodePrefix = "LERNVANE-PRO-";
+const legacyProCodePrefix = "CRAMLY-PRO-";
 const attempts = new Map();
 const encoder = new TextEncoder();
 
@@ -261,7 +263,7 @@ export async function handleSecurity(request, env = process.env, clientIp, verif
     const codes = await Promise.all(
       Array.from({ length: count }, async () => ({
         code:
-          "CRAMLY-PRO-" +
+          proCodePrefix +
           (await signToken(
             "code",
             { id: randomUUID(), days, label: label.trim() },
@@ -277,22 +279,26 @@ export async function handleSecurity(request, env = process.env, clientIp, verif
   }
   if (action === "remove-code-access") {
     if (!auth.site)
-      return json({ error: "Sign in to Cramly first." }, 401);
+      return json({ error: "Sign in to Lernvane first." }, 401);
     return json({ ok: true }, 200, {
       "Set-Cookie": cookie(request, "pro", "", 0),
     });
   }
   if (action === "redeem") {
     if (!auth.site)
-      return json({ error: "Sign in to Cramly first." }, 401);
+      return json({ error: "Sign in to Lernvane first." }, 401);
     if (auth.pro)
       return json(
         { error: "Pro is already active. Keep your code for renewal." },
         409,
       );
-    if (typeof body.code !== "string" || !body.code.startsWith("CRAMLY-PRO-"))
+    const code = typeof body.code === "string" ? body.code.trimEnd() : "";
+    const prefix = [proCodePrefix, legacyProCodePrefix].find((value) =>
+      code.startsWith(value),
+    );
+    if (!prefix)
       return json({ error: "That code is invalid or expired." }, 400);
-    const payload = await verifyToken("code", body.code.trim().slice(11), env);
+    const payload = await verifyToken("code", code.slice(prefix.length), env);
     if (
       !payload ||
       !Number.isInteger(payload.days) ||

@@ -169,17 +169,17 @@ export async function requestCramlyAI(body, token, fetcher = globalThis.fetch) {
 
 function aiResponseError(status) {
   const message = status === 401
-    ? 'Your Cramly sign-in expired or is missing. Reload this page to sign in again, then retry. Your saved study work stays on this device.'
+    ? 'Your Lernvane sign-in expired or is missing. Reload this page to sign in again, then retry. Your saved study work stays on this device.'
     : status === 403
-      ? 'The server blocked this AI request. Reload Cramly and retry; contact the site owner if it continues.'
+      ? 'The server blocked this AI request. Reload Lernvane and retry; contact the site owner if it continues.'
       : status === 404 || status === 405
-        ? 'This site is not serving the Cramly AI endpoint. The site owner needs to check the AI deployment.'
+        ? 'This site is not serving the Lernvane AI endpoint. The site owner needs to check the AI deployment.'
         : status === 408 || status === 504
-          ? 'Cramly AI took too long to respond. Please retry; contact the site owner if it keeps timing out.'
+          ? 'Lernvane AI took too long to respond. Please retry; contact the site owner if it keeps timing out.'
           : status === 429
-            ? 'Cramly AI is busy. Wait a moment, then retry.'
+            ? 'Lernvane AI is busy. Wait a moment, then retry.'
             : status >= 500
-              ? `The Cramly AI server could not complete this request (HTTP ${status}). Please retry; contact the site owner if it continues.`
-              : 'Cramly AI returned an unreadable response. Please retry; contact the site owner if it continues.';
+              ? `The Lernvane AI server could not complete this request (HTTP ${status}). Please retry; contact the site owner if it continues.`
+              : 'Lernvane AI returned an unreadable response. Please retry; contact the site owner if it continues.';
   return Object.assign(new Error(message), { status });
 }

@@ -72,7 +72,7 @@ test('retains short valid decks even when notes provide no plausible wrong answe
   });
 });
 
-test('requests a grounded study set through the Cramly AI route', async () => {
+test('requests a grounded study set through the Lernvane AI route', async () => {
   const grounded = { ...fixture, quiz: [{
     question: 'Which term describes the control center?',
     choices: ['The nucleus', 'Mitochondria'],
@@ -88,7 +88,7 @@ test('requests a grounded study set through the Cramly AI route', async () => {
   assert.deepEqual(result, { ...grounded, source: 'cloud' });
 });
 
-test('uses local generation if Cramly AI fails', async () => {
+test('uses local generation if Lernvane AI fails', async () => {
   const blocked = await generateStudySet(notes, { limit: 3, provider: 'cloud', fetcher: async (url) => {
     assert.equal(url, '/api/ai');
     return { ok: false, status: 403 };

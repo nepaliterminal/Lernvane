@@ -83,7 +83,7 @@ export default function CurriculumCoach({
   const [changingOrder, setChangingOrder] = useState(false);
   const [draft, setDraft] = useState(() => safe ?? emptyCurriculum(day));
   const [chat, setChat] = useState<
-    { role: "You" | "Cramly AI"; text: string }[]
+    { role: "You" | "Lernvane AI"; text: string }[]
   >([]);
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
@@ -120,12 +120,12 @@ export default function CurriculumCoach({
       setChat((old) => [
         ...old,
         { role: "You", text: message },
-        { role: "Cramly AI", text: answer },
+        { role: "Lernvane AI", text: answer },
       ]);
       setQuestion("");
     } catch (e) {
       setError(
-        (e as Error).message || "Could not reach Cramly AI. Please retry.",
+        (e as Error).message || "Could not reach Lernvane AI. Please retry.",
       );
     } finally {
       setBusy(false);
@@ -156,7 +156,7 @@ export default function CurriculumCoach({
             <em>Your pace.</em>
           </h2>
           <p>
-            Bring your curriculum. Tell Cramly where you are.
+            Bring your curriculum. Tell Lernvane where you are.
             <br />
             Make this week’s learning a little clearer.
           </p>
@@ -238,7 +238,7 @@ export default function CurriculumCoach({
           </div>
           <p className="muted">
             Use your school’s syllabus, district pacing guide, or state
-            standards. Cramly uses what you share; it doesn’t automatically look
+            standards. Lernvane uses what you share; it doesn’t automatically look
             up your school.
           </p>
           <fieldset disabled={importing || busy}>
@@ -476,7 +476,7 @@ export default function CurriculumCoach({
             </div>
             <p className="small muted">
               Import replaces the text above. Links aren’t fetched. Files are
-              read on your device; curriculum and messages are sent to Cramly’s
+              read on your device; curriculum and messages are sent to Lernvane’s
               AI provider only when you ask the coach.
             </p>
             <CurriculumScreenshotImport
@@ -779,7 +779,7 @@ export default function CurriculumCoach({
               <h2 id="curriculum-chat-title">
                 <Sparkles size={19} /> Your curriculum coach
               </h2>
-              <span className="tag">Cramly AI</span>
+              <span className="tag">Lernvane AI</span>
             </div>
             <p className="small muted">
               {allowance === null
@@ -789,12 +789,12 @@ export default function CurriculumCoach({
                   : `${allowance} shared tutor messages left today`}
               .{" "}
               {offline
-                ? "Turn on Cramly AI in Settings to chat."
+                ? "Turn on Lernvane AI in Settings to chat."
                 : "Answers use your saved curriculum and pacing."}
             </p>
             {import.meta.env.DEV && (
               <p className="curriculum-dev-note">
-                Development preview: live answers require the configured Cramly
+                Development preview: live answers require the configured Lernvane
                 AI server. Curriculum setup and local study plans work without
                 it.
               </p>

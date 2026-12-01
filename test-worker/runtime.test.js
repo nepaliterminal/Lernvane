@@ -41,9 +41,15 @@ test("Workers routes real assets through the gate and preserves signed webhook b
     assert.match(r.headers.get("cache-control"), /private, no-store/);
   }
   assert.equal((await send("/workspace/icon-192.png")).status, 200);
+  const manifestResponse = await send("/workspace/manifest.webmanifest");
+  assert.equal(manifestResponse.status, 200);
+  const manifest = await manifestResponse.json();
+  assert.equal(manifest.name, "Lernvane");
+  assert.equal(manifest.short_name, "Lernvane");
+  assert.equal(manifest.id, "/");
   assert.match(
     await (await send("/billing/return")).text(),
-    /Continue to Cramly Plans/,
+    /Continue to Lernvane Plans/,
   );
   const login = async (kind) => {
     const r = await post("/api/security", {

@@ -36,7 +36,7 @@ export default function QuizDebrief({
       </button>
       <header>
         <span>
-          <ChartNoAxesCombined size={17} aria-hidden="true" /> Cramly Pro · Quiz
+          <ChartNoAxesCombined size={17} aria-hidden="true" /> Lernvane Pro · Quiz
           debrief
         </span>
         <h2 ref={head} tabIndex={-1} id="debrief-title">

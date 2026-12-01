@@ -4,9 +4,9 @@
   <script src="./runtime-config.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Turn class notes into flashcards and quizzes. Study for free with Cramly.">
+  <meta name="description" content="Turn class notes into flashcards and quizzes. Study for free with Lernvane.">
   <meta name="theme-color" content="#f3eee3">
-  <title>Cramly | Flashcards and quizzes from your notes</title>
+  <title>Lernvane | Flashcards and quizzes from your notes</title>
   <link rel="stylesheet" href="./styles.css">
   <script type="module">
     import { mountAuth } from './auth.js';
@@ -17,7 +17,7 @@
   <a id="study-skip-link" class="skip-link button primary" href="#main" hidden>Skip to study workspace</a>
   <header class="site-header">
     <div class="nav">
-      <a class="brand" href="./">Cramly</a>
+      <a class="brand" href="./">Lernvane</a>
       <div id="study-header" class="study-header" hidden>
         <nav class="nav-actions" aria-label="Study tools">
           <button id="library-button" class="button quiet" type="button">Library</button>
@@ -54,7 +54,7 @@
   <main id="main" tabindex="-1" hidden>
     <section class="hero">
       <h1>Study from<br class="title-break"> <em>your own notes.</em></h1>
-      <p>Paste your class notes or upload a file. Cramly makes flashcards and a multiple-choice quiz from what you give it.</p>
+      <p>Paste your class notes or upload a file. Lernvane makes flashcards and a multiple-choice quiz from what you give it.</p>
     </section>
     <div class="workspace">
       <section class="panel editor" aria-labelledby="notes-heading">
@@ -107,13 +107,13 @@
     <form id="settings-form">
       <div class="dialog-heading"><h2 id="settings-heading">Generation settings</h2><button type="button" class="button quiet close" data-close aria-label="Close">×</button></div>
       <label><input id="local-generation" type="checkbox"> Generate study sets locally</label>
-      <p>Cramly AI sends submitted notes to an external AI service. Local generation keeps notes on this device. If Cramly AI is unavailable, Cramly generates the set locally.</p>
+      <p>Lernvane AI sends submitted notes to an external AI service. Local generation keeps notes on this device. If Lernvane AI is unavailable, Lernvane generates the set locally.</p>
       <button class="button primary" type="submit">Save settings</button>
     </form>
   </dialog>
 
   <dialog id="upgrade-dialog" aria-labelledby="upgrade-heading">
-    <div class="dialog-heading"><h2 id="upgrade-heading">Cramly Pro</h2><button type="button" class="button quiet close" data-close aria-label="Close">×</button></div>
+    <div class="dialog-heading"><h2 id="upgrade-heading">Lernvane Pro</h2><button type="button" class="button quiet close" data-close aria-label="Close">×</button></div>
     <p class="price">$5.99 <span>/ month</span></p>
     <p>Make as many sets as you need. Each set can use up to 20,000 characters and include up to 30 flashcards and 30 questions. Save decks, export flashcards as CSV, or print them.</p>
     <p id="upgrade-status"></p>
@@ -123,13 +123,13 @@
       <p id="checkout-notice">Checkout isn’t open yet. Please don’t send payment until paid access is available.</p>
       <div id="payment-methods" hidden>
         <p>Subscribe or manage your monthly Stripe subscription in the study workspace.</p>
-        <a id="stripe-link" class="button quiet" href="/?plans">Open Cramly Plans</a>
+        <a id="stripe-link" class="button quiet" href="/?plans">Open Lernvane Plans</a>
       </div>
     </div>
     <form id="unlock-form">
       <label for="unlock-code">Already have an unlock code?</label>
       <div class="unlock-row">
-        <input id="unlock-code" type="text" placeholder="CRAMLY-…" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+        <input id="unlock-code" type="text" placeholder="LERNVANE-…" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
         <button class="button primary" type="submit">Unlock Pro</button>
       </div>
       <p id="unlock-status" class="status" role="status"></p>

@@ -23,7 +23,7 @@ export default function YouTubeLesson(props: MaxToolProps) {
   return (
     <section aria-label={title}>
       <p>
-        Turn a public lesson into editable notes, then make a quiz. Cramly sends
+        Turn a public lesson into editable notes, then make a quiz. Lernvane sends
         the link to an external AI service. Max includes four hosted audio or video analyses per
         day.
       </p>

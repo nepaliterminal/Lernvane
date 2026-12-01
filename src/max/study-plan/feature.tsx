@@ -40,7 +40,7 @@ export function Background({ s, user, notify }: MaxToolProps) {
       } catch {
         /* Still remind in this tab. */
       }
-      notify("Time to study. Open your daily plan in Cramly Max.");
+      notify("Time to study. Open your daily plan in Lernvane Max.");
     };
     check();
     const timer = window.setInterval(check, 30_000);
@@ -228,7 +228,7 @@ function Reminder({ s, set, notify }: MaxToolProps) {
         {enabled
           ? `In-app reminder on at ${enabled.time}.`
           : "In-app reminder off."}{" "}
-        When enabled, Cramly reminds you once a day while you’re using it, at or
+        When enabled, Lernvane reminds you once a day while you’re using it, at or
         after your chosen time.
       </p>
       <label className="field">
@@ -270,7 +270,7 @@ function Reminder({ s, set, notify }: MaxToolProps) {
         )}
       </div>
       <p className="muted">
-        For alerts when Cramly is closed, import a repeating reminder into your
+        For alerts when Lernvane is closed, import a repeating reminder into your
         calendar. Edit or remove it in your calendar.
       </p>
       <button
@@ -282,7 +282,7 @@ function Reminder({ s, set, notify }: MaxToolProps) {
           link.href = URL.createObjectURL(
             new Blob([reminder], { type: "text/calendar;charset=utf-8" }),
           );
-          link.download = "cramly-daily-reminder.ics";
+          link.download = "lernvane-daily-reminder.ics";
           link.click();
           window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
         }}

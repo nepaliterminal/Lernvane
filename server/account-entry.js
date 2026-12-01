@@ -7,7 +7,7 @@ export function accountEntry(nonce, env, promo) {
     appId: env.VITE_FIREBASE_APP_ID || "",
   }).replaceAll("<", "\\u003c");
   return `<section aria-labelledby="entry-title">
-    <h1 id="entry-title">Log in to Cramly</h1>
+    <h1 id="entry-title">Log in to Lernvane</h1>
     ${promo ? "<h2>Try Pro or Max free for 7 days</h2><p>Sign in to choose your first subscription. Then $5.99/month for Pro or $11.99/month for Max. Card required. Cancel before the trial ends to avoid a charge.</p>" : ""}
     <form id="credentials">
       <label for="email">Email address</label><input id="email" type="email" name="email" autocomplete="username" required>
@@ -71,7 +71,7 @@ export function accountEntry(nonce, env, promo) {
       }
       toggle.onclick = () => {
         signup = !signup;
-        byId("entry-title").textContent = signup ? "Create your Cramly account" : "Log in to Cramly";
+        byId("entry-title").textContent = signup ? "Create your Lernvane account" : "Log in to Lernvane";
         byId("submit").textContent = signup ? "Create account" : "Log in";
         toggle.textContent = signup ? "Already have an account? Log in" : "Create an account";
         password.autocomplete = signup ? "new-password" : "current-password";

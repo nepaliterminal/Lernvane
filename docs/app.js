@@ -106,8 +106,8 @@ function refreshAIUsage() {
 function updateGeneratorNotice() {
   const provider = saved.settings?.provider === 'offline' ? 'offline' : 'cloud';
   $('generator-notice').textContent = provider === 'offline'
-    ? 'Cramly makes this set on your device.'
-    : 'Cramly AI sends your notes to an external AI service. Enable local generation to keep them on this device.';
+    ? 'Lernvane makes this set on your device.'
+    : 'Lernvane AI sends your notes to an external AI service. Enable local generation to keep them on this device.';
 }
 
 function resetStudy(nextDeck) {
@@ -284,7 +284,7 @@ $('notes-form').addEventListener('submit', async (event) => {
     const retained = persist();
     resetStudy({ ...set, title: notes.split(/\r?\n/u)[0].slice(0, 72), id: crypto.randomUUID() });
     const source = { fallback: 'Cloud generator unavailable; generated locally', offline: 'Generated locally',
-      cloud: 'Generated with Cramly AI' };
+      cloud: 'Generated with Lernvane AI' };
     status.textContent = source[set.source] + ': ' + set.flashcards.length + ' flashcards, ' + set.quiz.length + ' quiz questions.' +
       (retained ? '' : ' Browser storage is unavailable.');
   } catch (error) {
@@ -373,7 +373,7 @@ $('unlock-form').addEventListener('submit', async (event) => {
     return;
   }
   const code = $('unlock-code').value.trim();
-  if (!code.startsWith('CRAMLY-PRO-')) {
+  if (!/^(?:LERNVANE|CRAMLY)-PRO-/.test(code)) {
     status.textContent = 'Enter a Pro unlock code from the site owner.';
     return;
   }
@@ -460,7 +460,7 @@ $('export').addEventListener('click', () => {
   const url = URL.createObjectURL(new Blob([exportCSV(deck.flashcards)], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'cramly-flashcards.csv';
+  link.download = 'lernvane-flashcards.csv';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1_000);
 });
@@ -472,7 +472,7 @@ $('print').addEventListener('click', () => {
     card.append(element('strong', front), element('div', back));
     list.append(card);
   }
-  $('print-content').replaceChildren(element('h1', 'Cramly flashcards'), list);
+  $('print-content').replaceChildren(element('h1', 'Lernvane flashcards'), list);
   window.print();
 });
 

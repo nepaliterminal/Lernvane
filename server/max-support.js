@@ -13,7 +13,7 @@ export async function handleSupport(request, env = process.env, deps = {}) {
     request.headers.get("origin") !== new URL(request.url).origin ||
     request.headers.get("sec-fetch-site") === "cross-site"
   )
-    return json({ error: "Use Cramly to access support." }, 403);
+    return json({ error: "Use Lernvane to access support." }, 403);
   if (!env.CRAMLY_DATABASE_URL)
     return json({ error: "Support is unavailable." }, 503);
   const action = new URL(request.url).searchParams.get("action");

@@ -426,7 +426,7 @@ test("an active code blocks an accidental purchase, and a return link alone gran
   );
   assert.equal(f.creates.length, 0);
   const page = await protect(new Request(origin + "/billing/return"), env);
-  assert.match(await page.text(), /Continue to Cramly Plans/);
+  assert.match(await page.text(), /Continue to Lernvane Plans/);
   assert.equal(page.headers.has("set-cookie"), false);
   assert.equal((await call("portal")).status, 404);
 });
@@ -466,7 +466,7 @@ test("price rotation preserves existing access and portal while unrelated plans 
   assert.equal((await call("checkout")).status, 200);
 });
 
-test("only a matching Cramly subscription can be set to end at renewal", async () => {
+test("only a matching Lernvane subscription can be set to end at renewal", async () => {
   const { f, call, price } = fixture();
   f.customers.push({ id: "cus_fixture" });
   assert.equal((await call("cancel")).status, 409);

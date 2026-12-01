@@ -119,6 +119,12 @@ test("anonymous visitors cannot fetch workspace assets, classic app or admin act
   );
   const html = await gate.text();
   assert.match(html, /Continue with Google/);
+  assert.match(html, /<title>Welcome · Lernvane<\/title>/);
+  assert.match(
+    html,
+    /<meta name="apple-mobile-web-app-title" content="Lernvane">/,
+  );
+  assert.match(html, /Log in to Lernvane/);
   assert.doesNotMatch(html, /admin/i);
   assert.match(
     gate.headers.get("content-security-policy"),
@@ -325,9 +331,19 @@ test("admin codes redeem into verified grants; expiry, tampering and wrong audie
   );
   const { codes } = await generated.json();
   assert.equal(codes.length, 2);
+  assert.ok(codes.every(({ code }) => code.startsWith("LERNVANE-PRO-")));
   assert.notEqual(codes[0].code, codes[1].code);
   const redeem = (code) =>
     handleSecurity(request({ action: "redeem", code }, site), env);
+  const legacyCode =
+    "CRAMLY-PRO-" +
+    (await signToken(
+      "code",
+      { id: randomUUID(), days: 31 },
+      Date.now() + 60000,
+      env,
+    ));
+  assert.equal((await redeem(legacyCode)).status, 200);
   const response = await redeem(codes[0].code);
   assert.equal(response.status, 200);
   const { access } = await response.json();
@@ -389,7 +405,7 @@ test("admin codes redeem into verified grants; expiry, tampering and wrong audie
     CRAMLY_SESSION_SECRET: "new-signing-key-not-for-deployment-123456",
   };
   assert.equal(
-    await verifyToken("code", codes[0].code.slice(11), rotated),
+    await verifyToken("code", codes[0].code.slice("LERNVANE-PRO-".length), rotated),
     null,
   );
   // Codes intentionally support sharing, not single-use claims.
@@ -434,7 +450,7 @@ test("logout expires both auth cookies and sign-in attempts receive a bounded co
   );
 });
 
-test("Cramly AI requires a site session and returns only generated text", async () => {
+test("Lernvane AI requires a site session and returns only generated text", async () => {
   const url = "https://cramly.example/api/ai";
   const aiEnv = {
     ...env,
@@ -477,6 +493,10 @@ test("Cramly AI requires a site session and returns only generated text", async 
     assert.equal(options.headers.Authorization, "Bearer test-only-provider-key");
     const body = JSON.parse(options.body);
     assert.equal(body.model, "test-model");
+    assert.deepEqual(body.messages[0], {
+      role: "system",
+      content: "You are Lernvane AI, a study assistant. Refer to yourself as Lernvane AI.",
+    });
     assert.match(body.messages.at(-1).content, /Explain photosynthesis\.$/);
     return Response.json({
       model: "test-model",
@@ -493,7 +513,7 @@ test("Cramly AI requires a site session and returns only generated text", async 
     fetch: async () => new Response("Provider-specific error details", { status: 429 }),
   });
   assert.equal(failed.status, 502);
-  assert.match((await failed.json()).error, /^Cramly AI is unavailable/);
+  assert.match((await failed.json()).error, /^Lernvane AI is unavailable/);
   assert.deepEqual(settled, [
     ["reservation", true, 123],
     ["reservation", false, 0],

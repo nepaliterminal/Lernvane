@@ -21,7 +21,7 @@ export default function ProDesk({
     <section className="pro-desk" aria-labelledby="pro-desk-title">
       <div className="pro-desk-head">
         <div>
-          <Compass size={20} aria-hidden="true" /> CRAMLY PRO
+          <Compass size={20} aria-hidden="true" /> LERNVANE PRO
         </div>
         <span>Daily edition</span>
       </div>

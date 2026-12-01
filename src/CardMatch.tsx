@@ -50,7 +50,7 @@ function Round({ cards, close }: { cards: Card[]; close: () => void }) {
     >
       <div className="section-head">
         <div>
-          <span className="tiny-caps">Cramly Pro · Flashcards</span>
+          <span className="tiny-caps">Lernvane Pro · Flashcards</span>
           <h2 id="match-title">Match round</h2>
         </div>
         <button

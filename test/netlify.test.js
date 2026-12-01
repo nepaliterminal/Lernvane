@@ -53,7 +53,7 @@ test("Netlify dispatches private pages, assets and all release APIs behind the s
   assert.equal((await send("/workspace/manifest.webmanifest")).status, 200);
   assert.match(
     await (await send("/billing/return")).text(),
-    /Continue to Cramly Plans/,
+    /Continue to Lernvane Plans/,
   );
   assert.match(await (await send("/crams/return")).text(), /crams wallet/);
   const login = async (kind) => {

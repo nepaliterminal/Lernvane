@@ -101,7 +101,7 @@ export async function handleCrams(request, env = process.env, deps = {}) {
     request.headers.get("origin") !== origin ||
     request.headers.get("sec-fetch-site") === "cross-site"
   )
-    return json({ error: "Use Cramly to manage crams." }, 403);
+    return json({ error: "Use Lernvane to manage crams." }, 403);
   if (!(await sessions(request, env)).site)
     return json({ error: "Website sign-in required." }, 401);
   let account;
@@ -158,7 +158,7 @@ export async function handleCrams(request, env = process.env, deps = {}) {
                 currency: "usd",
                 unit_amount: pack.cents,
                 product_data: {
-                  name: pack.units.toLocaleString("en-US") + " Cramly crams",
+                  name: pack.units.toLocaleString("en-US") + " Lernvane crams",
                 },
               },
               quantity: 1,

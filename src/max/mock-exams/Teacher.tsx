@@ -112,7 +112,7 @@ export default function Teacher({
         </p>
       ) : (
         <div className="notice">
-          Turn on Cramly AI to use teacher mode.{" "}
+          Turn on Lernvane AI to use teacher mode.{" "}
           <button onClick={() => go("Settings")}>Open settings</button>
         </div>
       )}

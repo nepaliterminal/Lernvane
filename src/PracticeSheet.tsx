@@ -34,7 +34,7 @@ export default function PracticeSheet({
 
   const page = (
     <article className="sheet-paper">
-      <p className="tiny-caps">Cramly Pro · Practice sheet</p>
+      <p className="tiny-caps">Lernvane Pro · Practice sheet</p>
       <h2>{scope}</h2>
       <p>Write your answers from memory.</p>
       <ol start={start + 1}>
@@ -65,7 +65,7 @@ export default function PracticeSheet({
         <ChevronLeft size={16} /> Back to flashcards
       </button>
       <header>
-        <p className="tiny-caps">Cramly Pro · Paper practice</p>
+        <p className="tiny-caps">Lernvane Pro · Paper practice</p>
         <h2 ref={heading} tabIndex={-1}>
           Printable practice sheet
         </h2>
