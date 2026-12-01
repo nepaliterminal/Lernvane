@@ -296,3 +296,11 @@ test("a point deduction after a choice's mark is not kept as choice text", () =>
   );
   assert.deepEqual(t.items[0].options, ["3/5", "2/5"]);
 });
+
+test("a marked choice ending in the letter X keeps it", () => {
+  const t = parseGradedTest(
+    "1. Which carries the trait\na) Chromosome X ✗ -1 pt\nb) Chromosome Y\nAnswer: a\nCorrect: b",
+  );
+  assert.equal(t.items[0].options[0], "Chromosome X");
+  assert.equal(t.items[0].studentAnswer, "Chromosome X");
+});

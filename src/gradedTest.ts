@@ -134,7 +134,10 @@ export function parseGradedTest(text: string): GradedTest {
       if (correct) correctAnswer = stripMarks(correct[1]);
       else if (student) studentAnswer = stripMarks(student[1]);
       else if (option) {
-        options.push(stripMarks(option[2].replace(markedScore, ""), false));
+        const text = option[2].replace(markedScore, "");
+        options.push(
+          text === option[2] ? stripMarks(text, false) : clean(text),
+        );
         labels.push(option[1].toLowerCase());
       } else if (!options.length) prompt.push(line);
     }
