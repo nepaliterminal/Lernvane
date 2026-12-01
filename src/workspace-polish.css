@@ -1,0 +1,597 @@
+/* A quieter, more legible workspace. Feature-specific styles stay in their own files. */
+:root:not([data-theme="dark"]):not([data-theme="forest"]):not(
+    [data-theme="lilac"]
+  ) {
+  --bg: #f6f7f3;
+  --surface: #ffffff;
+  --sidebar: #fbfcf9;
+  --text: #26352e;
+  --text-muted: #667269;
+  --border: #e0e6de;
+  --control-border: #8a978d;
+  --accent: #355e4c;
+  --accent-fg: #ffffff;
+  --sage: #eaf0e6;
+  --sage-text: #456144;
+  --hero: #e9efdf;
+  --hero-ink: #2e4a37;
+  --hero-button: #345b44;
+  --shadow: 0 3px 16px #223c2704;
+}
+
+.app-shell {
+  --radius: 16px;
+}
+.app-shell button,
+.app-shell .button {
+  border-radius: 9px;
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    box-shadow 150ms;
+}
+.app-shell .brand {
+  font-size: 27px;
+  letter-spacing: -1.2px;
+}
+.app-shell .brand-icon {
+  border-radius: 11px;
+}
+.nav-group-label {
+  margin: 20px 12px 8px;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 1.2px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+.app-shell .nav-item {
+  font-size: 13px;
+  min-height: 39px;
+  padding: 9px 12px;
+  gap: 11px;
+}
+.app-shell .nav-item.active {
+  box-shadow: inset 3px 0 var(--accent);
+}
+.app-shell .nav-item svg {
+  flex-shrink: 0;
+  stroke-width: 1.7;
+}
+.app-shell .workspace-label {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  margin-bottom: 10px;
+}
+.app-shell .sidebar-bottom {
+  padding-top: 24px;
+}
+.app-shell .upgrade-card {
+  padding: 18px;
+  background: var(--sage);
+  border-color: transparent;
+}
+.app-shell .upgrade-card h3 {
+  font-size: 19px;
+  line-height: 1.35;
+  margin-top: 9px;
+}
+.app-shell .upgrade-card :is(p, button) {
+  font-size: 12px;
+}
+.app-shell .upgrade-card :is(p, .tiny-caps) {
+  color: var(--sage-text);
+}
+.app-shell .upgrade-card .tiny-caps {
+  font-size: 9px;
+}
+.app-shell .upgrade-card button {
+  margin-top: 14px;
+  min-height: 37px;
+  justify-content: center;
+}
+.app-shell .profile {
+  padding-top: 16px;
+}
+.app-shell .profile strong {
+  font-size: 12px;
+}
+.app-shell .profile span {
+  font-size: 10px;
+  line-height: 1.5;
+}
+.app-shell .topbar {
+  height: 76px;
+}
+.app-shell .crumb {
+  font-size: 12px;
+}
+.app-shell .date-top {
+  font-size: 12px;
+}
+.app-shell .plan-pill {
+  font-size: 11px;
+  border-radius: 20px;
+  padding-inline: 13px;
+}
+.app-shell h1 {
+  font-size: clamp(30px, 2.6vw, 40px);
+  line-height: 1.2;
+  letter-spacing: -1.4px;
+  text-wrap: balance;
+}
+.app-shell .page-heading {
+  margin-bottom: 26px;
+}
+.app-shell .eyebrow {
+  font-size: 10px;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+}
+.app-shell .subtitle {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.app-shell .panel {
+  padding: 24px;
+}
+.app-shell .section-head h2 {
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+}
+.app-shell .section-head > .text-link {
+  font-size: 12px;
+}
+
+.library-resume {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 17px 20px;
+  margin-bottom: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.library-resume-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--sage);
+  color: var(--sage-text);
+}
+.library-resume > div {
+  min-width: 0;
+}
+.library-resume strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.library-resume p {
+  color: var(--text-muted);
+  font-size: 12px;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.library-resume .text-link {
+  color: var(--accent);
+  margin-left: auto;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.app-shell .welcome-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(150px, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 32px;
+  border-color: color-mix(in srgb, var(--hero-ink) 12%, transparent);
+  min-height: 310px;
+}
+.app-shell .welcome-card .tiny-caps {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10px;
+  letter-spacing: 0.2px;
+}
+.focus-kicker-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+.app-shell .welcome-card h2 {
+  font-size: clamp(31px, 2.7vw, 43px);
+  line-height: 1.16;
+  margin-top: 18px;
+  letter-spacing: -1.4px;
+}
+.app-shell .welcome-card p {
+  font-size: 13px;
+  line-height: 1.8;
+  max-width: 35ch;
+}
+.app-shell .welcome-card .primary {
+  margin-top: 22px;
+  padding-inline: 16px;
+  color: var(--hero);
+  font-size: 12px;
+  min-height: 44px;
+}
+.focus-illustration {
+  height: 245px;
+  position: relative;
+  isolation: isolate;
+  color: var(--hero-ink);
+  pointer-events: none;
+}
+.focus-orbit {
+  position: absolute;
+  border: 1px solid currentColor;
+  opacity: 0.12;
+  border-radius: 50%;
+  width: 230px;
+  height: 230px;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: -1;
+}
+.focus-orbit-inner {
+  width: 180px;
+  height: 180px;
+}
+.focus-paper {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 144px;
+  height: 186px;
+  border: 1px solid color-mix(in srgb, var(--hero-ink) 18%, transparent);
+  border-radius: 5px 13px 13px 5px;
+}
+.focus-paper-back {
+  transform: translate(-40%, -51%) rotate(12deg);
+  background: color-mix(in srgb, var(--hero-ink) 18%, var(--hero));
+}
+.focus-paper-front {
+  padding: 18px;
+  transform: translate(-55%, -50%) rotate(-8deg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 22px #172e1e12;
+}
+.focus-paper-label {
+  font-size: 6px;
+  letter-spacing: 1px;
+  color: var(--text-muted);
+}
+.focus-paper-title {
+  display: block;
+  font: 28px/1.1 var(--reading);
+  letter-spacing: -1px;
+  margin: 12px 0;
+}
+.focus-paper-title em {
+  color: var(--sage-text);
+}
+.focus-paper-line {
+  display: block;
+  height: 3px;
+  background: var(--border);
+  width: 75%;
+  margin-top: 6px;
+  border-radius: 3px;
+}
+.focus-paper-line.short {
+  width: 50%;
+}
+.focus-spark {
+  position: absolute;
+  right: -4px;
+  top: 15px;
+  transform: rotate(12deg);
+}
+.focus-bookmark {
+  position: absolute;
+  top: 27px;
+  left: 55%;
+  width: 15px;
+  height: 40px;
+  background: #c99564;
+  transform: rotate(-8deg);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+}
+.focus-illustration-caption {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  text-align: center;
+  font: italic 12px var(--reading);
+  opacity: 0.8;
+}
+.app-shell .stat {
+  padding: 20px;
+}
+.app-shell .stat-icon {
+  position: absolute;
+  top: 18px;
+  right: 16px;
+  width: 30px;
+  height: 30px;
+}
+.app-shell .stat p {
+  font-size: 12px;
+  padding-right: 31px;
+  min-height: 32px;
+  margin-bottom: 5px;
+}
+.app-shell .stat > strong {
+  font-family: var(--font);
+  font-size: 30px;
+  font-weight: 550;
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+}
+.app-shell .stat > span:last-child,
+.app-shell .stat .text-link {
+  font-size: 11px;
+  min-height: 24px;
+  margin-top: 7px;
+}
+.study-launchpad {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.study-launchpad button {
+  padding: 17px;
+  gap: 12px;
+  text-align: left;
+  justify-content: flex-start;
+  min-width: 0;
+  border-radius: 13px;
+}
+.launchpad-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  flex-shrink: 0;
+}
+.study-launchpad strong {
+  font-size: 12px;
+  font-weight: 600;
+}
+.study-launchpad small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-top: 4px;
+  line-height: 1.5;
+}
+.study-launchpad button > svg {
+  margin-left: auto;
+  color: var(--text-muted);
+}
+.app-shell .subject-card {
+  padding: 20px 16px 16px;
+  border-color: color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 12px;
+}
+.app-shell .subject-card h3 {
+  font: 600 15px var(--font);
+  margin-top: 15px;
+  overflow-wrap: anywhere;
+}
+.app-shell .subject-card p,
+.app-shell .subject-card-bottom {
+  font-size: 11px;
+}
+.app-shell .note-row strong {
+  font-size: 13px;
+}
+.app-shell .note-row p {
+  font-size: 11px;
+}
+.app-shell .overview-aside .panel {
+  padding: 24px 20px;
+}
+.app-shell .overview-aside .section-head h2 {
+  font-size: 14px;
+}
+.app-shell .goal-circle {
+  margin-block: 14px 20px;
+}
+.app-shell .goal-copy {
+  font-size: 12px;
+  margin-bottom: 18px;
+}
+.workspace-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 20px 8px 12px;
+}
+.workspace-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 16px;
+  background: var(--sage);
+  color: var(--sage-text);
+  margin-bottom: 16px;
+}
+.workspace-empty h3 {
+  font: 21px var(--reading);
+}
+.workspace-empty p {
+  color: var(--text-muted);
+  font-size: 12px;
+  margin: 9px 0 18px;
+}
+.first-note {
+  width: 100%;
+  text-align: left;
+  padding: 0;
+  border: 0;
+  justify-content: flex-start;
+  gap: 14px;
+}
+.first-note small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  margin-top: 4px;
+  color: var(--text-muted);
+}
+.first-note > svg {
+  margin-left: auto;
+}
+.first-note .note-icon {
+  flex-shrink: 0;
+}
+.app-shell .quote {
+  color: var(--text-muted);
+}
+.app-shell .quote p {
+  font-size: 18px;
+  line-height: 1.6;
+}
+.app-shell .quote span {
+  font-size: 9px;
+  letter-spacing: 1.3px;
+}
+
+@media (min-width: 801px) {
+  .app-shell .sidebar {
+    width: 248px;
+    padding: 28px 18px 20px;
+  }
+  .app-shell .main-shell {
+    margin-left: 248px;
+    width: calc(100% - 248px);
+  }
+  .app-shell main {
+    max-width: 1510px;
+    padding: 36px clamp(24px, 3vw, 48px) 48px;
+  }
+  .app-shell .topbar {
+    padding-inline: clamp(24px, 3vw, 48px);
+  }
+  .app-shell .overview-layout {
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 24px;
+  }
+  .app-shell .overview-main,
+  .app-shell .overview-aside {
+    gap: 24px;
+  }
+}
+@media (min-width: 1600px) {
+  .app-shell .overview-layout {
+    grid-template-columns: minmax(0, 1fr) 290px;
+  }
+  .app-shell .welcome-card {
+    padding: 40px;
+    min-height: 340px;
+  }
+}
+@media (min-width: 801px) and (max-width: 1199px) {
+  .app-shell .overview-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell .overview-aside {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .app-shell .overview-aside > .quote {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .app-shell .nav-group-label {
+    display: none;
+  }
+  .app-shell .topbar {
+    min-height: 72px;
+    height: auto;
+  }
+  .app-shell .page-heading {
+    margin-bottom: 24px;
+  }
+  .app-shell .is-home h1 {
+    font-size: 31px;
+  }
+  .library-resume {
+    padding: 14px;
+    gap: 11px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  .library-resume > div {
+    flex: 1;
+    min-width: 180px;
+  }
+  .library-resume strong {
+    font-size: 12px;
+  }
+  .library-resume .text-link {
+    min-height: 44px;
+    margin-left: 51px;
+    margin-top: -6px;
+  }
+  .app-shell .phone-goal {
+    padding: 24px;
+    border: 1px solid color-mix(in srgb, var(--hero-ink) 15%, transparent);
+    border-radius: 18px;
+  }
+  .app-shell .phone-goal h2 {
+    font: 600 15px var(--font);
+  }
+  .app-shell .phone-goal-total strong {
+    font-family: var(--font);
+    font-weight: 500;
+    font-size: 45px;
+    letter-spacing: -2px;
+  }
+  .app-shell .phone-shortcuts {
+    gap: 12px;
+  }
+  .app-shell .phone-shortcuts button {
+    border-radius: 13px;
+    background: var(--surface);
+    min-height: 98px;
+    gap: 12px;
+  }
+  .app-shell .phone-section-head h2 {
+    font: 600 17px var(--font);
+  }
+  .app-shell .phone-empty {
+    border: 1px dashed var(--control-border);
+    border-radius: 12px;
+    padding: 20px;
+    background: var(--surface);
+  }
+  .app-shell .mobile-nav button.active {
+    border-radius: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell button,
+  .app-shell .button {
+    transition: none;
+  }
+}
