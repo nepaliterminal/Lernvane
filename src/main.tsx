@@ -84,6 +84,8 @@ import { FIREBASE_CONFIG } from "../docs/firebase-config.js";
 import { isPro, exportCSV } from "../docs/study-data.js";
 import { readStudyFile } from "./studyFile";
 import "./styles.css";
+import "./workspace-polish.css";
+import { FocusIllustration, StudyShortcuts } from "./StudyLaunchpad";
 import StudyLibrary from "./study-library/StudyLibrary";
 import CurriculumCoach from "./CurriculumCoach";
 import { findStudyUnit, type StudyUnit } from "./study-library/units";
@@ -1059,29 +1061,39 @@ function App() {
           <button className="menu-close" onClick={() => setMobile(false)}>
             <X size={18} /> Close menu
           </button>
-          <div className="workspace-label">YOUR WORKSPACE</div>
+          <div className="workspace-label">WORKSPACE</div>
           <nav aria-label="Study tools">
             {max && <button className={"nav-item" + (page === "Max desk" ? " active" : "")}
               aria-current={page === "Max desk" ? "page" : undefined}
               onClick={() => {go("Max desk"); setMobile(false);}}><Star size={19}/>Max desk</button>}
             {nav.map(([label, Icon]) => (
-              <button
-                key={label}
-                className={page === label ? "nav-item active" : "nav-item"}
-                aria-current={page === label ? "page" : undefined}
-                onClick={() => {
-                  go(label);
-                  setMobile(false);
-                }}
-              >
-                <Icon size={19} />
-                {label}
-                {label === "Crams" && crams.wallet && (
-                  <span className="cram-nav-balance">
-                    {crams.wallet.balance.toLocaleString()}
-                  </span>
+              <React.Fragment key={label}>
+                {label === "Study Library" && (
+                  <p className="nav-group-label">Learn & practice</p>
                 )}
-              </button>
+                {label === "Planner" && (
+                  <p className="nav-group-label">Plan & reflect</p>
+                )}
+                {label === "AI studio" && (
+                  <p className="nav-group-label">Explore</p>
+                )}
+                <button
+                  className={page === label ? "nav-item active" : "nav-item"}
+                  aria-current={page === label ? "page" : undefined}
+                  onClick={() => {
+                    go(label);
+                    setMobile(false);
+                  }}
+                >
+                  <Icon size={19} />
+                  {label}
+                  {label === "Crams" && crams.wallet && (
+                    <span className="cram-nav-balance">
+                      {crams.wallet.balance.toLocaleString()}
+                    </span>
+                  )}
+                </button>
+              </React.Fragment>
             ))}
           </nav>
           <div className="sidebar-bottom">
@@ -1496,12 +1508,30 @@ function Overview({
   const unit = findStudyUnit(s.libraryUnit);
   return (
     <>
-      <Section title={unit ? "Continue studying" : "Study Library"}>
-        {unit && <p>Grade {unit.grade} · {unit.subject} · {unit.title}</p>}
-        <button onClick={() => go("Study Library", { subject: "all", unitId: unit?.id })}>
+      <section className="library-resume" aria-label="Study Library">
+        <span className="library-resume-icon">
+          <BookOpen size={20} aria-hidden="true" />
+        </span>
+        <div>
+          <strong>
+            {unit
+              ? "A little more learning, right where you left off."
+              : "Your next discovery starts here."}
+          </strong>
+          <p>
+            {unit
+              ? `Grade ${unit.grade} · ${unit.subject} · ${unit.title}`
+              : "Explore the Study Library, one lesson at a time."}
+          </p>
+        </div>
+        <button
+          className="text-link"
+          onClick={() => go("Study Library", { subject: "all", unitId: unit?.id })}
+        >
           {unit ? "Resume lesson" : "Browse lessons"}
+          <ArrowRight size={16} aria-hidden="true" />
         </button>
-      </Section>
+      </section>
       {pro && <ProDesk state={s} open={openStep} />}
       <MobileHome minutes={minutes} due={due} tasks={tasks} recent={recent} />
       <div className="overview-layout desktop-overview">
@@ -1509,21 +1539,26 @@ function Overview({
           {!pro && (
             <section className="welcome-card">
               <div>
-                <span className="tiny-caps">Focus timer</span>
+                <span className="tiny-caps">
+                  <span className="focus-kicker-dot" aria-hidden="true" />
+                  A little intention goes a long way
+                </span>
                 <h2>
-                  One subject.
+                  A little focus.
                   <br />
-                  <em>One study session.</em>
+                  <em>A lot of progress.</em>
                 </h2>
                 <p>
-                  Choose what to work on, set your timer and record the time
-                  toward your daily goal.
+                  Clear the noise. Choose one subject, settle in, and take the
+                  next small step toward your daily goal.
                 </p>
                 <button className="primary" onClick={() => go("Focus")}>
-                  <Play size={16} />
+                  <Play size={16} aria-hidden="true" />
                   Start a focus session
+                  <ArrowRight size={16} aria-hidden="true" />
                 </button>
               </div>
+              <FocusIllustration />
             </section>
           )}
           <div className="stat-grid">
@@ -1565,6 +1600,7 @@ function Overview({
               </button>
             </div>
           </div>
+          <StudyShortcuts go={go} />
           <Section
             title="Your subjects"
             action={
@@ -1597,10 +1633,18 @@ function Overview({
               ))}
             </div>
             {!s.subjects.length && (
-              <Empty
-                title="Start with a subject"
-                description="Give your notes and study sessions a home."
-              />
+              <div className="workspace-empty">
+                <span className="workspace-empty-icon">
+                  <BookOpen size={24} aria-hidden="true" />
+                </span>
+                <h3>A home for everything you’re learning.</h3>
+                <p>
+                  Add your first subject. Notes, flashcards, and quizzes come next.
+                </p>
+                <button onClick={() => go("Subjects")}>
+                  <Plus size={16} aria-hidden="true" /> Add a subject
+                </button>
+              </div>
             )}
           </Section>
           <Section
@@ -1613,9 +1657,16 @@ function Overview({
           >
             <RecentNotes notes={recent} />
             {!s.notes.length && (
-              <p className="muted">
-                Add your first note to keep class material here.
-              </p>
+              <button className="first-note" onClick={() => go("Notes")}>
+                <span className="note-icon">
+                  <NotebookPen size={20} aria-hidden="true" />
+                </span>
+                <span>
+                  <strong>Start with a blank page</strong>
+                  <small>Your class notes, ready for the next study session.</small>
+                </span>
+                <Plus size={18} aria-hidden="true" />
+              </button>
             )}
           </Section>
         </div>
