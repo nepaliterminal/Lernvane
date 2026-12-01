@@ -114,7 +114,7 @@ export function mutateWallet(store, account, body, now, verifiedPlan = "free") {
     validId(id);
     return store.change(account, null, (s) => {
       if (action === "focus-start") {
-        if (![15, 25, 50].includes(minutes))
+        if (![10, 15, 25, 50].includes(minutes))
           throw new WalletError("Choose a supported focus duration.");
         if (s.focus?.id === id) return false;
         s.focus = { id, minutes, ready: now + minutes * 60000 };
