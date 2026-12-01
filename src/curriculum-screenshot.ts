@@ -6,6 +6,7 @@ export async function readCurriculumScreenshot(
   file: File,
   signal: AbortSignal,
   progress: (message: string) => void,
+  noun = "screenshot",
 ) {
   const invalid = photoError(file);
   if (invalid) throw Error(invalid);
@@ -17,7 +18,7 @@ export async function readCurriculumScreenshot(
     () =>
       controller.abort(
         Error(
-          "Reading took too long. Crop to one clear screenshot and try again.",
+          `Reading took too long. Crop to one clear ${noun} and try again.`,
         ),
       ),
     120000,
@@ -44,11 +45,11 @@ export async function readCurriculumScreenshot(
         workerBlobURL: false,
         errorHandler: () =>
           controller.abort(
-            Error("Could not read this screenshot. Try a clearer PNG or JPEG."),
+            Error(`Could not read this ${noun}. Try a clearer PNG or JPEG.`),
           ),
         logger: ({ status, progress: amount }) => {
           if (!controller.signal.aborted && status === "recognizing text")
-            progress(`Reading screenshot: ${Math.round(amount * 100)}%`);
+            progress(`Reading ${noun}: ${Math.round(amount * 100)}%`);
         },
       });
       controller.signal.throwIfAborted();
@@ -58,7 +59,7 @@ export async function readCurriculumScreenshot(
       const text = data.text.trim();
       if (!text)
         throw Error(
-          "No printed English text found. Try a clearer screenshot or paste the text instead.",
+          `No printed English text found. Try a clearer ${noun} or paste the text instead.`,
         );
       if (text.length > 40000)
         throw Error(

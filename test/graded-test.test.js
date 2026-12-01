@@ -1,0 +1,200 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  aiPracticeNotes,
+  gradedMistakes,
+  mistakeCards,
+  parseGradedTest,
+  practiceQuiz,
+  suggestUnit,
+} from "../src/gradedTest.ts";
+import { invalidBackupSection } from "../src/backup-schema.js";
+
+const page = `Unit 4 Quiz: Fractions
+Score: 6/10
+1. What is 2/3 of 12? ✓
+Answer: 8
+2. Simplify 6/8 ✗
+Answer: 3/5
+Correct: 3/4
+3. Which fraction is greater?
+a) 1/2
+b) 2/5
+c) 3/10
+Answer: B  X
+4) Define numerator -1 pt
+Answer: bottom number
+→ the top number of a fraction
+5. Solve for x: x + 2 = 5
+Answer: 3`;
+
+test("graded test text yields numbered questions, answers and teacher marks", () => {
+  const t = parseGradedTest(page);
+  assert.equal(t.title, "Unit 4 Quiz: Fractions");
+  assert.deepEqual(t.score, { earned: 6, total: 10 });
+  assert.deepEqual(
+    t.items.map((i) => [i.number, i.wrong]),
+    [
+      [1, false],
+      [2, true],
+      [3, true],
+      [4, true],
+      [5, null],
+    ],
+  );
+  assert.equal(t.items[1].prompt, "Simplify 6/8");
+  assert.equal(t.items[1].correctAnswer, "3/4");
+  assert.deepEqual(t.items[2].options, ["1/2", "2/5", "3/10"]);
+  assert.equal(t.items[2].studentAnswer, "2/5");
+  assert.equal(t.items[3].prompt, "Define numerator");
+  assert.equal(t.items[3].correctAnswer, "the top number of a fraction");
+});
+
+test("variables and multiplication signs are not mistaken for wrong marks", () => {
+  const t = parseGradedTest(
+    "1. Solve 3 × 4 for x\nAnswer: 12\n2. Find x in 2x = 8\nAnswer: 4",
+  );
+  assert.deepEqual(
+    t.items.map((i) => i.wrong),
+    [null, null],
+  );
+});
+
+test("a differing correction marks an unmarked answer wrong", () => {
+  const t = parseGradedTest(
+    "1. Capital of France\nAnswer: Lyon\nCorrect answer: Paris\n2. 2+2\nAnswer: 4\nCorrect: 4",
+  );
+  assert.deepEqual(
+    t.items.map((i) => i.wrong),
+    [true, false],
+  );
+});
+
+test("questions are filed under the unit sharing their vocabulary", () => {
+  const units = [
+    {
+      id: "a",
+      title: "Fractions and decimals",
+      detail: "Simplify and compare fractions",
+    },
+    { id: "b", title: "Angles and triangles", detail: "" },
+  ];
+  assert.equal(
+    suggestUnit("Simplify 6/8 to a fraction in lowest terms", units),
+    "a",
+  );
+  assert.equal(suggestUnit("Measure the triangle's missing angle", units), "b");
+  assert.equal(suggestUnit("Unrelated words", units, "fallback"), "fallback");
+});
+
+test("filed mistakes keep unit and student answer, survive backup validation and build practice", () => {
+  let n = 0;
+  const id = () => "id" + n++;
+  const items = parseGradedTest(page).items.filter((i) => i.wrong);
+  const mistakes = gradedMistakes(
+    items.map((i) => ({
+      ...i,
+      correctAnswer: i.correctAnswer || "1/2",
+      unit: "Fractions",
+    })),
+    "math",
+    "Unit 4 Quiz",
+    id,
+  );
+  assert.equal(mistakes.length, 3);
+  assert.equal(mistakes[0].unit, "Fractions");
+  assert.equal(mistakes[0].studentAnswer, "3/5");
+  assert.equal(mistakes[0].source, "Unit 4 Quiz");
+  assert.ok(!mistakes[0].options);
+  assert.deepEqual(mistakes[1].options, ["1/2", "2/5", "3/10"]);
+  assert.equal(
+    invalidBackupSection({
+      name: "x",
+      theme: "light",
+      goal: 60,
+      subjects: [],
+      notes: [],
+      cards: [],
+      quizzes: [],
+      attempts: [],
+      assignments: [],
+      grades: [],
+      mistakes,
+      sessions: [],
+      plans: [],
+      guides: [],
+    }),
+    undefined,
+  );
+
+  const quiz = practiceQuiz(mistakes, [], "Unit 4 Quiz", id);
+  assert.equal(quiz.title, "Fix-it: Unit 4 Quiz");
+  assert.equal(quiz.questions.length, 3);
+  for (const q of quiz.questions) {
+    const m = mistakes.find((x) => x.question === q.prompt);
+    assert.equal(q.options[q.answer], m.answer);
+    assert.ok(q.options.length >= 3);
+  }
+  const library = [
+    {
+      title: "Simplify fractions",
+      lesson: "Divide numerator and denominator",
+      questions: [
+        {
+          id: "l1",
+          prompt: "Simplify 4/8",
+          options: ["1/2", "2/3"],
+          answer: 0,
+          explanation: "",
+          topic: "Simplify",
+        },
+      ],
+    },
+    {
+      title: "Plate tectonics",
+      lesson: "Earth crust",
+      questions: [
+        {
+          id: "l2",
+          prompt: "Crust?",
+          options: ["a", "b"],
+          answer: 0,
+          explanation: "",
+          topic: "Earth",
+        },
+      ],
+    },
+  ];
+  const prompts = practiceQuiz(
+    mistakes,
+    library,
+    "Unit 4 Quiz",
+    id,
+  ).questions.map((q) => q.prompt);
+  assert.ok(prompts.includes("Simplify 4/8"));
+  assert.ok(!prompts.includes("Crust?"));
+
+  const cards = mistakeCards(mistakes, "2026-12-01", id);
+  assert.deepEqual(
+    [cards[0].front, cards[0].back, cards[0].due],
+    ["Simplify 6/8", "3/4", "2026-12-01"],
+  );
+  assert.match(aiPracticeNotes(mistakes), /Student's wrong answer: 3\/5/);
+});
+
+test("a lone open-ended mistake has no retake quiz without distractors", () => {
+  const mistakes = [
+    {
+      id: "x",
+      subject: "s",
+      question: "Q",
+      answer: "A",
+      explanation: "",
+      resolved: false,
+    },
+  ];
+  assert.equal(
+    practiceQuiz(mistakes, [], "T", () => "y"),
+    null,
+  );
+});
