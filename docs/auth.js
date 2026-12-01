@@ -104,7 +104,7 @@ export async function mountAuth(document, {
         const workspaceModule = await loadWorkspace();
         if (uid === user.uid) workspaceModule?.setBillingUser?.(user);
       } catch {
-        status.textContent = 'Could not load Cramly. Reload the page to try again.';
+        status.textContent = 'Could not load Lernvane. Reload the page to try again.';
         return;
       }
       if (uid !== user.uid) return;

@@ -40,7 +40,7 @@ export default function FocusRoom({
       >
         <div className="room-frame">
           <header>
-            <span>CRAMLY PRO · FOCUS ROOM</span>
+            <span>LERNVANE PRO · FOCUS ROOM</span>
             <button onClick={() => dialog.current?.close()}>
               <X size={16} aria-hidden="true" /> Leave room
             </button>

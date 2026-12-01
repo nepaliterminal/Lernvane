@@ -17,4 +17,6 @@ service-account*.json
 *firebase-adminsdk*.json
 cramly-unlock-codes*.csv
 cramly-backup*.json
+lernvane-unlock-codes*.csv
+lernvane-backup*.json
 .DS_Store

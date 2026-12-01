@@ -8,13 +8,13 @@ import { verifiedPlan } from "./entitlements.js";
 import { privateHeaders, sessions } from "./security.js";
 
 export const aiBodyLimit = 512 * 1024;
-const unavailable = "Cramly AI is unavailable right now. Please try again later.";
-const identityPrompt = "You are Cramly AI, a study assistant. Refer to yourself as Cramly AI.";
+const unavailable = "Lernvane AI is unavailable right now. Please try again later.";
+const identityPrompt = "You are Lernvane AI, a study assistant. Refer to yourself as Lernvane AI.";
 const outputLimits = { quiz: 4096, tutor: 2048, writing: 3072 };
 const quotaErrors = {
-  daily: "Daily Cramly AI limit reached. It resets at midnight UTC.",
-  burst: "Too many Cramly AI requests. Try again in a minute.",
-  budget: "Cramly AI has reached this month’s shared capacity. Local generation is still available.",
+  daily: "Daily Lernvane AI limit reached. It resets at midnight UTC.",
+  burst: "Too many Lernvane AI requests. Try again in a minute.",
+  budget: "Lernvane AI has reached this month’s shared capacity. Local generation is still available.",
 };
 const json = (data, status = 200) =>
   Response.json(data, { status, headers: privateHeaders() });
@@ -37,9 +37,9 @@ export async function handleAI(request, env = process.env, deps = {}) {
   if (
     request.headers.get("origin") !== new URL(request.url).origin ||
     request.headers.get("sec-fetch-site") === "cross-site"
-  ) return json({ error: "Use Cramly to access AI." }, 403);
+  ) return json({ error: "Use Lernvane to access AI." }, 403);
   const session = await sessions(request, env);
-  if (!session.site) return json({ error: "Sign in to Cramly to use AI." }, 403);
+  if (!session.site) return json({ error: "Sign in to Lernvane to use AI." }, 403);
 
   let body;
   try {
@@ -87,9 +87,9 @@ export async function handleAI(request, env = process.env, deps = {}) {
     if (kind === "usage") return json({ remaining: await store.remaining(account, plan) });
 
     const limit = AI_LIMITS[plan][bucket];
-    if (limit === 0) return json({ error: "This tool requires Cramly Pro." }, 403);
+    if (limit === 0) return json({ error: "This tool requires Lernvane Pro." }, 403);
     if (kind === "teacher-practice" && plan !== "max")
-      return json({ error: "This tool requires Cramly Max." }, 403);
+      return json({ error: "This tool requires Lernvane Max." }, 403);
 
     const items = plan === "free" ? 8 : 20;
     const prompt = bucket === "quiz"

@@ -36,7 +36,7 @@ export function dailyReminder(time: string, now = new Date()) {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Cramly//Max study plan//EN",
+    "PRODID:-//Lernvane//Max study plan//EN",
     "BEGIN:VEVENT",
     "UID:daily-study-reminder@cramly",
     "DTSTAMP:" +
@@ -48,7 +48,7 @@ export function dailyReminder(time: string, now = new Date()) {
     "DURATION:PT5M",
     "RRULE:FREQ=DAILY",
     "TRANSP:TRANSPARENT",
-    "SUMMARY:Open your Cramly daily study plan",
+    "SUMMARY:Open your Lernvane daily study plan",
     "BEGIN:VALARM",
     "ACTION:DISPLAY",
     "TRIGGER:PT0M",

@@ -77,7 +77,7 @@ export function plannerCalendar(
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Cramly//Planner//EN",
+    "PRODID:-//Lernvane//Planner//EN",
     ...lines,
     "END:VCALENDAR",
     "",

@@ -334,7 +334,7 @@ function ProGate({
       <Lock size={26} />
       <h3>{title}</h3>
       <p>
-        Cramly Pro includes personalized practice, detailed insights and study
+        Lernvane Pro includes personalized practice, detailed insights and study
         planning.
       </p>
       <button className="primary" onClick={() => go("Plans")}>
@@ -715,7 +715,7 @@ function App() {
     if (aiUsage?.key === identity.key) return aiUsage.remaining[aiBucket(kind)];
   }
   async function runAI(kind: string, context: string, message: string) {
-    if (!pro && kind !== "tutor" && kind !== "curriculum-coach") throw Error("This tool requires Cramly Pro.");
+    if (!pro && kind !== "tutor" && kind !== "curriculum-coach") throw Error("This tool requires Lernvane Pro.");
     try {
       const result = await priority(pro, async () =>
         textAI(kind, context, message, settings,
@@ -905,7 +905,7 @@ function App() {
   }
   const maxProps = max && billingUser ? {s, set, restoreBackup, subject, settings, runAI, makeSet, notify, go, toolExit, user: billingUser} : null;
   const views: Record<string, React.ReactNode> = {
-    "Max desk": maxProps ? <MaxDesk {...maxProps} /> : <button onClick={() => go("Plans")}>Explore Cramly Max</button>,
+    "Max desk": maxProps ? <MaxDesk {...maxProps} /> : <button onClick={() => go("Plans")}>Explore Lernvane Max</button>,
     Overview: (
       <Overview
         openStep={(page, day) => {
@@ -1050,7 +1050,7 @@ function App() {
             <span className="brand-icon">
               <BookOpen size={22} />
             </span>
-            Cramly<span className="brand-dot">.</span>
+            Lernvane<span className="brand-dot">.</span>
             {pro && <span className="pro-brand-seal">{max ? "Max" : "Pro"}</span>}
           </a>
           <div className="mobile-tools-heading">
@@ -1086,7 +1086,7 @@ function App() {
           </nav>
           <div className="sidebar-bottom">
             <div className="upgrade-card">
-              <span className="tiny-caps">{max ? "Cramly Max" : "Cramly Pro"}</span>
+              <span className="tiny-caps">{max ? "Lernvane Max" : "Lernvane Pro"}</span>
               <h3>
                 {pro ? "Your study desk" : "Practice for your next exam."}
               </h3>
@@ -1174,11 +1174,11 @@ function App() {
               </button>
               <button
                 className="mobile-brand"
-                aria-label="Cramly home"
+                aria-label="Lernvane home"
                 onClick={() => go("Overview")}
               >
                 <BookOpen size={22} aria-hidden="true" />
-                Cramly<span>.</span>
+                Lernvane<span>.</span>
               </button>
               <span className="crumb">
                 My workspace <span>/</span> <strong>{page}</strong>
@@ -1216,7 +1216,7 @@ function App() {
                 <p className="eyebrow">
                   {page === "Overview"
                     ? "Today’s study plan"
-                    : "Cramly workspace"}
+                    : "Lernvane workspace"}
                 </p>
                 <h1>
                   {page === "Overview" ? (
@@ -1325,7 +1325,7 @@ function App() {
             </div>
           </main>
           <footer>
-            Cramly study workspace.
+            Lernvane study workspace.
             <span>{ctx.saveLabel}</span>
           </footer>
           <nav className="mobile-nav" aria-label="Main navigation">
@@ -2422,7 +2422,7 @@ function Notes({ initialId }: { initialId: string }) {
               {note.body.length.toLocaleString()} characters ·{" "}
               {settings.provider === "offline"
                 ? "Local generation keeps your notes on this device."
-                : "Cramly AI can send up to 60,000 characters to an external AI service."}
+                : "Lernvane AI can send up to 60,000 characters to an external AI service."}
             </p>
           </section>
         ) : (
@@ -2437,16 +2437,16 @@ function Notes({ initialId }: { initialId: string }) {
   );
 }
 function settingsLabel(settings: AISettings) {
-  return settings.provider === "offline" ? "Local" : "Cramly AI";
+  return settings.provider === "offline" ? "Local" : "Lernvane AI";
 }
-function TypingIndicator({ label = "Cramly is typing" }: { label?: string }) {
+function TypingIndicator({ label = "Lernvane is typing" }: { label?: string }) {
   return (
     <div
       className="chat-message assistant typing-indicator"
       role="status"
       aria-label={label}
     >
-      <strong aria-hidden="true">Cramly</strong>
+      <strong aria-hidden="true">Lernvane</strong>
       <span className="typing-dots" aria-hidden="true">
         <span />
         <span />
@@ -2534,7 +2534,7 @@ function Studio() {
           setChat((c) => [
             ...c,
             { role: "You", text: message },
-            { role: "Cramly", text: answer },
+            { role: "Lernvane", text: answer },
           ]);
           setMessage("");
         } else {
@@ -2615,8 +2615,8 @@ function Studio() {
               </label>
               <p className="muted small">
                 {settings.provider === "offline"
-                  ? "Turn on Cramly AI in Settings to use this tool."
-                  : "Cramly AI sends submitted notes and messages to an external AI service. Check AI answers against your sources."}
+                  ? "Turn on Lernvane AI in Settings to use this tool."
+                  : "Lernvane AI sends submitted notes and messages to an external AI service. Check AI answers against your sources."}
               </p>
               {tool === "tutor" && (
                 <div className="chat-log" aria-live="polite" ref={chatLog}>
@@ -2719,7 +2719,7 @@ function Studio() {
                 </div>
               )}
               {busy && tool !== "tutor" && (
-                <TypingIndicator label="Cramly is preparing your response" />
+                <TypingIndicator label="Lernvane is preparing your response" />
               )}
             </>
           ) : (
@@ -2911,7 +2911,7 @@ function Plans({
     try {
       if (isPro(access))
         throw Error("Pro is already active. Keep your code for renewal.");
-      if (!code.trim().startsWith("CRAMLY-PRO-"))
+      if (!/^(?:LERNVANE|CRAMLY)-PRO-/.test(code.trim()))
         throw Error("Enter a Pro unlock code from the site owner.");
       const result = await securityRequest("redeem", { code: code.trim() });
       setAccess(result.access);
@@ -3001,7 +3001,7 @@ function Plans({
         </section>
         <section className="pricing-card pro-price">
           <Tag color="peach">A more personal way to learn</Tag>
-          <h2>Cramly Pro</h2>
+          <h2>Lernvane Pro</h2>
           <div className="price">
             $5.99<span>/ month</span>
           </div>
@@ -3048,27 +3048,27 @@ function Plans({
         </section>
         <section className="pricing-card max-price">
           <span className="tiny-caps">Black &amp; gold edition</span>
-          <h2>Cramly Max</h2>
+          <h2>Lernvane Max</h2>
           <div className="price">$11.99<span>/ month</span></div>
-          <p>Keep asking, keep practicing. Your tutor and quizzes have no daily Cramly cap.</p>
+          <p>Keep asking, keep practicing. Your tutor and quizzes have no daily Lernvane cap.</p>
           <button className="primary wide" onClick={() => bill("max")}
             disabled={busy || billingLoading || !billingEnabled || (!maxCheckout && !max)}>
             {!billingEnabled || (!maxCheckout && !max) ? "Max checkout unavailable" : billingLoading ? "Checking subscription…" : managed ? max ? "Manage Max subscription" : "Change plan in Stripe" : signedIn ? "Subscribe to Max" : "Sign in for Max"}
           </button>
           <p className="small">{isTrialLink() ? "First subscription: 7 days free, then $11.99/month. Card required. Cancel in Plans before the trial ends to avoid a charge." : "$11.99 billed monthly starting at checkout. Cancel in Plans."}</p>
           <strong>Everything in Pro, plus:</strong>
-          <ul>{["No fixed daily AI cap", "Double crams on study rewards", "Black and gold Max desk and badge", "Early access to new Max tools", "Priority support from the Cramly owner"].map(f => <li key={f}><Check size={15}/>{f}</li>)}</ul>
+          <ul>{["No fixed daily AI cap", "Double crams on study rewards", "Black and gold Max desk and badge", "Early access to new Max tools", "Priority support from the Lernvane owner"].map(f => <li key={f}><Check size={15}/>{f}</li>)}</ul>
         </section>
       </div>
       <div className="grid-two">
         <Section title="Already have an access code?">
           <form onSubmit={unlock}>
             <label className="field">
-              Your Cramly code
+              Your Lernvane code
               <input
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                placeholder="CRAMLY-…"
+                placeholder="LERNVANE-…"
                 autoComplete="off"
                 autoCapitalize="characters"
                 required
@@ -3152,7 +3152,7 @@ function Preferences({
         throw Error("Choose a backup under 20 MB.");
       const parsed = JSON.parse(await file.text());
       if (!validState(parsed))
-        throw Error("This is not a Cramly workspace backup.");
+        throw Error("This is not a Lernvane workspace backup.");
       const invalid = invalidBackupSection(parsed);
       if (invalid)
         throw Error(
@@ -3216,7 +3216,7 @@ function Preferences({
         </div>
         <p className="muted small">
           The starter workspace includes sample Biology, Mathematics and
-          Literature content. Delete or replace it as you make Cramly your own.
+          Literature content. Delete or replace it as you make Lernvane your own.
         </p>
       </Section>
       <Section title="AI, on your terms">
@@ -3231,9 +3231,9 @@ function Preferences({
           Generate study sets locally
         </label>
         <p className="muted">
-          Cramly AI sends submitted material to an external AI service.
+          Lernvane AI sends submitted material to an external AI service.
           Local generation uses rules and keeps your notes on this device.
-          Tutoring and other AI tools require Cramly AI.
+          Tutoring and other AI tools require Lernvane AI.
         </p>
       </Section>
       <Section title="Your work stays yours">
@@ -3246,7 +3246,7 @@ function Preferences({
           <button
             onClick={() =>
               saveFile(
-                "cramly-backup-" + today() + ".json",
+                "lernvane-backup-" + today() + ".json",
                 JSON.stringify(withoutTimer(withSessionIds(s, uid)), null, 2),
                 "application/json",
               )
@@ -3275,16 +3275,16 @@ function Preferences({
           Pro tools. Backups do not include saved paid results, API keys, or Pro
           access codes.
         </p>
-        <a href="/index.html">Open classic Cramly</a>
+        <a href="/index.html">Open classic Lernvane</a>
       </Section>
-      <Section title="Add Cramly to your iPhone">
+      <Section title="Add Lernvane to your iPhone">
         <ol className="install-steps">
-          <li>Open Cramly in Safari.</li>
+          <li>Open Lernvane in Safari.</li>
           <li>Tap Share, then “Add to Home Screen”.</li>
           <li>Tap Add. Your study space is one tap away.</li>
         </ol>
         <p className="muted small">
-          An internet connection is needed to load Cramly and use cloud tools.
+          An internet connection is needed to load Lernvane and use cloud tools.
           Offline installation is not supported.
         </p>
       </Section>
@@ -3452,7 +3452,7 @@ function Flashcards() {
             onClick={() =>
               pro
                 ? saveFile(
-                    "cramly-cards.csv",
+                    "lernvane-cards.csv",
                     exportCSV(
                       s.cards.filter(
                         (c) => subject === "all" || c.subject === subject,
@@ -4575,7 +4575,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                   "No unfinished items from today onward for this subject selection.",
                 );
               saveFile(
-                "cramly-planner.ics",
+                "lernvane-planner.ics",
                 calendar,
                 "text/calendar;charset=utf-8",
               );
@@ -4762,7 +4762,7 @@ function Focus() {
           </select>
         </label>
         <p className="muted small">
-          You can close Cramly. Reopen this workspace on the same device to pick
+          You can close Lernvane. Reopen this workspace on the same device to pick
           up your timer or see your completed session.
         </p>
       </section>

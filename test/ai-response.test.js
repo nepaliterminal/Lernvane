@@ -95,10 +95,10 @@ test("AI replies, quota errors and usage remain intact", async () => {
   await assert.rejects(
     requestCramlyAI(request, undefined, async () =>
       Response.json(
-        { error: "Daily Cramly AI limit reached." },
+        { error: "Daily Lernvane AI limit reached." },
         { status: 429 },
       ),
     ),
-    /Daily Cramly AI limit reached/,
+    /Daily Lernvane AI limit reached/,
   );
 });

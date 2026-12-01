@@ -20,7 +20,7 @@ export async function requireMax(request, env = process.env, deps = {}) {
     request.headers.get("origin") !== new URL(request.url).origin ||
     request.headers.get("sec-fetch-site") === "cross-site"
   )
-    return deny("Use Cramly to access Max tools.", 403);
+    return deny("Use Lernvane to access Max tools.", 403);
   if (!(await sessions(request, env)).site)
     return deny("Website sign-in required.", 401);
   let account;
@@ -44,7 +44,7 @@ export async function requireMax(request, env = process.env, deps = {}) {
       (await verifiedPlan(request, account, env, deps.stripe, store)) === "max"
     )
       return { account };
-    return deny("An active Cramly Max subscription is required.", 403);
+    return deny("An active Lernvane Max subscription is required.", 403);
   } catch {
     return deny("Could not verify Max access. Try again shortly.", 503);
   }

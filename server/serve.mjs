@@ -56,5 +56,5 @@ const server = createServer(async (incoming, outgoing) => {
   }
 });
 server.listen(port, "0.0.0.0", () =>
-  console.log("Protected Cramly server ready on port " + server.address().port),
+  console.log("Protected Lernvane server ready on port " + server.address().port),
 );

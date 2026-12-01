@@ -21,7 +21,7 @@ export default function ExamCountdowns({
       className="panel exam-countdowns"
       aria-labelledby="exam-countdowns-title"
     >
-      <p className="tiny-caps">Cramly Pro · Revision planner</p>
+      <p className="tiny-caps">Lernvane Pro · Revision planner</p>
       <h2 id="exam-countdowns-title">Exam countdown</h2>
       {exams.length ? (
         <>

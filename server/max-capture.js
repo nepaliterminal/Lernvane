@@ -113,7 +113,7 @@ export async function handleCapture(request, env = process.env, deps = {}) {
       return json(
         {
           error:
-            "Cramly could not read this source. Try a public lesson, a different recording or a transcript.",
+            "Lernvane could not read this source. Try a public lesson, a different recording or a transcript.",
         },
         422,
       );

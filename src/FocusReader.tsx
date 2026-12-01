@@ -34,7 +34,7 @@ function ReadingView({ note, close }: { note: Note; close: () => void }) {
       <div className="reader-shell">
         <header className="reader-header">
           <div>
-            <p className="tiny-caps">Cramly Pro · Focus reader</p>
+            <p className="tiny-caps">Lernvane Pro · Focus reader</p>
             <h2 id="reader-title">{note.title.trim() || "Untitled note"}</h2>
           </div>
           <button

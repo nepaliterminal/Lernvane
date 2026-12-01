@@ -52,7 +52,7 @@ function Conversation({ user }: Pick<MaxToolProps, "user">) {
     <section className="panel">
       <h2>Priority support</h2>
       <p>
-        Your request goes to the Cramly owner. Check here for their reply. Don’t
+        Your request goes to the Lernvane owner. Check here for their reply. Don’t
         include passwords, card details or private study notes.
       </p>
       <button disabled={busy} onClick={() => refresh((v) => v + 1)}>

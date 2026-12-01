@@ -145,7 +145,7 @@ export default function Admin() {
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "cramly-unlock-codes.csv";
+    a.download = "lernvane-unlock-codes.csv";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     setNotice("Codes downloaded. Keep the file private.");
@@ -158,7 +158,7 @@ export default function Admin() {
           <span className="brand-icon">
             <BookOpen size={22} />
           </span>
-          Cramly<span className="brand-dot">.</span>
+          Lernvane<span className="brand-dot">.</span>
         </a>
         <span className="tag sage">
           <ShieldCheck size={14} /> Owner workspace
@@ -404,7 +404,7 @@ export default function Admin() {
               </p>
               <div className="row admin-actions">
                 <a className="text-link" href="/index.html">
-                  Open classic Cramly <ArrowUpRight size={15} />
+                  Open classic Lernvane <ArrowUpRight size={15} />
                 </a>
                 <button
                   onClick={() =>
@@ -421,7 +421,7 @@ export default function Admin() {
       </main>
       <footer>
         Made for your next lightbulb moment.
-        <span>Server-verified access · Cramly owner workspace</span>
+        <span>Server-verified access · Lernvane owner workspace</span>
       </footer>
     </div>
   );

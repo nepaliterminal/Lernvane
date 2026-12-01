@@ -79,7 +79,7 @@ export function Transcript({
               }
             }}
           >
-            {busy ? "Summarizing…" : "Summarize with Cramly AI"}
+            {busy ? "Summarizing…" : "Summarize with Lernvane AI"}
           </button>
         )}
       </div>

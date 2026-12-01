@@ -42,7 +42,7 @@ export default function RecallPractice({
         <section className="recall-intro" aria-labelledby="recall-title">
           <div>
             <span className="recall-label">
-              <RotateCcw size={15} aria-hidden="true" /> Cramly Pro
+              <RotateCcw size={15} aria-hidden="true" /> Lernvane Pro
             </span>
             <h2 id="recall-title" ref={heading} tabIndex={-1}>
               Mistake recall

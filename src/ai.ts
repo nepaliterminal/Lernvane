@@ -50,7 +50,7 @@ export async function textAI(
   token?: string,
 ) {
   if (settings.provider === "offline")
-    throw Error("Turn on Cramly AI in Settings to use this tool.");
+    throw Error("Turn on Lernvane AI in Settings to use this tool.");
   const { text } = await requestCramlyAI({
     kind,
     context: context.slice(0, 60000),

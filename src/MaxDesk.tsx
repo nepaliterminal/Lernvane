@@ -27,9 +27,9 @@ export default function MaxDesk(props: MaxToolProps) {
   return (
     <>
       <section className="max-intro">
-        <span className="tiny-caps">Cramly Max</span>
+        <span className="tiny-caps">Lernvane Max</span>
         <h2>Your Max study desk</h2>
-        <p>No daily Cramly AI cap. Earn double crams when you study.</p>
+        <p>No daily Lernvane AI cap. Earn double crams when you study.</p>
         <button onClick={() => props.go("AI studio")}>Open AI studio</button>
       </section>
       {features.length > 0 && (

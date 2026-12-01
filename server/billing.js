@@ -53,10 +53,10 @@ export async function handleBilling(request, env = process.env, deps = {}) {
     request.headers.get("origin") !== origin ||
     request.headers.get("sec-fetch-site") === "cross-site"
   )
-    return json({ error: "Use Cramly to manage billing." }, 403);
+    return json({ error: "Use Lernvane to manage billing." }, 403);
   const auth = await sessions(request, env);
   if (!auth.site)
-    return json({ error: "Sign in to Cramly first." }, 401);
+    return json({ error: "Sign in to Lernvane first." }, 401);
   const token = request.headers
     .get("authorization")
     ?.match(/^Bearer (\S{1,8192})$/)?.[1];
