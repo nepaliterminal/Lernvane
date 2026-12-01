@@ -1,0 +1,116 @@
+.class-pacing .quiz-battle {
+  gap: 1rem;
+}
+
+.battle-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 1rem 1.15rem;
+  border-radius: var(--radius);
+  color: var(--hero-ink);
+  background: var(--hero);
+}
+
+.battle-banner svg {
+  flex: none;
+}
+
+.battle-banner h2 {
+  margin: 0.25rem 0;
+  font-size: 1.5rem;
+}
+
+.battle-banner .tiny-caps {
+  color: inherit;
+}
+
+.quiz-battle button {
+  justify-self: start;
+}
+
+.battle-setup,
+.battle-round,
+.battle-leaderboard,
+.battle-leaderboard ol {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+}
+
+.battle-setup label {
+  max-width: 27rem;
+}
+
+.battle-progress,
+.battle-leaderboard li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.battle-progress [role="timer"],
+.battle-leader {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  font-weight: 650;
+}
+
+.battle-round fieldset {
+  display: grid;
+  min-width: 0;
+  gap: 0.45rem;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.battle-round legend {
+  margin: 0 0 0.6rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.class-pacing .battle-round label,
+.battle-leaderboard li {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+
+.class-pacing .battle-round label {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.class-pacing .battle-round input {
+  width: auto;
+  margin: 0;
+}
+
+.battle-round label:has(:checked),
+.battle-leaderboard .battle-you {
+  border-color: var(--accent);
+}
+
+.battle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.battle-leaderboard h3 {
+  margin: 0;
+}
+
+.battle-leaderboard ol {
+  list-style: none;
+  padding: 0;
+}

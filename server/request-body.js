@@ -2,12 +2,14 @@ import { aiBodyLimit } from "./ai.js";
 import { BACKUP_REQUEST_BYTES } from "../src/max/cloud-history/snapshot.js";
 import { groupBodyLimit } from "./study-groups.js";
 import { pacingBodyLimit } from "./class-pacing.js";
+import { battleBodyLimit } from "./quiz-battle.js";
 
 const limits = new Map([
   ["/api/ai", aiBodyLimit],
   ["/api/crams-webhook", 256 * 1024],
   ["/api/study-groups", groupBodyLimit],
   ["/api/class-pacing", pacingBodyLimit],
+  ["/api/quiz-battle", battleBodyLimit],
   ["/api/cloud-history", BACKUP_REQUEST_BYTES],
 ]);
 
