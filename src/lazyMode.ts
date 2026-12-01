@@ -28,7 +28,7 @@ export type LazyStep = {
   kind: "mistakes" | "cards" | "topic";
   title: string;
   minutes: number;
-  items: { prompt: string; answer: string }[];
+  items: { prompt: string; answer: string; options?: string[] }[];
   noteId?: string;
 };
 
@@ -175,6 +175,7 @@ export function lazyPlan(state: LazyState, today: string) {
       items: mistakes.map((mistake) => ({
         prompt: mistake.question,
         answer: mistake.answer,
+        options: mistake.options?.length ? mistake.options : undefined,
       })),
     });
   if (cards.length)

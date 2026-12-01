@@ -126,6 +126,12 @@
 .lazy-steps li li + li {
   margin-top: 4px;
 }
+.lazy-steps .lazy-options {
+  margin: 4px 0;
+  padding-left: 20px;
+  list-style: upper-alpha;
+  color: var(--text-muted);
+}
 .lazy-steps details {
   color: var(--text-muted);
 }

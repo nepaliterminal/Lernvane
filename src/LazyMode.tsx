@@ -204,10 +204,25 @@ export default function LazyMode({
                       <ul>
                         {step.items.map((item, i) => (
                           <li key={i}>
-                            <details>
-                              <summary>{item.prompt}</summary>
-                              {item.answer}
-                            </details>
+                            {item.options ? (
+                              <>
+                                <span>{item.prompt}</span>
+                                <ol className="lazy-options">
+                                  {item.options.map((option, j) => (
+                                    <li key={j}>{option}</li>
+                                  ))}
+                                </ol>
+                                <details>
+                                  <summary>Show answer</summary>
+                                  {item.answer}
+                                </details>
+                              </>
+                            ) : (
+                              <details>
+                                <summary>{item.prompt}</summary>
+                                {item.answer}
+                              </details>
+                            )}
                           </li>
                         ))}
                       </ul>

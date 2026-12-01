@@ -260,3 +260,18 @@ test("revision entries named after an exam do not count as the test", () => {
   };
   assert.equal(nextLazyTest(state, "2026-12-01").date, "2026-12-10");
 });
+
+test("missed multiple-choice questions keep their choices", () => {
+  const state = {
+    ...blank,
+    subjects: [math],
+    mistakes: [
+      miss("m1", "math", { options: ["1/2", "2/3", "3/4"] }),
+      miss("m2", "math"),
+    ],
+  };
+  const [step] = lazyPlan(state, today).steps;
+  const item = (prompt) => step.items.find((x) => x.prompt === prompt);
+  assert.deepEqual(item("m1?").options, ["1/2", "2/3", "3/4"]);
+  assert.equal(item("m2?").options, undefined);
+});
