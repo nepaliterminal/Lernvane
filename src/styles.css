@@ -3499,3 +3499,59 @@ button.cancel-subscription:hover:not(:disabled) {
   background: #912018;
   border-color: #912018;
 }
+.demo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 40px;
+  background: var(--sage);
+  color: var(--sage-text);
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.demo-banner p {
+  margin: 0;
+  max-width: 70ch;
+}
+.demo-banner strong {
+  color: var(--text);
+}
+.demo-banner-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.demo-banner-actions button,
+.demo-banner-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+.demo-banner-actions a.primary {
+  background: var(--primary-action);
+  border-color: var(--primary-action);
+  color: var(--primary-action-fg);
+}
+@media (max-width: 800px) {
+  .demo-banner {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px 16px;
+  }
+  .demo-banner-actions > * {
+    flex: 1;
+    justify-content: center;
+    min-height: 44px;
+  }
+}

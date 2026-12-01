@@ -100,7 +100,7 @@ test("Netlify dispatches private pages, assets and all release APIs behind the s
     (
       await post("/api/security", { action: "logout" }, admin)
     ).headers.getSetCookie().length,
-    2,
+    3,
   );
 
   for (const name of [

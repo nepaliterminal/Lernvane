@@ -1,6 +1,12 @@
 import { accountEntry } from "./account-entry.js";
 import { randomBytes } from "node:crypto";
-import { configuration, privateHeaders, sessions } from "./security.js";
+import {
+  configuration,
+  cookie,
+  privateHeaders,
+  sessions,
+  signToken,
+} from "./security.js";
 
 const installAssets = new Set([
   "/workspace/manifest.webmanifest",
@@ -8,6 +14,35 @@ const installAssets = new Set([
   "/workspace/icon-192.png",
   "/workspace/icon-512.png",
 ]);
+
+const demoHours = 4;
+// Demo visitors may load the workspace bundle only: no classic pages, admin or APIs.
+const demoAsset = (path) =>
+  /^\/workspace\/[A-Za-z0-9._/-]*$/.test(path) && !path.includes("..");
+const demoApiMessage =
+  "The demo runs only on this device. Create a free Lernvane account to use Lernvane AI, cloud backups and the crams wallet.";
+
+async function startDemo(request, env) {
+  const token = await signToken(
+    "demo",
+    { demo: true },
+    Date.now() + demoHours * 3600000,
+    env,
+  );
+  // A cross-site link does not send Strict cookies on redirects, so continue
+  // from this same-site page once the demo cookie is stored.
+  return new Response(
+    '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="0;url=/workspace/?demo"><title>Lernvane demo</title><a href="/workspace/?demo">Open the Lernvane demo workspace</a></html>',
+    {
+      headers: privateHeaders({
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Security-Policy":
+          "default-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+        "Set-Cookie": cookie(request, "demo", token, demoHours * 3600),
+      }),
+    },
+  );
+}
 
 const mobileAdminStyles = `
 @media (max-width: 760px) {
@@ -39,7 +74,7 @@ export function loginPage(admin = false, env = process.env, promo = false) {
 <link rel="manifest" href="/workspace/manifest.webmanifest" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="/workspace/icon-192.png">
 <link rel="icon" href="/workspace/icon.svg">
-<title>${admin ? "Admin sign-in" : "Welcome"} · Lernvane</title><style nonce="${nonce}">*{box-sizing:border-box}body{margin:0;background:#f3eee3;color:#312e28;font:16px/1.6 system-ui,sans-serif;min-height:100svh;display:grid;place-items:center;padding:24px}.card{width:100%;max-width:440px;background:#fffcf5;border:1px solid #ded8cc;border-radius:22px;padding:38px;box-shadow:0 18px 70px #594b2710}a{color:#a65035}.brand{font-size:25px;font-weight:750;text-decoration:none}.eyebrow{font-size:11px;letter-spacing:2px;color:#897b66;margin-top:32px}h1{font:34px/1.2 Georgia,serif;margin:12px 0}p{color:#746d60}label{display:block;font-size:14px}input,button{font:inherit;width:100%;border:1px solid #d8d1c3;border-radius:10px;padding:12px;margin-top:8px}input{background:#fffdf8}button{background:#a65035;color:white;cursor:pointer;border-color:#a65035;margin-top:20px}button:disabled{opacity:.6}#error{min-height:24px;color:#a23928;font-size:14px}.foot{font-size:12px;margin-top:24px}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #a65035;outline-offset:3px}@media(max-width:440px){.card{padding:28px}}button.secondary{background:transparent;color:inherit;margin-top:8px}${mobileAdminStyles}</style></head><body><main class="card"><a class="brand" href="/">Lernvane.</a>${admin ? `<div class="eyebrow">OWNER ACCESS</div><h1>Your workspace, behind the scenes.</h1><p>Sign in to generate Pro codes and manage access.</p><form><label for="password">Admin password</label><input id="password" type="password" name="password" autocomplete="current-password" required autofocus><button type="submit">Open admin dashboard</button><div id="error" role="status" aria-live="polite"></div></form><div class="foot"><a href="/">Back to studying</a></div><script nonce="${nonce}">const form=document.querySelector('form'),button=form.querySelector('button'),error=document.querySelector('#error');form.addEventListener('submit',async event=>{event.preventDefault();button.disabled=true;error.textContent='';try{const response=await fetch('/api/security',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'admin-login',password:form.password.value})});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not sign in.');form.password.value='';location.reload()}catch(e){error.textContent=e.message}finally{button.disabled=false}})</script>` : accountEntry(nonce, env, promo)}</main></body></html>`;
+<title>${admin ? "Admin sign-in" : "Welcome"} · Lernvane</title><style nonce="${nonce}">*{box-sizing:border-box}body{margin:0;background:#f3eee3;color:#312e28;font:16px/1.6 system-ui,sans-serif;min-height:100svh;display:grid;place-items:center;padding:24px}.card{width:100%;max-width:440px;background:#fffcf5;border:1px solid #ded8cc;border-radius:22px;padding:38px;box-shadow:0 18px 70px #594b2710}a{color:#a65035}.brand{font-size:25px;font-weight:750;text-decoration:none}.eyebrow{font-size:11px;letter-spacing:2px;color:#897b66;margin-top:32px}h1{font:34px/1.2 Georgia,serif;margin:12px 0}p{color:#746d60}label{display:block;font-size:14px}input,button{font:inherit;width:100%;border:1px solid #d8d1c3;border-radius:10px;padding:12px;margin-top:8px}input{background:#fffdf8}button{background:#a65035;color:white;cursor:pointer;border-color:#a65035;margin-top:20px}button:disabled{opacity:.6}#error{min-height:24px;color:#a23928;font-size:14px}.foot{font-size:12px;margin-top:24px}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #a65035;outline-offset:3px}@media(max-width:440px){.card{padding:28px}}button.secondary{background:transparent;color:inherit;margin-top:8px}.demo-entry{margin-top:24px;padding-top:20px;border-top:1px solid #ded8cc;font-size:14px}.demo-entry a{font-weight:650}${mobileAdminStyles}</style></head><body><main class="card"><a class="brand" href="/">Lernvane.</a>${admin ? `<div class="eyebrow">OWNER ACCESS</div><h1>Your workspace, behind the scenes.</h1><p>Sign in to generate Pro codes and manage access.</p><form><label for="password">Admin password</label><input id="password" type="password" name="password" autocomplete="current-password" required autofocus><button type="submit">Open admin dashboard</button><div id="error" role="status" aria-live="polite"></div></form><div class="foot"><a href="/">Back to studying</a></div><script nonce="${nonce}">const form=document.querySelector('form'),button=form.querySelector('button'),error=document.querySelector('#error');form.addEventListener('submit',async event=>{event.preventDefault();button.disabled=true;error.textContent='';try{const response=await fetch('/api/security',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'admin-login',password:form.password.value})});const result=await response.json();if(!response.ok)throw Error(result.error||'Could not sign in.');form.password.value='';location.reload()}catch(e){error.textContent=e.message}finally{button.disabled=false}})</script>` : accountEntry(nonce, env, promo) + '<p class="demo-entry">Just looking? <a href="/demo">Explore a sample workspace</a> with no account needed.</p>'}</main></body></html>`;
   return new Response(html, {
     headers: privateHeaders({
       "Content-Type": "text/html; charset=utf-8",
@@ -112,11 +147,25 @@ export async function protect(request, env = process.env) {
     installAssets.has(url.pathname)
   )
     return null;
+  if (
+    ["/demo", "/demo/"].includes(url.pathname) &&
+    ["GET", "HEAD"].includes(request.method)
+  )
+    return startDemo(request, env);
   const auth = await sessions(request, env);
   const adminPath =
     url.pathname === "/admin" || url.pathname.startsWith("/admin/");
   if (adminPath && !auth.admin) return loginPage(true);
   if (!auth.site) {
+    if (auth.demo && !adminPath) {
+      if (["GET", "HEAD"].includes(request.method) && demoAsset(url.pathname))
+        return null;
+      if (url.pathname.startsWith("/api/"))
+        return Response.json(
+          { error: demoApiMessage, code: "demo_sign_in_required" },
+          { status: 401, headers: privateHeaders() },
+        );
+    }
     if (
       url.pathname === "/" ||
       url.pathname === "/index.html" ||
