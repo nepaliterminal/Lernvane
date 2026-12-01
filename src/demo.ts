@@ -1,5 +1,6 @@
 import type { Attempt, Card, Question, State } from "./model";
 import { dateIn, initialState } from "./model";
+import { curriculumTopic } from "./curriculum";
 
 export const demoWorkspaceKey = "cramly:workspace:demo";
 
@@ -281,6 +282,13 @@ function curriculum(): NonNullable<State["curriculum"]> {
       { id: "demo-u4", title: "Cell communication and the cell cycle", detail: "Signal transduction, feedback, mitosis", quarter: 2, startWeek: 6, endWeek: 9 },
       { id: "demo-u5", title: "Heredity", detail: "Meiosis, Mendelian genetics", quarter: 3, startWeek: 1, endWeek: 4 },
     ],
+  };
+}
+
+export function demoBattle() {
+  return {
+    quiz: quizzes[0],
+    topic: curriculumTopic(curriculum(), dateIn(0)),
   };
 }
 

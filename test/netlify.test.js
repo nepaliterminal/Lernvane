@@ -114,6 +114,7 @@ test("Netlify dispatches private pages, assets and all release APIs behind the s
     "max-support",
     "max-capture",
     "study-groups",
+    "quiz-battle",
     "cloud-history",
   ]) {
     assert.equal((await post("/api/" + name, {})).status, 401, name);
