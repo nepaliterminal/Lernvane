@@ -460,10 +460,12 @@ function App() {
   });
   const setSettings: typeof saveSettings = demo ? () => {} : saveSettings;
   const [aiUsage, setAIUsage] = useState<{ key: string; remaining: AIUsage }>();
-  const [access, setAccess] = useState<any>(() =>
-    readJSON("cramly:access", legacy().access),
-  );
+  const [access, setAccess] = useState<any>(() => {
+    const saved = readJSON("cramly:access", legacy().access);
+    return saved?.remote ? null : saved;
+  });
   const [verifiedRemote, setVerifiedRemote] = useState(false);
+  const [sessionTick, setSessionTick] = useState(0);
   const [billingEnabled, setBillingEnabled] = useState(false);
   const [maxCheckout, setMaxCheckout] = useState(false);
   const [cramsEnabled, setCramsEnabled] = useState(false);
@@ -491,6 +493,8 @@ function App() {
   );
   useEffect(() => {
     let live = true;
+    setVerifiedRemote(false);
+    setAccess((old: any) => (old?.remote ? null : old));
     async function refreshAccess() {
       try {
         const response = await fetch("/api/security", { cache: "no-store" });
@@ -510,8 +514,21 @@ function App() {
         if (result.access) {
           setAccess(result.access);
           setVerifiedRemote(true);
-          localStorage.setItem("cramly:access", JSON.stringify(result.access));
-        } else setAccess((old: any) => (old?.remote ? null : old));
+          try {
+            localStorage.setItem("cramly:access", JSON.stringify(result.access));
+          } catch {
+            /* The server cookie restores this grant on reload. */
+          }
+        } else {
+          setVerifiedRemote(false);
+          setAccess((old: any) => (old?.remote ? null : old));
+          try {
+            if (readJSON("cramly:access", null)?.remote)
+              localStorage.removeItem("cramly:access");
+          } catch {
+            /* Ignore unavailable storage. */
+          }
+        }
       } catch {
         /* Plain Vite preview has no protected API. Remote grants stay locked. */
       }
@@ -522,7 +539,7 @@ function App() {
       live = false;
       window.removeEventListener("focus", refreshAccess);
     };
-  }, []);
+  }, [account?.uid, sessionTick]);
   const [preview, setPreview] = useState(
     () =>
       sessionStorage.getItem("cramly:pro-preview") === "true" &&
@@ -718,10 +735,18 @@ function App() {
     if (!quizExit.canLeave()) return;
     setAuthBusy(true);
     try {
-      await authSDK.signInWithPopup(
+      const cred = await authSDK.signInWithPopup(
         authSDK.instance,
         new authSDK.GoogleAuthProvider(),
       );
+      try {
+        await securityRequest("site-login", {
+          idToken: await cred.user.getIdToken(),
+        });
+        setSessionTick((n) => n + 1);
+      } catch {
+        /* Plain Vite preview has no protected API. */
+      }
       notify(
         "Signed in. This device’s workspace is ready.",
       );
@@ -1190,6 +1215,12 @@ function App() {
                         try {
                           const response = await fetch("/api/security", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
                           if (!response.ok) throw Error("Could not end session.");
+                          try {
+                            if (readJSON("cramly:access", null)?.remote)
+                              localStorage.removeItem("cramly:access");
+                          } catch {
+                            /* Ignore unavailable storage. */
+                          }
                           await authSDK.signOut(authSDK.instance);
                           location.reload();
                           notify("Signed out.");
