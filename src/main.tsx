@@ -169,6 +169,7 @@ type Context = {
   onFocusElapsed: (deadline: number, time: number) => void;
   pro: boolean;
   max: boolean;
+  demo: boolean;
   preview: boolean;
   setPreview: (v: boolean) => void;
   go: (p: string, destination?: StudyDestination) => void;
@@ -905,6 +906,7 @@ function App() {
     onFocusElapsed,
     pro,
     max,
+    demo,
     preview,
     setPreview: (v: boolean) => {
       setPreview(v);
@@ -959,6 +961,7 @@ function App() {
     "Curriculum coach": <CurriculumCoach key={key} profile={s.curriculum}
       save={curriculum => { set(old => ({ ...old, curriculum })); notify("Curriculum saved. Your coach will use this context."); }}
       runAI={runAI} allowance={remainingAI("curriculum-coach")} offline={settings.provider === "offline"}
+      offlineHint={demo ? "Create a free account to chat with the coach." : undefined}
       sessionTitles={s.plans.filter(p => p.date === today()).map(p => p.title)}
       addSession={title => { set(old => old.plans.some(p => p.title === title && p.date === today()) ? old : ({ ...old, plans: [...old.plans, { id: uid(), subject: "", title, date: today(), minutes: 25, done: false }] })); notify("Study session added to today’s planner."); }}
       openPlanner={() => go("Planner")} />,
@@ -3198,7 +3201,7 @@ function Preferences({
   clearWorkspace: () => void;
   restoreBackup: (next: State) => void;
 }) {
-  const { s, set, settings, setSettings, form, notify, pro } = useApp();
+  const { s, set, settings, setSettings, form, notify, pro, demo } = useApp();
   async function importLegacy() {
     const decks = legacy().decks;
     if (!Array.isArray(decks) || !decks.length) {
@@ -3294,6 +3297,7 @@ function Preferences({
           <input
             type="checkbox"
             checked={settings.provider === "offline"}
+            disabled={demo}
             onChange={(event) =>
               setSettings({ provider: event.target.checked ? "offline" : "cloud" })
             }
@@ -3304,6 +3308,7 @@ function Preferences({
           Lernvane AI sends submitted material to an external AI service.
           Local generation uses rules and keeps your notes on this device.
           Tutoring and other AI tools require Lernvane AI.
+          {demo && " The demo always generates locally; create a free account to use Lernvane AI."}
         </p>
       </Section>
       <Section title="Your work stays yours">
