@@ -89,15 +89,24 @@ export async function sessions(request, env = process.env) {
       verifyToken(kind, readCookie(request, name), env),
     ),
   );
+  const account =
+    typeof site?.account === "string" && site.account ? site.account : null;
+  const proMatchesAccount =
+    !!pro &&
+    typeof pro.days === "number" &&
+    typeof pro.account === "string" &&
+    pro.account.length > 0 &&
+    account !== null &&
+    pro.account === account;
   return {
     site: !!site || !!admin,
+    account,
     admin: !!admin,
     demo: !!demo && demo.demo === true,
     adminExpiresAt: admin ? admin.exp * 1000 : null,
-    pro:
-      pro && typeof pro.days === "number"
-        ? { expiresAt: pro.exp * 1000, remote: true }
-        : null,
+    pro: proMatchesAccount
+      ? { expiresAt: pro.exp * 1000, remote: true }
+      : null,
   };
 }
 
@@ -288,7 +297,7 @@ export async function handleSecurity(request, env = process.env, clientIp, verif
     });
   }
   if (action === "redeem") {
-    if (!auth.site)
+    if (!auth.account)
       return json({ error: "Sign in to Lernvane first." }, 401);
     if (auth.pro)
       return json(
@@ -313,7 +322,7 @@ export async function handleSecurity(request, env = process.env, clientIp, verif
     const expiresAt = Date.now() + payload.days * 86400000;
     const token = await signToken(
       "pro",
-      { days: payload.days, code: payload.id },
+      { days: payload.days, code: payload.id, account: auth.account },
       expiresAt,
       env,
     );

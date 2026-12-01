@@ -235,6 +235,20 @@ test(
       await call("owner", update, 409);
       await call("outsider", { action: "get", id }, 404);
       await db.query("DROP TABLE usage_counts");
+      assert.equal(
+        (await handleUsage(new Request(origin + "/api/usage"), env, usageDeps)).status,
+        503,
+      );
+      const missingUsage = await handleUsage(
+        new Request(origin + "/api/usage?event=active", {
+          method: "POST",
+          headers: { origin, authorization: "Bearer member" },
+        }),
+        env,
+        usageDeps,
+      );
+      assert.equal(missingUsage.status, 503);
+      assert.equal(missingUsage.headers.get("set-cookie"), null);
       await call("outsider", { action: "join", invite });
       assert.equal((await call("outsider", { action: "list" })).classes.length, 1);
     } finally {

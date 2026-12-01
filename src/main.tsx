@@ -462,10 +462,12 @@ function App() {
   });
   const setSettings: typeof saveSettings = demo ? () => {} : saveSettings;
   const [aiUsage, setAIUsage] = useState<{ key: string; remaining: AIUsage }>();
-  const [access, setAccess] = useState<any>(() =>
-    readJSON("cramly:access", legacy().access),
-  );
+  const [access, setAccess] = useState<any>(() => {
+    const saved = readJSON("cramly:access", legacy().access);
+    return saved?.remote ? null : saved;
+  });
   const [verifiedRemote, setVerifiedRemote] = useState(false);
+  const [sessionTick, setSessionTick] = useState(0);
   const [billingEnabled, setBillingEnabled] = useState(false);
   const [maxCheckout, setMaxCheckout] = useState(false);
   const [cramsEnabled, setCramsEnabled] = useState(false);
@@ -474,13 +476,6 @@ function App() {
       ? authSDK.instance.currentUser
       : null;
   const billing = useBilling(billingEnabled, billingUser);
-  useEffect(() => {
-    if (!billingUser) return;
-    const report = () => void reportActiveWeek(billingUser);
-    report();
-    window.addEventListener("focus", report);
-    return () => window.removeEventListener("focus", report);
-  }, [billingUser]);
   const crams = useCrams(cramsEnabled, billingUser);
   const reward = useCallback<Context["reward"]>(
     async (action, id, minutes) => {
@@ -500,6 +495,8 @@ function App() {
   );
   useEffect(() => {
     let live = true;
+    setVerifiedRemote(false);
+    setAccess((old: any) => (old?.remote ? null : old));
     async function refreshAccess() {
       try {
         const response = await fetch("/api/security", { cache: "no-store" });
@@ -516,11 +513,25 @@ function App() {
           else location.reload();
           return;
         }
+        if (billingUser) void reportActiveWeek(billingUser);
         if (result.access) {
           setAccess(result.access);
           setVerifiedRemote(true);
-          localStorage.setItem("cramly:access", JSON.stringify(result.access));
-        } else setAccess((old: any) => (old?.remote ? null : old));
+          try {
+            localStorage.setItem("cramly:access", JSON.stringify(result.access));
+          } catch {
+            /* The server cookie restores this grant on reload. */
+          }
+        } else {
+          setVerifiedRemote(false);
+          setAccess((old: any) => (old?.remote ? null : old));
+          try {
+            if (readJSON("cramly:access", null)?.remote)
+              localStorage.removeItem("cramly:access");
+          } catch {
+            /* Ignore unavailable storage. */
+          }
+        }
       } catch {
         /* Plain Vite preview has no protected API. Remote grants stay locked. */
       }
@@ -531,7 +542,7 @@ function App() {
       live = false;
       window.removeEventListener("focus", refreshAccess);
     };
-  }, []);
+  }, [account?.uid, billingUser, sessionTick]);
   const [preview, setPreview] = useState(
     () =>
       sessionStorage.getItem("cramly:pro-preview") === "true" &&
@@ -731,15 +742,19 @@ function App() {
         authSDK.instance,
         new authSDK.GoogleAuthProvider(),
       );
-      if (authSDK.getAdditionalUserInfo(credential)?.isNewUser) {
-        void credential.user
-          .getIdToken()
-          .then((token: string) => fetch("/api/usage?event=signups", {
+      try {
+        const idToken = await credential.user.getIdToken();
+        await securityRequest("site-login", { idToken });
+        setSessionTick((n) => n + 1);
+        if (authSDK.getAdditionalUserInfo(credential)?.isNewUser) {
+          void fetch("/api/usage?event=signups", {
             method: "POST",
-            headers: { Authorization: "Bearer " + token },
+            headers: { Authorization: "Bearer " + idToken },
             keepalive: true,
-          }))
-          .catch(() => {});
+          }).catch(() => {});
+        }
+      } catch {
+        /* Plain Vite preview has no protected API. */
       }
       notify(
         "Signed in. This device’s workspace is ready.",
@@ -1209,6 +1224,12 @@ function App() {
                         try {
                           const response = await fetch("/api/security", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
                           if (!response.ok) throw Error("Could not end session.");
+                          try {
+                            if (readJSON("cramly:access", null)?.remote)
+                              localStorage.removeItem("cramly:access");
+                          } catch {
+                            /* Ignore unavailable storage. */
+                          }
                           await authSDK.signOut(authSDK.instance);
                           location.reload();
                           notify("Signed out.");

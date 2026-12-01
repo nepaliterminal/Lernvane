@@ -83,7 +83,7 @@ export async function handleAI(request, env = process.env, deps = {}) {
     let plan = account === "guest" ? "free" : await (
       deps.plan ?? ((req, id) => verifiedPlan(req, id, env, undefined, walletStore(env)))
     )(request, account);
-    if (plan === "free" && session.pro && account !== "guest") plan = "pro";
+    if (plan === "free" && session.pro && account !== "guest" && session.account === account) plan = "pro";
     if (kind === "usage") return json({ remaining: await store.remaining(account, plan) });
 
     const limit = AI_LIMITS[plan][bucket];
