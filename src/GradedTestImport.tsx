@@ -16,6 +16,9 @@ import { today, uid } from "./model";
 import { studyUnits } from "./study-library/units";
 import "./graded-test.css";
 
+// ELA library questions refer to a reading passage a quiz cannot show.
+const practiceUnits = studyUnits.filter((u) => u.subject !== "ELA");
+
 type Row = GradedItem & { key: string; include: boolean; unit: string };
 
 export default function GradedTestImport({
@@ -175,7 +178,7 @@ export default function GradedTestImport({
   }
 
   const quiz = filed
-    ? practiceQuiz(filed.mistakes, studyUnits, filed.test, uid)
+    ? practiceQuiz(filed.mistakes, practiceUnits, filed.test, uid)
     : null;
   const byUnit = filed
     ? Object.entries(
