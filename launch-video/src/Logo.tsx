@@ -1,6 +1,6 @@
-import type React from 'react';
+import type React from "react";
 
-export const Logo: React.FC<{readonly size: number}> = ({size}) => (
+export const Logo: React.FC<{ readonly size: number }> = ({ size }) => (
   <svg width={size} height={size} viewBox="0 0 192 192">
     <rect width="192" height="192" rx="42" fill="#9b311e" />
     <rect x="30" y="40" width="132" height="113" rx="12" fill="#fffdf6" />
