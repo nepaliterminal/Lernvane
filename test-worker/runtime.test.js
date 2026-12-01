@@ -11,6 +11,9 @@ test("Workers routes real assets through the gate and preserves signed webhook b
   const secrets = {
     CRAMLY_SITE_PASSWORD: random(),
     CRAMLY_ADMIN_PASSWORD: random(),
+    CRAMLY_ADMIN_EMAILS: "admin@example.test",
+    CRAMLY_ADMIN_TOTP_SECRET: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    VITE_FIREBASE_PROJECT_ID: "test-project",
     CRAMLY_SESSION_SECRET: random(),
     CRAMLY_DATABASE_URL: "unused",
     STRIPE_SECRET_KEY: "test-only",
@@ -67,16 +70,6 @@ test("Workers routes real assets through the gate and preserves signed webhook b
     await (await send("/billing/return")).text(),
     /Continue to Lernvane Plans/,
   );
-  const login = async (kind) => {
-    const r = await post("/api/security", {
-      action: kind + "-login",
-      password: secrets["CRAMLY_" + kind.toUpperCase() + "_PASSWORD"],
-    });
-    assert.equal(r.status, 200);
-    const cookie = r.headers.get("set-cookie");
-    assert.ok(cookie.includes("HttpOnly; SameSite=Strict"));
-    return cookie.split(";")[0];
-  };
   const site = "cramly_site=" + await signToken("site", { account: "fixture" }, Date.now() + 60000, secrets);
   for (const [path, file] of [
     ["/", "workspace/index.html"],
@@ -96,7 +89,12 @@ test("Workers routes real assets through the gate and preserves signed webhook b
     await (await send("/admin", { headers: { cookie: site } })).text(),
     /Admin password/,
   );
-  const admin = await login("admin");
+  assert.equal((await post("/api/security", {
+    action: "admin-login", password: secrets.CRAMLY_ADMIN_PASSWORD,
+  })).status, 503);
+  const admin = "cramly_admin=" + await signToken("admin", {
+    account: "owner-fixture", email: secrets.CRAMLY_ADMIN_EMAILS,
+  }, Date.now() + 60000, secrets);
   assert.equal(
     (await send("/api/usage", { headers: { cookie: site } })).status,
     403,

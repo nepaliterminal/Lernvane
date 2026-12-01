@@ -7,6 +7,9 @@ const env = {
   CRAMLY_DATABASE_URL: "test",
   CRAMLY_SITE_PASSWORD: "visitor-password",
   CRAMLY_ADMIN_PASSWORD: "owner-password",
+  CRAMLY_ADMIN_EMAILS: "admin@example.test",
+  CRAMLY_ADMIN_TOTP_SECRET: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+  VITE_FIREBASE_PROJECT_ID: "test-project",
   CRAMLY_SESSION_SECRET: "local-test-only-session-secret-long-enough",
 };
 const origin = "https://study.example";
@@ -61,7 +64,7 @@ test("priority support only queries the verified account", async () => {
   );
 });
 test("only the signed-in owner can read or answer the support queue", async () => {
-  const token = await signToken("admin", {}, Date.now() + 60000, env);
+  const token = await signToken("admin", { account: "owner-fixture", email: env.CRAMLY_ADMIN_EMAILS }, Date.now() + 60000, env);
   const headers = { Cookie: "cramly_admin=" + token };
   const deps = { db: { query: async () => ({ rows: [] }) } };
   assert.equal((await run("queue", {}, deps)).status, 403);

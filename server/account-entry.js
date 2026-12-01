@@ -1,11 +1,95 @@
 import { recordTrialVisit } from "../docs/trial-link.js";
-export function accountEntry(nonce, env, promo, signup = false) {
-  const config = JSON.stringify({
+function firebaseConfig(env) {
+  return JSON.stringify({
     apiKey: env.VITE_FIREBASE_API_KEY || "",
     projectId: env.VITE_FIREBASE_PROJECT_ID || "",
     authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || "",
     appId: env.VITE_FIREBASE_APP_ID || "",
   }).replaceAll("<", "\\u003c");
+}
+
+export function adminEntry(nonce, env) {
+  return `<div class="eyebrow">OWNER ACCESS</div>
+  <h1>Your workspace, behind the scenes.</h1>
+  <p>Use your approved Google account, admin password and authenticator code.</p>
+  <button id="google" type="button" disabled>Continue with Google</button>
+  <form id="owner-credentials" method="post" hidden>
+    <label for="password">Admin password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <label for="code">Authenticator code</label>
+    <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+    <button type="submit">Open admin dashboard</button>
+  </form>
+  <p id="error" role="status" aria-live="polite">Loading sign-in…</p>
+  <div class="foot"><a href="/">Back to studying</a></div>
+  <script type="module" nonce="${nonce}">
+    const google = document.getElementById("google");
+    const form = document.getElementById("owner-credentials");
+    const password = document.getElementById("password");
+    const code = document.getElementById("code");
+    const submit = form.querySelector("button");
+    const status = document.getElementById("error");
+    let user;
+    try {
+      const config = ${firebaseConfig(env)};
+      if (!config.apiKey || !config.projectId || !config.authDomain) throw Error();
+      const [app, sdk] = await Promise.all([
+        import("https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js"),
+        import("https://www.gstatic.com/firebasejs/12.5.0/firebase-auth.js")
+      ]);
+      const auth = sdk.initializeAuth(app.initializeApp(config, "lernvane-admin"), {
+        persistence: sdk.inMemoryPersistence,
+        popupRedirectResolver: sdk.browserPopupRedirectResolver
+      });
+      const provider = new sdk.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      google.onclick = async () => {
+        google.disabled = true;
+        status.textContent = "";
+        form.hidden = true;
+        password.value = code.value = "";
+        user = null;
+        try {
+          user = (await sdk.signInWithPopup(auth, provider)).user;
+          form.hidden = false;
+          password.focus();
+        } catch {
+          status.textContent = "Google sign-in didn't finish. Allow the popup and try again.";
+        } finally {
+          google.disabled = false;
+        }
+      };
+      form.onsubmit = async (event) => {
+        event.preventDefault();
+        if (!user || submit.disabled) return;
+        google.disabled = submit.disabled = true;
+        status.textContent = "";
+        try {
+          const idToken = await user.getIdToken();
+          const response = await fetch("/api/security", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "admin-login", idToken, password: password.value, code: code.value })
+          });
+          const result = await response.json();
+          if (!response.ok) throw Error(result.error || "Could not sign in.");
+          location.reload();
+        } catch (error) {
+          status.textContent = error.message;
+        } finally {
+          code.value = "";
+          password.value = "";
+          google.disabled = submit.disabled = false;
+        }
+      };
+      google.disabled = false;
+      status.textContent = "";
+    } catch {
+      status.textContent = "Google sign-in is unavailable. Reload to try again.";
+    }
+  </script>`;
+}
+
+export function accountEntry(nonce, env, promo, signup = false) {
   return `<section aria-labelledby="entry-title">
     <h1 id="entry-title">${signup ? "Create your Lernvane account" : "Log in to Lernvane"}</h1>
     ${promo ? "<h2>Try Pro or Max free for 7 days</h2><p>Sign in to choose your first subscription. Then $5.99/month for Pro or $11.99/month for Max. Card required. Cancel before the trial ends to avoid a charge.</p>" : ""}
@@ -31,7 +115,7 @@ export function accountEntry(nonce, env, promo, signup = false) {
       buttons.forEach(button => button.disabled = value);
     }
     try {
-      const config = ${config};
+      const config = ${firebaseConfig(env)};
       if (!config.apiKey || !config.projectId || !config.authDomain) throw Error();
       const [app, sdk] = await Promise.all([
         import("https://www.gstatic.com/firebasejs/12.5.0/firebase-app.js"),

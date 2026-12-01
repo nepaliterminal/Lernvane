@@ -21,7 +21,6 @@ const api = new Map([
   ["/api/cloud-history", handleCloudHistory],
   ["/api/crams", handleCrams],
   ["/api/crams-webhook", handleCramsWebhook],
-  ["/api/max-support", handleSupport],
   ["/api/study-groups", handleStudyGroups],
   ["/api/class-pacing", handleClassPacing],
   ["/api/quiz-battle", handleQuizBattle],
@@ -52,6 +51,8 @@ export async function serveApplication(
     return handleSecurity(request, env, clientIp);
   if (pathname === "/api/max-capture")
     return handleCapture(request, env, { timeoutMs: captureTimeoutMs });
+  if (pathname === "/api/max-support")
+    return handleSupport(request, env, { clientIp });
   if (api.has(pathname)) return api.get(pathname)(request, env);
   if (!["GET", "HEAD"].includes(request.method))
     return new Response("Method not allowed.", {

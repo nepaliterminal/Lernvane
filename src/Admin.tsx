@@ -18,6 +18,7 @@ import { lockWebsite, securityRequest } from "./security";
 import BrandMark from "./BrandMark";
 import SupportQueue from "./SupportQueue";
 import AdminUsage from "./AdminUsage";
+import AdminAudit from "./AdminAudit";
 import { HOSTING_SETTINGS_URL } from "../docs/firebase-config.js";
 
 type UnlockCode = {
@@ -38,6 +39,7 @@ export default function Admin() {
   const [count, setCount] = useState(1);
   const [days, setDays] = useState(31);
   const [redeemDays, setRedeemDays] = useState(7);
+  const [auditVersion, setAuditVersion] = useState(0);
 
   useEffect(() => {
     const preference = window.matchMedia(
@@ -105,6 +107,7 @@ export default function Admin() {
         label,
       });
       setCodes(result.codes);
+      setAuditVersion((version) => version + 1);
       setVisible(false);
       setNotice(
         `${result.codes.length} code${result.codes.length === 1 ? "" : "s"} created. Copy or download this batch before leaving.`,
@@ -207,7 +210,7 @@ export default function Admin() {
           <div className="panel">
             <ShieldCheck size={20} />
             <strong>Owner-only actions</strong>
-            <span>Separate admin password · 30-minute sessions</span>
+            <span>Google, admin password and authenticator · 30-minute sessions</span>
           </div>
           <div className="panel">
             <BookOpen size={20} />
@@ -217,7 +220,8 @@ export default function Admin() {
         </div>
         {status?.admin && <AdminUsage />}
         {status?.admin && <TrialCampaignReport />}
-        {status?.admin && <SupportQueue />}
+        {status?.admin && <SupportQueue onReply={() => setAuditVersion((version) => version + 1)} />}
+        {status?.admin && <AdminAudit refreshKey={auditVersion} />}
         <div className="admin-columns">
           <section className="panel">
             <div className="section-head">

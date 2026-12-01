@@ -21,7 +21,7 @@ Netlify reads `netlify.toml`. It runs `npm run build`, publishes only `netlify/p
 
 ## 2. Check the staging URL before touching DNS
 
-- In a fresh browser, verify the visitor and owner gates, blocked workspace assets and public install icons. Sign in as visitor: `/` shows the workspace, `/index.html` shows classic, and `/admin` still needs the owner password. Verify owner sign-in, sign-out and code redemption. Private responses must be `no-store`.
+- In a fresh browser, verify the visitor and owner gates, blocked workspace assets and public install icons. Sign in as visitor: `/` shows the workspace and `/index.html` shows classic. Follow the [owner setup](README.md#google-accounts-and-owner-dashboard), then verify that `/admin` requires the allowlisted Google account, password and authenticator code. Verify owner sign-in, sign-out, audit history and code redemption. Private responses must be `no-store`.
 - Sign in with a dedicated Google test account. In **Stripe test mode**, complete Pro and Max checkout, cancel a checkout and open the portal. Confirm returned and reloaded entitlements; a return URL alone must not grant a plan.
 - Point a **test** Stripe event destination at `https://<staging-host>/api/crams-webhook` for both checkout completion events listed in the [wallet guide](README.md#crams-wallet-and-one-time-top-ups). Enable top-ups on staging, redeploy, buy a test pack, redeliver the event and verify the pack is credited once. Check wallet balance after closing and reopening the browser. Do not make a live charge to test hosting.
 - Check a Max backup/restore, study group, support request and small capture with test accounts. Record any unconfigured optional services explicitly. Never run these checks against production data.

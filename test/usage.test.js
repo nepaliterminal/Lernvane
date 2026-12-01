@@ -7,6 +7,9 @@ import { usageWeek } from "../docs/usage.js";
 const origin = "https://study.example";
 const env = {
   CRAMLY_ADMIN_PASSWORD: "usage-test-admin",
+  CRAMLY_ADMIN_EMAILS: "admin@example.test",
+  CRAMLY_ADMIN_TOTP_SECRET: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+  CRAMLY_DATABASE_URL: "test-only",
   CRAMLY_SESSION_SECRET: "usage-test-only-secret-not-real-token",
   VITE_FIREBASE_PROJECT_ID: "usage-test",
   VITE_FIREBASE_API_KEY: "usage-test-public-key",
@@ -15,7 +18,12 @@ const signed = async (kind) =>
   "cramly_" +
   kind +
   "=" +
-  (await signToken(kind, {}, Date.now() + 60_000, env));
+  (await signToken(
+    kind,
+    kind === "admin" ? { account: "owner-fixture", email: env.CRAMLY_ADMIN_EMAILS } : {},
+    Date.now() + 60_000,
+    env,
+  ));
 const post = (event, cookie, extra = {}) =>
   new Request(origin + "/api/usage?event=" + event, {
     method: "POST",
@@ -35,7 +43,9 @@ test("usage reports are owner-only, uncached and fail softly without storage", a
     (await handleUsage(read(await signed("site")), env)).status,
     403,
   );
-  const response = await handleUsage(read(await signed("admin")), env);
+  const response = await handleUsage(read(await signed("admin")), env, {
+    db: { query: async () => { throw Error("Database unavailable"); } },
+  });
   assert.equal(response.status, 503);
   assert.match(response.headers.get("cache-control"), /private, no-store/);
 });
