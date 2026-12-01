@@ -140,22 +140,8 @@ const collections = {
   }),
 };
 export function invalidBackupSection(workspace) {
-  if (
-    workspace.curriculum !== undefined &&
-    !validCurriculum(workspace.curriculum)
-  )
-    return "curriculum";
-  if (
-    workspace.libraryNotes !== undefined &&
-    (!workspace.libraryNotes ||
-      typeof workspace.libraryNotes !== "object" ||
-      Array.isArray(workspace.libraryNotes) ||
-      !Object.entries(workspace.libraryNotes).every(
-        ([id, value]) =>
-          /^grade-[a-z0-9-]+$/.test(id) && typeof value === "string",
-      ))
-  )
-    return "libraryNotes";
+  if (workspace.curriculum !== undefined && !validCurriculum(workspace.curriculum)) return "curriculum";
+  if (workspace.libraryNotes !== undefined && (!workspace.libraryNotes || typeof workspace.libraryNotes !== "object" || Array.isArray(workspace.libraryNotes) || !Object.entries(workspace.libraryNotes).every(([id, value]) => /^grade-[a-z0-9-]+$/.test(id) && typeof value === "string"))) return "libraryNotes";
   if (!optional(string)(workspace.libraryUnit)) return "libraryUnit";
   if (workspace.mockExam !== undefined && !validExam(workspace.mockExam))
     return "mockExam";

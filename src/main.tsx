@@ -127,8 +127,13 @@ import {
 import Crams from "./Crams";
 import { useCrams } from "./useCrams";
 import QuizBonus from "./QuizBonus";
-import { clearPaidResults, whenPurchasesIdle } from "./paidStudy.js";
-import PaidResults, { paidResultsChanged } from "./PaidResults";
+import {
+  clearPaidResults,
+  whenPurchasesIdle,
+} from "./paidStudy.js";
+import PaidResults, {
+  paidResultsChanged,
+} from "./PaidResults";
 
 type Field = {
   name: string;
@@ -147,12 +152,7 @@ type FormSpec = {
   description?: string;
 };
 type AIUsage = Record<string, number | null>;
-type StudyDestination = {
-  noteId?: string;
-  day?: string;
-  unitId?: string;
-  subject: string;
-};
+type StudyDestination = { noteId?: string; day?: string; unitId?: string; subject: string };
 type Context = {
   quizExit: ReturnType<typeof createQuizExitGuard>;
   addNoteFile: (id: string, text: string) => void;
@@ -365,10 +365,10 @@ function App() {
     new URLSearchParams(location.search).has("coach")
       ? "Curriculum coach"
       : new URLSearchParams(location.search).has("crams")
-        ? "Crams"
-        : new URLSearchParams(location.search).has("plans") || isTrialLink()
-          ? "Plans"
-          : "Overview",
+      ? "Crams"
+      : (new URLSearchParams(location.search).has("plans") || isTrialLink())
+        ? "Plans"
+        : "Overview",
   );
   const [subjectFilter, setSubject] = useState("all");
   const [destination, setDestination] = useState<StudyDestination>();
@@ -429,9 +429,7 @@ function App() {
   const [spec, form] = useState<FormSpec | null>(null);
   const [settings, setSettings] = useState<AISettings>(() => {
     const saved = readJSON("cramly:ai", null) ?? legacy().settings;
-    return saved?.provider === "offline"
-      ? { provider: "offline" }
-      : defaultSettings;
+    return saved?.provider === "offline" ? { provider: "offline" } : defaultSettings;
   });
   const [aiUsage, setAIUsage] = useState<{ key: string; remaining: AIUsage }>();
   const [access, setAccess] = useState<any>(() =>
@@ -653,9 +651,7 @@ function App() {
           setSubject("all");
           setDestination(undefined);
           form(null);
-          setPage((p) =>
-            ["Plans", "Crams", "Curriculum coach"].includes(p) ? p : "Overview",
-          );
+          setPage((p) => (["Plans", "Crams", "Curriculum coach"].includes(p) ? p : "Overview"));
           setMobile(false);
           notify("");
         });
@@ -685,7 +681,9 @@ function App() {
         authSDK.instance,
         new authSDK.GoogleAuthProvider(),
       );
-      notify("Signed in. This device’s workspace is ready.");
+      notify(
+        "Signed in. This device’s workspace is ready.",
+      );
     } catch {
       notify(
         "Could not sign in. Allow the Google popup and check this domain is authorized in Firebase.",
@@ -698,18 +696,13 @@ function App() {
     try {
       const token = await billingUser?.getIdToken();
       const { remaining } = await requestCramlyAI({ kind: "usage" }, token);
-      if (identity === workspace.current)
-        setAIUsage({ key: identity.key, remaining });
+      if (identity === workspace.current) setAIUsage({ key: identity.key, remaining });
     } catch {
       if (identity === workspace.current) setAIUsage(undefined);
     }
   }, [billingUser, identity]);
   useEffect(() => {
-    if (
-      !["AI studio", "Curriculum coach"].includes(page) ||
-      settings.provider === "offline"
-    )
-      return;
+    if (!["AI studio", "Curriculum coach"].includes(page) || settings.provider === "offline") return;
     void refreshAIUsage();
     window.addEventListener("focus", refreshAIUsage);
     const timer = window.setInterval(refreshAIUsage, 60_000);
@@ -723,24 +716,14 @@ function App() {
     if (aiUsage?.key === identity.key) return aiUsage.remaining[aiBucket(kind)];
   }
   async function runAI(kind: string, context: string, message: string) {
-    if (!pro && kind !== "tutor" && kind !== "curriculum-coach")
-      throw Error("This tool requires Lernvane Pro.");
+    if (!pro && kind !== "tutor" && kind !== "curriculum-coach") throw Error("This tool requires Lernvane Pro.");
     try {
       const result = await priority(pro, async () =>
-        textAI(
-          kind,
-          context,
-          message,
-          settings,
-          settings.provider === "cloud"
-            ? await billingUser?.getIdToken()
-            : undefined,
-        ),
+        textAI(kind, context, message, settings,
+          settings.provider === "cloud" ? await billingUser?.getIdToken() : undefined),
       );
       if (identity !== workspace.current)
-        throw Error(
-          "The workspace changed. Run the request again in this workspace.",
-        );
+        throw Error("The workspace changed. Run the request again in this workspace.");
       return result;
     } finally {
       if (settings.provider === "cloud") void refreshAIUsage();
@@ -775,9 +758,7 @@ function App() {
               : "standard"
           : "standard",
         weak,
-        settings.provider === "cloud"
-          ? await billingUser?.getIdToken()
-          : undefined,
+        settings.provider === "cloud" ? await billingUser?.getIdToken() : undefined,
       );
       if (identity !== workspace.current) return;
       const cloud = !["offline", "fallback"].includes(result.source);
@@ -874,12 +855,7 @@ function App() {
       rawSet((current) => {
         if (workspace.current !== identity) return current;
         const result = appendNoteFile(
-          current,
-          id,
-          text,
-          today(),
-          Date.now(),
-          persist,
+          current, id, text, today(), Date.now(), persist,
         );
         if (result.message) notify(result.message);
         return result.state;
@@ -914,21 +890,13 @@ function App() {
     makeSet,
   };
   function restoreBackup(next: State) {
-    if (
-      workspace.current !== identity ||
-      !confirm(
-        "Replace this account’s workspace on this device with the backup?",
-      )
-    )
-      return;
+    if (workspace.current !== identity || !confirm("Replace this account’s workspace on this device with the backup?")) return;
     const outcome = replaceWorkspace(workspace, identity, next);
     if (outcome === "stale") return;
     if (outcome !== "saved") {
-      notify(
-        outcome === "conflict"
-          ? "Backup not restored: another tab changed this workspace. Export your current work before reloading."
-          : "Backup not restored: storage is full or unavailable. Your current workspace is unchanged.",
-      );
+      notify(outcome === "conflict"
+        ? "Backup not restored: another tab changed this workspace. Export your current work before reloading."
+        : "Backup not restored: storage is full or unavailable. Your current workspace is unchanged.");
       return;
     }
     rawSet(next);
@@ -936,28 +904,9 @@ function App() {
     setDestination(undefined);
     notify("Backup restored.");
   }
-  const maxProps =
-    max && billingUser
-      ? {
-          s,
-          set,
-          restoreBackup,
-          subject,
-          settings,
-          runAI,
-          makeSet,
-          notify,
-          go,
-          toolExit,
-          user: billingUser,
-        }
-      : null;
+  const maxProps = max && billingUser ? {s, set, restoreBackup, subject, settings, runAI, makeSet, notify, go, toolExit, user: billingUser} : null;
   const views: Record<string, React.ReactNode> = {
-    "Max desk": maxProps ? (
-      <MaxDesk {...maxProps} />
-    ) : (
-      <button onClick={() => go("Plans")}>Explore Lernvane Max</button>
-    ),
+    "Max desk": maxProps ? <MaxDesk {...maxProps} /> : <button onClick={() => go("Plans")}>Explore Lernvane Max</button>,
     Overview: (
       <Overview
         openStep={(page, day) => {
@@ -965,12 +914,7 @@ function App() {
         }}
       />
     ),
-    "Study Library": (
-      <LibraryPage
-        key={destination?.unitId ?? "catalog"}
-        unit={findStudyUnit(destination?.unitId)}
-      />
-    ),
+    "Study Library": <LibraryPage key={destination?.unitId ?? "catalog"} unit={findStudyUnit(destination?.unitId)} />,
     Subjects: <Subjects />,
     Notes: <Notes initialId={destination?.noteId ?? ""} />,
     Flashcards: <Flashcards />,
@@ -980,44 +924,12 @@ function App() {
     "Mistake bank": <Mistakes />,
     Insights: <Insights />,
     "AI studio": <Studio />,
-    "Curriculum coach": (
-      <CurriculumCoach
-        key={key}
-        profile={s.curriculum}
-        save={(curriculum) => {
-          set((old) => ({ ...old, curriculum }));
-          notify("Curriculum saved. Your coach will use this context.");
-        }}
-        runAI={runAI}
-        allowance={remainingAI("curriculum-coach")}
-        offline={settings.provider === "offline"}
-        sessionTitles={s.plans
-          .filter((p) => p.date === today())
-          .map((p) => p.title)}
-        addSession={(title) => {
-          set((old) =>
-            old.plans.some((p) => p.title === title && p.date === today())
-              ? old
-              : {
-                  ...old,
-                  plans: [
-                    ...old.plans,
-                    {
-                      id: uid(),
-                      subject: "",
-                      title,
-                      date: today(),
-                      minutes: 25,
-                      done: false,
-                    },
-                  ],
-                },
-          );
-          notify("Study session added to today’s planner.");
-        }}
-        openPlanner={() => go("Planner")}
-      />
-    ),
+    "Curriculum coach": <CurriculumCoach key={key} profile={s.curriculum}
+      save={curriculum => { set(old => ({ ...old, curriculum })); notify("Curriculum saved. Your coach will use this context."); }}
+      runAI={runAI} allowance={remainingAI("curriculum-coach")} offline={settings.provider === "offline"}
+      sessionTitles={s.plans.filter(p => p.date === today()).map(p => p.title)}
+      addSession={title => { set(old => old.plans.some(p => p.title === title && p.date === today()) ? old : ({ ...old, plans: [...old.plans, { id: uid(), subject: "", title, date: today(), minutes: 25, done: false }] })); notify("Study session added to today’s planner."); }}
+      openPlanner={() => go("Planner")} />,
     Crams: (
       <>
         <Crams
@@ -1117,15 +1029,7 @@ function App() {
       <a className="skip-link" href="#main">
         Skip to study workspace
       </a>
-      <div
-        className={
-          max
-            ? "app-shell pro-workspace max-workspace"
-            : pro
-              ? "app-shell pro-workspace"
-              : "app-shell"
-        }
-      >
+      <div className={max ? "app-shell pro-workspace max-workspace" : pro ? "app-shell pro-workspace" : "app-shell"}>
         <aside
           ref={drawer}
           id="workspace-navigation"
@@ -1148,9 +1052,7 @@ function App() {
               <BookOpen size={22} />
             </span>
             Lernvane<span className="brand-dot">.</span>
-            {pro && (
-              <span className="pro-brand-seal">{max ? "Max" : "Pro"}</span>
-            )}
+            {pro && <span className="pro-brand-seal">{max ? "Max" : "Pro"}</span>}
           </a>
           <div className="mobile-tools-heading">
             <h2 id="mobile-tools-title">Study tools</h2>
@@ -1160,19 +1062,9 @@ function App() {
           </button>
           <div className="workspace-label">YOUR WORKSPACE</div>
           <nav aria-label="Study tools">
-            {max && (
-              <button
-                className={"nav-item" + (page === "Max desk" ? " active" : "")}
-                aria-current={page === "Max desk" ? "page" : undefined}
-                onClick={() => {
-                  go("Max desk");
-                  setMobile(false);
-                }}
-              >
-                <Star size={19} />
-                Max desk
-              </button>
-            )}
+            {max && <button className={"nav-item" + (page === "Max desk" ? " active" : "")}
+              aria-current={page === "Max desk" ? "page" : undefined}
+              onClick={() => {go("Max desk"); setMobile(false);}}><Star size={19}/>Max desk</button>}
             {nav.map(([label, Icon]) => (
               <button
                 key={label}
@@ -1195,9 +1087,7 @@ function App() {
           </nav>
           <div className="sidebar-bottom">
             <div className="upgrade-card">
-              <span className="tiny-caps">
-                {max ? "Lernvane Max" : "Lernvane Pro"}
-              </span>
+              <span className="tiny-caps">{max ? "Lernvane Max" : "Lernvane Pro"}</span>
               <h3>
                 {pro ? "Your study desk" : "Practice for your next exam."}
               </h3>
@@ -1230,14 +1120,8 @@ function App() {
               <div>
                 <strong>{account ? displayName : "Your workspace"}</strong>
                 <span>
-                  {max
-                    ? "Max plan"
-                    : preview
-                      ? "Pro preview"
-                      : pro
-                        ? "Pro plan"
-                        : "Free plan"}{" "}
-                  · on this device
+                  {max ? "Max plan" : preview ? "Pro preview" : pro ? "Pro plan" : "Free plan"} ·
+                  on this device
                 </span>
               </div>
               <button
@@ -1247,16 +1131,10 @@ function App() {
                 onClick={
                   account
                     ? async () => {
-                        if (!quizExit.canLeave() || !toolExit.canLeave())
-                          return;
+                        if (!quizExit.canLeave() || !toolExit.canLeave()) return;
                         try {
-                          const response = await fetch("/api/security", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ action: "logout" }),
-                          });
-                          if (!response.ok)
-                            throw Error("Could not end session.");
+                          const response = await fetch("/api/security", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
+                          if (!response.ok) throw Error("Could not end session.");
                           await authSDK.signOut(authSDK.instance);
                           location.reload();
                           notify("Signed out.");
@@ -1329,13 +1207,7 @@ function App() {
               </button>
               <button className="plan-pill" onClick={() => go("Plans")}>
                 {pro && <Compass size={15} aria-hidden="true" />}
-                {max
-                  ? "Max"
-                  : preview
-                    ? "Pro preview"
-                    : pro
-                      ? "Pro"
-                      : "Free plan"}
+                {max ? "Max" : preview ? "Pro preview" : pro ? "Pro" : "Free plan"}
               </button>
             </div>
           </header>
@@ -1370,10 +1242,8 @@ function App() {
                       {
                         Overview:
                           "Your study goal, upcoming work and cards due for review.",
-                        "Study Library":
-                          "Browse lessons and practice by grade and subject.",
-                        "Curriculum coach":
-                          "Study with your school’s curriculum, one week at a time.",
+                        "Study Library": "Browse lessons and practice by grade and subject.",
+                        "Curriculum coach": "Study with your school’s curriculum, one week at a time.",
                         Subjects:
                           "Organize your notes, cards and quizzes by subject.",
                         Notes:
@@ -1392,8 +1262,7 @@ function App() {
                         "Mistake bank":
                           "Revisit missed questions and check your understanding.",
                         Plans: "Compare Free, Pro and Max study tools.",
-                        "Max desk":
-                          "Open your Max tools and early-access releases.",
+                        "Max desk": "Open your Max tools and early-access releases.",
                         Crams:
                           "Earn by studying, spend on your workspace or top up.",
                         Settings:
@@ -1629,16 +1498,8 @@ function Overview({
   return (
     <>
       <Section title={unit ? "Continue studying" : "Study Library"}>
-        {unit && (
-          <p>
-            Grade {unit.grade} · {unit.subject} · {unit.title}
-          </p>
-        )}
-        <button
-          onClick={() =>
-            go("Study Library", { subject: "all", unitId: unit?.id })
-          }
-        >
+        {unit && <p>Grade {unit.grade} · {unit.subject} · {unit.title}</p>}
+        <button onClick={() => go("Study Library", { subject: "all", unitId: unit?.id })}>
           {unit ? "Resume lesson" : "Browse lessons"}
         </button>
       </Section>
@@ -2266,21 +2127,12 @@ function Notes({ initialId }: { initialId: string }) {
   const [editing, setEditing] = useState(false);
   const [removed, setRemoved] = useState<RemovedNote | null>(null);
   const bodyEditor = useRef<HTMLTextAreaElement>(null);
-  const { matches: notes, note } = noteSearch(
-    s.notes,
-    subject,
-    search,
-    selected,
-    editing,
-  );
+  const { matches: notes, note } = noteSearch(s.notes, subject, search, selected, editing);
   async function deleteNote() {
     if (
       !note ||
-      !confirm(
-        "Delete this note? You can undo your last deletion until you leave Notes.",
-      )
-    )
-      return;
+      !confirm("Delete this note? You can undo your last deletion until you leave Notes.")
+    ) return;
     const deleted = await new Promise<RemovedNote | null>((resolve) => {
       set((current) => {
         const result = removeNote(current, note.id);
@@ -2301,8 +2153,7 @@ function Notes({ initialId }: { initialId: string }) {
     });
     setRemoved(null);
     if (error) return notify(error);
-    if (subject !== "all" && subject !== removed.note.subject)
-      setSubject("all");
+    if (subject !== "all" && subject !== removed.note.subject) setSubject("all");
     select(removed.note.id);
     setSearch("");
     setEditing(false);
@@ -2432,8 +2283,7 @@ function Notes({ initialId }: { initialId: string }) {
     }
     setBusy("upload");
     try {
-      if (/\.pdf$/i.test(file.name) && !pro)
-        throw Error("PDF and textbook upload requires Pro.");
+      if (/\.pdf$/i.test(file.name) && !pro) throw Error("PDF and textbook upload requires Pro.");
       const body = await readStudyFile(file);
       addNoteFile(note.id, body);
     } catch (e) {
@@ -2511,11 +2361,7 @@ function Notes({ initialId }: { initialId: string }) {
             {pro && (
               <PhotoStudy
                 key={note.id}
-                provider={
-                  settings.provider === "offline"
-                    ? null
-                    : settingsLabel(settings)
-                }
+                provider={settings.provider === "offline" ? null : settingsLabel(settings)}
                 generate={(text) => makeSet(text, note.subject, note.title)}
               />
             )}
@@ -2529,13 +2375,7 @@ function Notes({ initialId }: { initialId: string }) {
             />
             <div className="note-tools">
               {pro && <FocusReader key={note.id} note={note} />}
-              {pro && (
-                <ClozeFromNote
-                  key={"cloze:" + note.id}
-                  editor={bodyEditor}
-                  subjectId={note.subject}
-                />
-              )}
+              {pro && <ClozeFromNote key={"cloze:" + note.id} editor={bodyEditor} subjectId={note.subject} />}
               <label className="button">
                 <Upload size={15} />
                 {busy === "upload" ? "Reading…" : "Import file"}
@@ -2724,10 +2564,9 @@ function Studio() {
       setBusy(false);
     }
   }
-  const allowance =
-    settings.provider === "cloud"
-      ? remainingAI(tool === "practice" ? "quiz" : tool)
-      : undefined;
+  const allowance = settings.provider === "cloud"
+    ? remainingAI(tool === "practice" ? "quiz" : tool)
+    : undefined;
   return (
     <>
       <div className="studio-tools">
@@ -2858,11 +2697,9 @@ function Studio() {
               )}
               <div className="toolbar">
                 <span className="muted small">
-                  {allowance === null
-                    ? "No fixed daily cap"
-                    : allowance !== undefined
-                      ? `${allowance} ${tool === "tutor" ? "messages" : "requests"} left today`
-                      : ""}
+                  {allowance === null ? "No fixed daily cap" : allowance !== undefined
+                    ? `${allowance} ${tool === "tutor" ? "messages" : "requests"} left today`
+                    : ""}
                 </span>
                 <button className="primary" disabled={busy} onClick={run}>
                   <MessageCircle size={16} />
@@ -2917,13 +2754,10 @@ function Studio() {
             </div>
           </Section>
           <div className="notice small">
-            {max
-              ? "Max has no fixed daily AI cap. Shared capacity and burst limits apply."
-              : pro
-                ? "Pro: 10 study sets, 30 tutor messages, and 5 writing requests per day."
-                : "Free: 3 study sets and 10 tutor messages per day. Guests share one Free allowance."}{" "}
-            Daily allowances reset at midnight UTC. Local generation uses no
-            allowance.
+            {max ? "Max has no fixed daily AI cap. Shared capacity and burst limits apply."
+              : pro ? "Pro: 10 study sets, 30 tutor messages, and 5 writing requests per day."
+              : "Free: 3 study sets and 10 tutor messages per day. Guests share one Free allowance."}
+            {" "}Daily allowances reset at midnight UTC. Local generation uses no allowance.
           </div>
         </div>
       </div>
@@ -3043,18 +2877,12 @@ function Plans({
   const { pro, max, preview, setPreview, notify, go } = useApp();
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (isTrialLink()) recordTrialVisit();
-  }, []);
+  useEffect(() => { if (isTrialLink()) recordTrialVisit(); }, []);
   async function bill(plan: "max" | "pro") {
     setBusy(true);
-    try {
-      await startBilling(plan);
-    } catch (e) {
-      notify((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    try { await startBilling(plan); }
+    catch (e) { notify((e as Error).message); }
+    finally { setBusy(false); }
   }
   const [canceled, setCanceled] = useState(false);
   async function cancel() {
@@ -3104,28 +2932,14 @@ function Plans({
   }
   return (
     <>
-      {isTrialLink() && (
-        <section id="pricing" className="panel">
-          <h2>Try Pro or Max free for 7 days</h2>
-          <p>
-            Choose your first subscription below. Card required. Cancel in Plans
-            before the trial ends to avoid a charge.
-          </p>
-        </section>
-      )}
+      {isTrialLink() && <section id="pricing" className="panel"><h2>Try Pro or Max free for 7 days</h2><p>Choose your first subscription below. Card required. Cancel in Plans before the trial ends to avoid a charge.</p></section>}
       {managed && (
         <Section title="Your subscription">
           {cancelScheduled || canceled ? (
-            <p role="status">
-              Auto-renewal is off. Your subscription ends at the end of this
-              billing period.
-            </p>
+            <p role="status">Auto-renewal is off. Your subscription ends at the end of this billing period.</p>
           ) : (
             <>
-              <p>
-                Cancel anytime and keep access through the end of this billing
-                period.
-              </p>
+              <p>Cancel anytime and keep access through the end of this billing period.</p>
               <button
                 type="button"
                 className="cancel-subscription"
@@ -3140,10 +2954,7 @@ function Plans({
       )}
       {codeAccess && (
         <Section title="Pro access code">
-          <p>
-            Remove access-code Pro from this browser. Your study data stays
-            here.
-          </p>
+          <p>Remove access-code Pro from this browser. Your study data stays here.</p>
           <button
             type="button"
             className="cancel-subscription"
@@ -3161,10 +2972,7 @@ function Plans({
           <br />
           <em>at your own pace.</em>
         </h2>
-        <p>
-          Start with the essentials, add guided practice, or study without daily
-          AI caps.
-        </p>
+        <p>Start with the essentials, add guided practice, or study without daily AI caps.</p>
       </div>
       <div className="pricing-grid max-plans">
         <section className="pricing-card">
@@ -3200,8 +3008,8 @@ function Plans({
             $5.99<span>/ month</span>
           </div>
           <p>
-            Upgrade for a higher daily AI allowance, even if you’ve used all
-            your Free credits today.
+            Upgrade for a higher daily AI allowance, even if you’ve used all your
+            Free credits today.
           </p>
           <button
             className="primary wide"
@@ -3227,9 +3035,7 @@ function Plans({
           <p className="muted small">
             {billingError ||
               (billingEnabled
-                ? isTrialLink()
-                  ? "First subscription: 7 days free, then $5.99/month. Card required. Cancel in Plans before the trial ends to avoid a charge."
-                  : "$5.99 billed monthly starting at checkout. Cancel in Plans."
+                ? (isTrialLink() ? "First subscription: 7 days free, then $5.99/month. Card required. Cancel in Plans before the trial ends to avoid a charge." : "$5.99 billed monthly starting at checkout. Cancel in Plans.")
                 : "You can still activate Pro with a code from the site owner.")}
           </p>
           <strong>Everything in Free, plus:</strong>
@@ -3245,55 +3051,15 @@ function Plans({
         <section className="pricing-card max-price">
           <span className="tiny-caps">Black &amp; gold edition</span>
           <h2>Lernvane Max</h2>
-          <div className="price">
-            $11.99<span>/ month</span>
-          </div>
-          <p>
-            Keep asking, keep practicing. Your tutor and quizzes have no daily
-            Lernvane cap.
-          </p>
-          <button
-            className="primary wide"
-            onClick={() => bill("max")}
-            disabled={
-              busy ||
-              billingLoading ||
-              !billingEnabled ||
-              (!maxCheckout && !max)
-            }
-          >
-            {!billingEnabled || (!maxCheckout && !max)
-              ? "Max checkout unavailable"
-              : billingLoading
-                ? "Checking subscription…"
-                : managed
-                  ? max
-                    ? "Manage Max subscription"
-                    : "Change plan in Stripe"
-                  : signedIn
-                    ? "Subscribe to Max"
-                    : "Sign in for Max"}
+          <div className="price">$11.99<span>/ month</span></div>
+          <p>Keep asking, keep practicing. Your tutor and quizzes have no daily Lernvane cap.</p>
+          <button className="primary wide" onClick={() => bill("max")}
+            disabled={busy || billingLoading || !billingEnabled || (!maxCheckout && !max)}>
+            {!billingEnabled || (!maxCheckout && !max) ? "Max checkout unavailable" : billingLoading ? "Checking subscription…" : managed ? max ? "Manage Max subscription" : "Change plan in Stripe" : signedIn ? "Subscribe to Max" : "Sign in for Max"}
           </button>
-          <p className="small">
-            {isTrialLink()
-              ? "First subscription: 7 days free, then $11.99/month. Card required. Cancel in Plans before the trial ends to avoid a charge."
-              : "$11.99 billed monthly starting at checkout. Cancel in Plans."}
-          </p>
+          <p className="small">{isTrialLink() ? "First subscription: 7 days free, then $11.99/month. Card required. Cancel in Plans before the trial ends to avoid a charge." : "$11.99 billed monthly starting at checkout. Cancel in Plans."}</p>
           <strong>Everything in Pro, plus:</strong>
-          <ul>
-            {[
-              "No fixed daily AI cap",
-              "Double crams on study rewards",
-              "Black and gold Max desk and badge",
-              "Early access to new Max tools",
-              "Priority support from the Lernvane owner",
-            ].map((f) => (
-              <li key={f}>
-                <Check size={15} />
-                {f}
-              </li>
-            ))}
-          </ul>
+          <ul>{["No fixed daily AI cap", "Double crams on study rewards", "Black and gold Max desk and badge", "Early access to new Max tools", "Priority support from the Lernvane owner"].map(f => <li key={f}><Check size={15}/>{f}</li>)}</ul>
         </section>
       </div>
       <div className="grid-two">
@@ -3323,9 +3089,7 @@ function Plans({
         </Section>
         <Section title="A note about this version">
           <p className="muted">
-            Your workspace is stored on this browser. Sign in to use your plan’s
-            AI allowance across devices. Shared capacity and burst limits apply
-            to every plan.
+            Your workspace is stored on this browser. Sign in to use your plan’s AI allowance across devices. Shared capacity and burst limits apply to every plan.
           </p>
           <p className="muted small">
             The server verifies your code and saves Pro access in an HttpOnly
@@ -3454,8 +3218,7 @@ function Preferences({
         </div>
         <p className="muted small">
           The starter workspace includes sample Biology, Mathematics and
-          Literature content. Delete or replace it as you make Lernvane your
-          own.
+          Literature content. Delete or replace it as you make Lernvane your own.
         </p>
       </Section>
       <Section title="AI, on your terms">
@@ -3464,25 +3227,22 @@ function Preferences({
             type="checkbox"
             checked={settings.provider === "offline"}
             onChange={(event) =>
-              setSettings({
-                provider: event.target.checked ? "offline" : "cloud",
-              })
+              setSettings({ provider: event.target.checked ? "offline" : "cloud" })
             }
           />
           Generate study sets locally
         </label>
         <p className="muted">
-          Lernvane AI sends submitted material to an external AI service. Local
-          generation uses rules and keeps your notes on this device. Tutoring
-          and other AI tools require Lernvane AI.
+          Lernvane AI sends submitted material to an external AI service.
+          Local generation uses rules and keeps your notes on this device.
+          Tutoring and other AI tools require Lernvane AI.
         </p>
       </Section>
       <Section title="Your work stays yours">
         <p className="muted">
           Workspaces are saved on this device, separately for each Google
           account. Export a file backup before clearing browser data. Max
-          members can also save and restore private cloud backups in the Max
-          workspace.
+          members can also save and restore private cloud backups in the Max workspace.
         </p>
         <div className="row wrap">
           <button
@@ -3674,10 +3434,7 @@ function Flashcards() {
           }}
         />
       )}
-      <div
-        className="toolbar"
-        style={sheetOpen ? { display: "none" } : undefined}
-      >
+      <div className="toolbar" style={sheetOpen ? { display: "none" } : undefined}>
         <div className="segmented">
           <button
             className={!all ? "selected" : ""}
@@ -3746,8 +3503,7 @@ function Flashcards() {
                   flip(false);
                 }}
               >
-                <NotebookPen size={16} aria-hidden="true" /> Pro · Written
-                recall
+                <NotebookPen size={16} aria-hidden="true" /> Pro · Written recall
                 {written && <Check size={16} aria-hidden="true" />}
               </button>
             )}
@@ -3897,46 +3653,24 @@ function quizOutcome(quiz: Quiz, answers: (number | null)[]) {
 
 function LibraryPage({ unit }: { unit?: StudyUnit }) {
   const { s, set, go, quizExit } = useApp();
-  const [mode, setMode] = useState<
-    "lesson" | "practice" | "follow-up" | "result"
-  >("lesson");
-  const [result, setResult] = useState<{
-    correct: number;
-    total: number;
-    practiceAgain: boolean;
-    completedPractice?: boolean;
-  }>();
+  const [mode, setMode] = useState<"lesson" | "practice" | "follow-up" | "result">("lesson");
+  const [result, setResult] = useState<{ correct: number; total: number; practiceAgain: boolean; completedPractice?: boolean }>();
   function open(id: string) {
     set((old) => ({ ...old, libraryUnit: id }));
     go("Study Library", { subject: "all", unitId: id });
   }
 
-  if (!unit)
-    return (
-      <StudyLibrary
-        attempts={s.attempts}
-        initialGrade={findStudyUnit(s.libraryUnit)?.grade ?? 5}
-        open={open}
-      />
-    );
+  if (!unit) return <StudyLibrary attempts={s.attempts} initialGrade={findStudyUnit(s.libraryUnit)?.grade ?? 5} open={open} />;
 
   const currentUnit = unit;
   const notepad = (
     <details className="library-notepad">
       <summary>Lesson notepad</summary>
-      <label className="field">
-        Your working notes
-        <textarea
-          rows={5}
-          value={s.libraryNotes?.[unit.id] ?? ""}
-          onChange={(event) => {
-            const value = event.target.value;
-            set((old) => ({
-              ...old,
-              libraryNotes: { ...old.libraryNotes, [currentUnit.id]: value },
-            }));
-          }}
-        />
+      <label className="field">Your working notes
+        <textarea rows={5} value={s.libraryNotes?.[unit.id] ?? ""} onChange={event => {
+          const value = event.target.value;
+          set(old => ({ ...old, libraryNotes: { ...old.libraryNotes, [currentUnit.id]: value } }));
+        }} />
       </label>
       <small>Saved with this lesson in your workspace.</small>
     </details>
@@ -3944,57 +3678,39 @@ function LibraryPage({ unit }: { unit?: StudyUnit }) {
   const quiz: Quiz = {
     id: currentUnit.id,
     title: currentUnit.title,
-    subject:
-      s.subjects.find(
-        (subject) =>
-          subject.name.toLowerCase() === currentUnit.subject.toLowerCase(),
-      )?.id ?? "",
-    questions:
-      mode === "follow-up" ? [currentUnit.followUp] : currentUnit.questions,
+    subject: s.subjects.find((subject) =>
+      subject.name.toLowerCase() === currentUnit.subject.toLowerCase(),
+    )?.id ?? "",
+    questions: mode === "follow-up" ? [currentUnit.followUp] : currentUnit.questions,
   };
   if (mode === "practice" || mode === "follow-up") {
     return (
       <>
-        <QuizRunner
-          key={mode}
-          quiz={quiz}
-          exam={false}
-          minutes={0}
-          reference={
-            mode === "practice" && unit.subject === "ELA"
-              ? unit.example
-              : undefined
+      <QuizRunner
+        key={mode}
+        quiz={quiz}
+        exam={false}
+        minutes={0}
+        reference={mode === "practice" && unit.subject === "ELA" ? unit.example : undefined}
+        cancel={() => {
+          if (quizExit.canLeave()) setMode(mode === "follow-up" ? "result" : "lesson");
+        }}
+        finish={(answers) => {
+          if (mode === "follow-up") {
+            setResult({ correct: Number(answers[0] === currentUnit.followUp.answer), total: 1, practiceAgain: false });
+          } else {
+            const { attempt, wrong } = quizOutcome(quiz, answers);
+            set((old) => ({
+              ...old,
+              attempts: [...old.attempts, attempt],
+              mistakes: appendQuizMistakes(old.mistakes, wrong),
+            }));
+            setResult({ correct: attempt.correct, total: attempt.total, practiceAgain: wrong.length > 0, completedPractice: true });
           }
-          cancel={() => {
-            if (quizExit.canLeave())
-              setMode(mode === "follow-up" ? "result" : "lesson");
-          }}
-          finish={(answers) => {
-            if (mode === "follow-up") {
-              setResult({
-                correct: Number(answers[0] === currentUnit.followUp.answer),
-                total: 1,
-                practiceAgain: false,
-              });
-            } else {
-              const { attempt, wrong } = quizOutcome(quiz, answers);
-              set((old) => ({
-                ...old,
-                attempts: [...old.attempts, attempt],
-                mistakes: appendQuizMistakes(old.mistakes, wrong),
-              }));
-              setResult({
-                correct: attempt.correct,
-                total: attempt.total,
-                practiceAgain: wrong.length > 0,
-                completedPractice: true,
-              });
-            }
-            setMode("result");
-          }}
-        />
-        {notepad}
-      </>
+          setMode("result");
+        }}
+      />
+      {notepad}</>
     );
   }
   return (
@@ -4003,22 +3719,12 @@ function LibraryPage({ unit }: { unit?: StudyUnit }) {
         <button onClick={() => go("Study Library")}>Back to library</button>
       </div>
       <Section title={unit.title}>
-        <p className="eyebrow">
-          Grade {unit.grade} · {unit.subject}
-        </p>
+        <p className="eyebrow">Grade {unit.grade} · {unit.subject}</p>
         {mode === "result" && result ? (
           <>
-            <h3>
-              Score: {result.correct}/{result.total}
-            </h3>
-            {result.practiceAgain && (
-              <p>Missed questions are saved to your Mistake bank.</p>
-            )}
-            {result.completedPractice && (
-              <button className="primary" onClick={() => setMode("follow-up")}>
-                Try the follow-up question
-              </button>
-            )}
+            <h3>Score: {result.correct}/{result.total}</h3>
+            {result.practiceAgain && <p>Missed questions are saved to your Mistake bank.</p>}
+            {result.completedPractice && <button className="primary" onClick={() => setMode("follow-up")}>Try the follow-up question</button>}
             <button onClick={() => setMode("lesson")}>Review lesson</button>
           </>
         ) : (
@@ -4026,9 +3732,7 @@ function LibraryPage({ unit }: { unit?: StudyUnit }) {
             <p>{unit.lesson}</p>
             <h3>{unit.exampleTitle}</h3>
             <p>{unit.example}</p>
-            <button className="primary" onClick={() => setMode("practice")}>
-              Start practice
-            </button>
+            <button className="primary" onClick={() => setMode("practice")}>Start practice</button>
           </>
         )}
       </Section>
@@ -4038,18 +3742,8 @@ function LibraryPage({ unit }: { unit?: StudyUnit }) {
 }
 
 function Quizzes() {
-  const {
-    s,
-    set,
-    subject,
-    pro,
-    form,
-    notify,
-    go,
-    wallet,
-    walletAction,
-    quizExit,
-  } = useApp();
+  const { s, set, subject, pro, form, notify, go, wallet, walletAction, quizExit } =
+    useApp();
   const [active, setActive] = useState<{
     quiz: Quiz;
     exam: boolean;
@@ -4160,10 +3854,9 @@ function Quizzes() {
         }}
       />
     );
-  const bonus =
-    wallet && result?.bonusId ? (
-      <QuizBonus key={result.bonusId} id={result.bonusId} act={walletAction} />
-    ) : null;
+  const bonus = wallet && result?.bonusId ? (
+    <QuizBonus key={result.bonusId} id={result.bonusId} act={walletAction} />
+  ) : null;
   if (pro && result && (subject === "all" || subject === result.subject))
     return (
       <QuizDebrief
@@ -4975,53 +4668,33 @@ function Focus() {
   async function toggle() {
     if (starting) return;
     let rewardId = timer.rewardId;
-    if (
-      deadline === null &&
-      mode === "focus" &&
-      (timer.remainingMs === 0 || timer.remainingMs === duration * 60_000) &&
-      !rewardId
-    ) {
+    if (deadline === null && mode === "focus" &&
+        (timer.remainingMs === 0 || timer.remainingMs === duration * 60_000) && !rewardId) {
       const id = uid();
       pendingStart.current = id;
       setStarting(true);
       // Starting a new server timer replaces the previous one. Claim that one first.
-      const ready =
-        !s.pendingFocusReward ||
-        (await reward("focus-finished", s.pendingFocusReward));
-      if (
-        pendingStart.current === id &&
-        ready &&
-        (await reward("focus-start", id, duration))
-      )
-        rewardId = id;
+      const ready = !s.pendingFocusReward || await reward("focus-finished", s.pendingFocusReward);
+      if (pendingStart.current === id && ready && await reward("focus-start", id, duration)) rewardId = id;
       setStarting(false);
       if (pendingStart.current !== id) return;
       pendingStart.current = null;
     }
     const time = Date.now();
     setNow(time);
-    set((old) =>
-      old.focusTimer !== s.focusTimer
-        ? old
-        : {
-            ...old,
-            focusTimer: toggleTimer(
-              rewardId ? { ...timer, rewardId } : timer,
-              time,
-            ),
-          },
-    );
+    set((old) => old.focusTimer !== s.focusTimer ? old : ({
+      ...old,
+      focusTimer: toggleTimer(rewardId ? { ...timer, rewardId } : timer, time),
+    }));
   }
   const timerControl = (
     <button className="primary" disabled={starting} onClick={toggle}>
       {deadline ? <Pause size={18} /> : <Play size={18} />}{" "}
-      {starting
-        ? "Starting…"
-        : deadline
-          ? "Pause"
-          : timer.remainingMs > 0 && timer.remainingMs < duration * 60_000
-            ? "Resume"
-            : "Start " + (mode === "focus" ? "focusing" : "break")}
+      {starting ? "Starting…" : deadline
+        ? "Pause"
+        : timer.remainingMs > 0 && timer.remainingMs < duration * 60_000
+          ? "Resume"
+          : "Start " + (mode === "focus" ? "focusing" : "break")}
     </button>
   );
   return (
@@ -5066,16 +4739,8 @@ function Focus() {
           </button>
           {timerControl}
         </div>
-        {pro && (
-          <FocusRoom
-            mode={mode}
-            duration={duration}
-            seconds={seconds}
-            subject={s.subjects.find((item) => item.id === sub)?.name}
-            saveLabel={saveLabel}
-            control={timerControl}
-          />
-        )}
+        {pro && <FocusRoom mode={mode} duration={duration} seconds={seconds}
+          subject={s.subjects.find((item) => item.id === sub)?.name} saveLabel={saveLabel} control={timerControl} />}
         <div className="row center">
           {(mode === "focus" ? [15, 25, 50] : [5, 10, 15]).map((n) => (
             <button
@@ -5099,8 +4764,8 @@ function Focus() {
           </select>
         </label>
         <p className="muted small">
-          You can close Lernvane. Reopen this workspace on the same device to
-          pick up your timer or see your completed session.
+          You can close Lernvane. Reopen this workspace on the same device to pick
+          up your timer or see your completed session.
         </p>
       </section>
       <div>
@@ -5347,29 +5012,30 @@ function Mistakes() {
       )}
     </>
   );
+  const practice = pro && !resolved ? (
+    <RecallPractice
+      key={subject}
+      items={mistakes}
+      quizzes={s.quizzes}
+      subjectName={(id) => subjectName(s, id)}
+      resolve={(id) =>
+        set((old) => ({
+          ...old,
+          mistakes: old.mistakes.map((m) =>
+            m.id === id ? { ...m, resolved: true } : m,
+          ),
+        }))
+      }
+    >
+      {bank}
+    </RecallPractice>
+  ) : (
+    bank
+  );
   return (
     <>
       {importer}
-      {pro && !resolved ? (
-        <RecallPractice
-          key={subject}
-          items={mistakes}
-          quizzes={s.quizzes}
-          subjectName={(id) => subjectName(s, id)}
-          resolve={(id) =>
-            set((old) => ({
-              ...old,
-              mistakes: old.mistakes.map((m) =>
-                m.id === id ? { ...m, resolved: true } : m,
-              ),
-            }))
-          }
-        >
-          {bank}
-        </RecallPractice>
-      ) : (
-        bank
-      )}
+      {practice}
     </>
   );
 }
