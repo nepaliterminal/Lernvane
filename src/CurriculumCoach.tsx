@@ -6,6 +6,7 @@ import {
   Check,
   GraduationCap,
   MapPin,
+  MessageCircle,
   Plus,
   Send,
   Settings2,
@@ -30,6 +31,7 @@ import { validCurriculum } from "./curriculum-schema.js";
 import { readStudyFile } from "./studyFile";
 import CurriculumScreenshotImport from "./CurriculumScreenshotImport";
 import TeacherOrderChange from "./TeacherOrderChange";
+import TeachItBack from "./TeachItBack";
 import { today, uid } from "./model";
 import "./curriculum-coach.css";
 
@@ -87,6 +89,7 @@ export default function CurriculumCoach({
     { role: "You" | "Lernvane AI"; text: string }[]
   >([]);
   const [question, setQuestion] = useState("");
+  const [mode, setMode] = useState<"chat" | "teach">("chat");
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
   const [screenshotBusy, setScreenshotBusy] = useState(false);
@@ -648,8 +651,8 @@ export default function CurriculumCoach({
         />
       )}
 
-      {p && !editing && !changingOrder && (
-        <div className="curriculum-layout">
+      {p && (
+        <div className="curriculum-layout" hidden={editing || changingOrder}>
           <aside className="curriculum-brief">
             <section className="panel">
               <p className="eyebrow">
@@ -794,7 +797,7 @@ export default function CurriculumCoach({
                   : `${allowance} shared tutor messages left today`}
               .{" "}
               {offline
-                ? "Turn on Lernvane AI in Settings to chat."
+                ? "Turn on Lernvane AI in Settings to use the coach."
                 : "Answers use your saved curriculum and pacing."}
             </p>
             {import.meta.env.DEV && (
@@ -804,11 +807,40 @@ export default function CurriculumCoach({
                 it.
               </p>
             )}
+            <div className="curriculum-mode" role="group" aria-label="Coach mode">
+              <button
+                type="button"
+                aria-pressed={mode === "chat"}
+                onClick={() => setMode("chat")}
+              >
+                <MessageCircle size={16} /> Ask the coach
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === "teach"}
+                onClick={() => setMode("teach")}
+              >
+                <BookOpen size={16} /> Teach it back
+              </button>
+            </div>
+            <div hidden={mode !== "teach"}>
+              <TeachItBack
+                key={JSON.stringify([p.course, period?.quarter, period?.week, topic])}
+                topic={topic}
+                context={() =>
+                  `Selected topic: ${JSON.stringify(topic)}\n${curriculumContext(p, day)}`
+                }
+                runAI={runAI}
+                unavailable={offline || allowance === 0}
+                editCurriculum={edit}
+              />
+            </div>
             <div
               className="curriculum-conversation"
               role="log"
               aria-label="Curriculum coach conversation"
               aria-busy={busy}
+              hidden={mode !== "chat"}
             >
               {!chat.length && (
                 <div className="curriculum-chat-welcome">
@@ -856,13 +888,14 @@ export default function CurriculumCoach({
                 </p>
               )}
             </div>
-            {error && (
+            {mode === "chat" && error && (
               <p className="curriculum-error" role="alert">
                 {error} Your curriculum is still saved; you can retry.
               </p>
             )}
             <form
               className="curriculum-composer"
+              hidden={mode !== "chat"}
               onSubmit={(e) => {
                 e.preventDefault();
                 void ask();
