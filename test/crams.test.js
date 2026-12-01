@@ -429,6 +429,14 @@ test("quiz rewards are bounded by account and UTC day; consecutive study earns o
   assert.equal((await store.read(account)).streak, 2);
   assert.equal((await store.read(other)).balance, 0);
 });
+test("a 10-minute lazy mode focus earns its minutes", async () => {
+  const { act } = fixture();
+  await act({ action: "focus-start", id: "lazy", minutes: 10 });
+  const finish = (t) =>
+    act({ action: "focus-finished", id: "lazy" }, DAY + t * 60000);
+  await assert.rejects(finish(9));
+  assert.equal((await finish(10)).balance, 10);
+});
 test("focus rewards require elapsed server time, only the active timer, and cap daily minutes", async () => {
   const { act } = fixture();
   await act({ action: "focus-start", id: "old", minutes: 15 });
