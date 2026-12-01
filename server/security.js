@@ -237,7 +237,7 @@ export async function handleSecurity(request, env = process.env, clientIp, verif
   }
   if (action === "logout" || action === "admin-logout") {
     const response = json({ ok: true });
-    for (const kind of action === "logout" ? ["site", "admin"] : ["admin"])
+    for (const kind of action === "logout" ? ["site", "admin", "demo"] : ["admin"])
       response.headers.append("Set-Cookie", cookie(request, kind, "", 0));
     return response;
   }
