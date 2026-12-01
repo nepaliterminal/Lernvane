@@ -69,7 +69,7 @@ export function parseCurriculumScreenshot(
         /^(\d+)\s*(?:\|\s*|\s+)(\d{1,2}(?:\s*(?:-|to)\s*\d{1,2})?)\s*(?:\|\s*|\s+)(.+)$/i,
       );
       if (row) line = `Q${row[1]} Weeks ${row[2]}: ${row[3]}`;
-      else if (/^\d/.test(line)) {
+      else if (/^\d+(?:\s*\||\s+\d)/.test(line)) {
         warnings.add(
           "A quarter-table row could not be read. It remains in the source text; add its topic and pacing below.",
         );

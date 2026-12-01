@@ -319,6 +319,20 @@ test("bulleted week outlines map ranges while objectives keep their week referen
   assert.equal(parsed.units[0].detail, "- Compare fractions from Week 1");
 });
 
+test("numbered objective lists in quarter tables stay attached to their topic", () => {
+  const parsed = parseCurriculumScreenshot(
+    "Quarter | Weeks | Topic\n1 | 1-2 | Fractions\n1. Compare fractions\nExplain the comparison.\n2) Add fractions\nUse a number line.\n2 | ? | Missing range",
+    1,
+    9,
+  );
+  assert.equal(parsed.units.length, 1);
+  assert.equal(
+    parsed.units[0].detail,
+    "1. Compare fractions\nExplain the comparison.\n2) Add fractions\nUse a number line.",
+  );
+  assert.match(parsed.warnings.join(" "), /quarter-table row/);
+});
+
 test("capacity and empty text failures are atomic, not silent truncations", () => {
   const fullText = { ...empty(), material: "a".repeat(40000) };
   assert.throws(
