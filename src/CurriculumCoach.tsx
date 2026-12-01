@@ -25,6 +25,7 @@ import {
 } from "./curriculum";
 import { validCurriculum } from "./curriculum-schema.js";
 import { readStudyFile } from "./studyFile";
+import CurriculumScreenshotImport from "./CurriculumScreenshotImport";
 import { today, uid } from "./model";
 import "./curriculum-coach.css";
 
@@ -83,6 +84,7 @@ export default function CurriculumCoach({
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [screenshotBusy, setScreenshotBusy] = useState(false);
   const [error, setError] = useState("");
   const [importLabel, setImportLabel] = useState("");
   const questionInput = useRef<HTMLTextAreaElement>(null);
@@ -197,6 +199,7 @@ export default function CurriculumCoach({
           className="panel curriculum-editor"
           onSubmit={(e) => {
             e.preventDefault();
+            if (busy || importing || screenshotBusy) return;
             const location = draft[draft.scope].trim();
             if (!location || !draft.grade.trim() || !draft.course.trim()) {
               setError(
@@ -423,6 +426,7 @@ export default function CurriculumCoach({
                 <input
                   type="file"
                   accept=".txt,.md,.pdf"
+                  disabled={screenshotBusy}
                   onChange={async (e) => {
                     const file = e.target.files?.[0];
                     e.target.value = "";
@@ -464,6 +468,12 @@ export default function CurriculumCoach({
               read on your device; curriculum and messages are sent to Cramly’s
               AI provider only when you ask the coach.
             </p>
+            <CurriculumScreenshotImport
+              draft={draft}
+              apply={setDraft}
+              disabled={busy || importing}
+              onBusy={setScreenshotBusy}
+            />
           </fieldset>
           <fieldset disabled={busy || importing}>
             <legend>
@@ -587,7 +597,10 @@ export default function CurriculumCoach({
             </p>
           )}
           <div className="curriculum-actions">
-            <button className="primary" disabled={busy || importing}>
+            <button
+              className="primary"
+              disabled={busy || importing || screenshotBusy}
+            >
               <Check size={16} /> Save curriculum
             </button>
             {p && (
@@ -597,7 +610,7 @@ export default function CurriculumCoach({
                   setEditing(false);
                   setError("");
                 }}
-                disabled={importing}
+                disabled={importing || screenshotBusy}
               >
                 Cancel
               </button>

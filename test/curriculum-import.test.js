@@ -1,0 +1,212 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  applyCurriculumScreenshot,
+  parseCurriculumScreenshot,
+} from "../src/curriculum-import.ts";
+import { emptyCurriculum } from "../src/curriculum.ts";
+import { validCurriculum } from "../src/curriculum-schema.js";
+import { createWorker, OEM } from "tesseract.js";
+import { fileURLToPath } from "node:url";
+
+const screenshot = `School: Meadow High School
+District: Meadow County
+State: Virginia
+Grade: 9
+Course: Algebra I
+Quarter 2
+Weeks 1–2: Real numbers
+Objectives: Explain rational and irrational numbers.
+Weeks 3–4 | Linear equations | Graph slope and intercepts.
+Q3 Week 1: Systems of equations`;
+let serial = 0;
+const id = () => `import-${++serial}`;
+const empty = () => emptyCurriculum("2026-08-24");
+
+test("real screenshot OCR retains labeled details and weekly objectives for autofill", async (t) => {
+  const worker = await createWorker("eng", OEM.LSTM_ONLY, {
+    langPath: fileURLToPath(
+      new URL(
+        "../node_modules/@tesseract.js-data/eng/4.0.0_best_int",
+        import.meta.url,
+      ),
+    ),
+    cacheMethod: "none",
+  });
+  t.after(() => worker.terminate());
+  const { data } = await worker.recognize(
+    fileURLToPath(
+      new URL("./fixtures/curriculum-screenshot.png", import.meta.url),
+    ),
+  );
+  const result = applyCurriculumScreenshot(
+    empty(),
+    data.text,
+    "curriculum.png",
+    id,
+  );
+  assert.equal(result.draft.school, "Meadow High School");
+  assert.equal(result.draft.grade, "9");
+  assert.match(result.draft.course, /^Algebra [Il1]$/);
+  assert.equal(result.added, 2);
+  assert.equal(result.draft.units[0].quarter, 2);
+  assert.equal(result.draft.units[0].endWeek, 2);
+  assert.match(result.draft.units[0].detail, /rational and irrational/);
+  assert.match(result.draft.units[1].title, /Linear equations/);
+  assert.equal(validCurriculum(result.draft), true);
+});
+
+test("screenshot text fills labeled fields, quarters, ranges and objectives into a valid editable profile", () => {
+  const result = applyCurriculumScreenshot(
+    empty(),
+    screenshot,
+    "syllabus.png",
+    id,
+  );
+  assert.equal(result.filled, 5);
+  assert.equal(result.added, 3);
+  assert.equal(result.draft.course, "Algebra I");
+  assert.equal(result.draft.school, "Meadow High School");
+  assert.equal(result.draft.county, "Meadow County");
+  assert.equal(result.draft.sourceName, "syllabus.png");
+  assert.equal(result.draft.material, screenshot);
+  assert.deepEqual(
+    result.draft.units.map(({ id, ...u }) => u),
+    [
+      {
+        quarter: 2,
+        startWeek: 1,
+        endWeek: 2,
+        title: "Real numbers",
+        detail: "Explain rational and irrational numbers.",
+      },
+      {
+        quarter: 2,
+        startWeek: 3,
+        endWeek: 4,
+        title: "Linear equations",
+        detail: "Graph slope and intercepts.",
+      },
+      {
+        quarter: 3,
+        startWeek: 1,
+        endWeek: 1,
+        title: "Systems of equations",
+        detail: "",
+      },
+    ],
+  );
+  assert.equal(validCurriculum(result.draft), true);
+  assert.deepEqual(result.warnings, []);
+});
+
+test("autofill preserves manual fields, current pacing, previous source and topics; repeat imports do not duplicate", () => {
+  const draft = {
+    ...empty(),
+    school: "My school",
+    course: "My course",
+    sourceName: "Teacher notes",
+    material: "Keep these notes",
+    quarter: 4,
+    week: 6,
+    automatic: true,
+  };
+  const before = structuredClone(draft);
+  const first = applyCurriculumScreenshot(draft, screenshot, "new.png", id);
+  assert.deepEqual(draft, before);
+  assert.equal(first.draft.school, draft.school);
+  assert.equal(first.draft.course, draft.course);
+  assert.equal(first.draft.quarter, 4);
+  assert.equal(first.draft.week, 6);
+  assert.equal(first.draft.automatic, true);
+  assert.equal(first.draft.sourceName, draft.sourceName);
+  assert.match(first.draft.material, /^Keep these notes\n\nSchool:/);
+  const second = applyCurriculumScreenshot(
+    first.draft,
+    screenshot,
+    "again.png",
+    id,
+  );
+  assert.equal(second.added, 0);
+  assert.equal(second.filled, 0);
+  assert.deepEqual(second.draft, first.draft);
+});
+
+test("recognizes week tables and OCR-separated titles without inventing a quarter", () => {
+  const parsed = parseCurriculumScreenshot(
+    "Week | Topic | Objectives\n1-2 | Fractions | Add fractions\n3-4 Decimals\nWeek 5\nRatios\nCompare ratios.",
+    3,
+    9,
+  );
+  assert.deepEqual(
+    parsed.units.map((u) => u.title),
+    ["Fractions", "Decimals", "Ratios"],
+  );
+  assert.equal(parsed.units[0].detail, "Add fractions");
+  assert.equal(parsed.units[2].detail, "Compare ratios.");
+  assert.ok(parsed.units.every((u) => u.quarter === 3));
+  assert.match(parsed.warnings.join(" "), /selected quarter \(3\)/);
+  const quarters = parseCurriculumScreenshot(
+    "Quarter | Weeks | Topic\n1 | 1-2 | Fractions\n2 | 3-4 | Algebra",
+    4,
+    9,
+  );
+  assert.deepEqual(
+    quarters.units.map((u) => u.quarter),
+    [1, 2],
+  );
+});
+
+test("unknown layouts and unsupported ranges stay in source text rather than becoming made-up pacing", () => {
+  const text =
+    "Unit 1: Biology\nQuarter 5\nWeek 2: Invalid quarter\nQ1\nWeeks 8-12: Across a quarter\nWeeks 5-3: Backwards\nWeek 0: Invalid week";
+  const result = applyCurriculumScreenshot(empty(), text, "outline.jpg", id);
+  assert.deepEqual(result.draft.units, []);
+  assert.equal(result.draft.material, text);
+  assert.match(result.warnings.join(" "), /No supported weekly topics/);
+  assert.equal(validCurriculum(result.draft), true);
+});
+
+test("capacity and empty text failures are atomic, not silent truncations", () => {
+  const fullText = { ...empty(), material: "a".repeat(40000) };
+  assert.throws(
+    () => applyCurriculumScreenshot(fullText, screenshot, "a.png", id),
+    /40,000/,
+  );
+  assert.equal(fullText.material.length, 40000);
+  assert.throws(
+    () => applyCurriculumScreenshot(empty(), "  ", "a.png", id),
+    /Add some/,
+  );
+  const fullTopics = {
+    ...empty(),
+    units: Array.from({ length: 60 }, (_, i) => ({
+      id: `old-${i}`,
+      title: `Old ${i}`,
+      detail: "",
+      quarter: 1,
+      startWeek: 1,
+      endWeek: 1,
+    })),
+  };
+  assert.throws(
+    () => applyCurriculumScreenshot(fullTopics, screenshot, "a.png", id),
+    /60 topics/,
+  );
+  assert.equal(fullTopics.units.length, 60);
+  const repeated = parseCurriculumScreenshot(
+    "Q1\nWeek 1: Cells\nWeek 1: Cells",
+    1,
+    9,
+  );
+  assert.equal(repeated.units.length, 2);
+  assert.equal(
+    applyCurriculumScreenshot(
+      empty(),
+      "Q1\nWeek 1: Cells\nWeek 1: Cells",
+      "a.png",
+      id,
+    ).added,
+    1,
+  );
+});
