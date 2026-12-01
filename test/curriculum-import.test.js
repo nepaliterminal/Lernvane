@@ -277,6 +277,31 @@ test("matching topics combine distinct objectives without dropping or duplicatin
   assert.match(overflow.warnings.join(" "), /additional objectives remain/);
 });
 
+test("merging objectives preserves existing repeated lines and formatting exactly", () => {
+  const detail = "Repeat this\n\nRepeat this\n  Keep indentation";
+  const draft = {
+    ...empty(),
+    units: [
+      {
+        id: "existing",
+        title: "Cells",
+        detail,
+        quarter: 1,
+        startWeek: 1,
+        endWeek: 1,
+      },
+    ],
+  };
+  const result = applyCurriculumScreenshot(
+    draft,
+    "Q1\nWeek 1 | Cells | New objective",
+    "a.png",
+    id,
+  );
+  assert.equal(result.draft.units[0].detail, detail + "\nNew objective");
+  assert.equal(draft.units[0].detail, detail);
+});
+
 test("capacity and empty text failures are atomic, not silent truncations", () => {
   const fullText = { ...empty(), material: "a".repeat(40000) };
   assert.throws(

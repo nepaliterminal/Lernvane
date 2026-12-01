@@ -221,13 +221,14 @@ export function applyCurriculumScreenshot(
     );
     if (!match) additions.push({ ...unit });
     else if (unit.detail) {
-      const detail = [
-        ...new Set(
-          [match.detail, unit.detail]
-            .filter(Boolean)
-            .flatMap((value) => value.split("\n")),
-        ),
-      ].join("\n");
+      const seen = new Set(match.detail.split("\n"));
+      const extra = unit.detail.split("\n").filter((line) => {
+        if (seen.has(line)) return false;
+        seen.add(line);
+        return true;
+      });
+      // Do not normalize or deduplicate the student's existing notes.
+      const detail = [match.detail, ...extra].filter(Boolean).join("\n");
       if (detail.length <= 2000) match.detail = detail;
       else
         warnings.add(
