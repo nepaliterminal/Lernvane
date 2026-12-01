@@ -158,3 +158,70 @@ test("Class pacing stays usable and shows a friendly battle message before migra
     if (page) renderer.act(() => page.unmount());
   }
 });
+
+test("the class battle timer subtracts network delay but not time spent getting the sign-in token", async (t) => {
+  const vite = await createServer({
+    appType: "custom",
+    server: { middlewareMode: true, hmr: false, watch: null },
+  });
+  t.after(() => vite.close());
+  const { ClassQuizBattle } = await vite.ssrLoadModule("/src/QuizBattle.tsx");
+  let clock = 0;
+  const now = globalThis.performance;
+  const fetch = globalThis.fetch;
+  globalThis.performance = { now: () => clock };
+  globalThis.window = { setInterval, clearInterval };
+  globalThis.document = new EventTarget();
+  t.after(() => {
+    globalThis.performance = now;
+    globalThis.fetch = fetch;
+    delete globalThis.window;
+    delete globalThis.document;
+  });
+  globalThis.fetch = async () => {
+    clock += 2_000;
+    return Response.json({
+      topic: "Fractions",
+      week: 1,
+      battle: {
+        id: "battle",
+        title: "Race",
+        questionCount: 1,
+        phase: "racing",
+        remainingMs: 90_000,
+        questions: [{ prompt: "What is half of 8?", options: ["4", "8"] }],
+        standings: [],
+      },
+    });
+  };
+  let page;
+  try {
+    await renderer.act(async () => {
+      page = renderer.create(
+        React.createElement(ClassQuizBattle, {
+          user: {
+            getIdToken: async () => {
+              clock += 3_000;
+              return "test-token";
+            },
+          },
+          classId: "class",
+          owner: false,
+          topic: "Fractions",
+          week: 1,
+          quizzes: [],
+        }),
+      );
+    });
+    const timer = page.root.findByProps({ role: "timer" });
+    assert.equal(
+      timer.children
+        .filter((child) => typeof child === "string")
+        .join("")
+        .trim(),
+      "88s left",
+    );
+  } finally {
+    if (page) renderer.act(() => page.unmount());
+  }
+});

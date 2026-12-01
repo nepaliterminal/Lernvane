@@ -32,11 +32,13 @@ async function request(
   data: object,
   signal?: AbortSignal,
 ) {
+  const token = await user.getIdToken();
+  const sentAt = performance.now();
   const response = await fetch("/api/quiz-battle", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      Authorization: "Bearer " + (await user.getIdToken()),
+      Authorization: "Bearer " + token,
     },
     body: JSON.stringify({ classId, ...data }),
     signal,
@@ -44,7 +46,8 @@ async function request(
   const value = await response.json().catch(() => null);
   if (!response.ok || !value)
     throw Error(value?.error ?? "Quiz Battle is unavailable right now.");
-  return value as BattleView;
+  const view = value as BattleView;
+  return { view, deadline: sentAt + (view.battle?.remainingMs ?? 0) };
 }
 
 function BattleHeader({ topic, demo }: { topic: string; demo?: boolean }) {
@@ -238,9 +241,9 @@ export function ClassQuizBattle({
   const version = useRef(0);
   const mutating = useRef(false);
 
-  function show(next: BattleView) {
-    setView(next);
-    setDeadline(performance.now() + (next.battle?.remainingMs ?? 0));
+  function show(next: Awaited<ReturnType<typeof request>>) {
+    setView(next.view);
+    setDeadline(next.deadline);
   }
 
   useEffect(() => {
