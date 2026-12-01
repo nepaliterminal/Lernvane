@@ -9,6 +9,7 @@ import { handleCloudHistory } from "./cloud-history.js";
 import { handleCrams, handleCramsWebhook } from "./crams.js";
 import { handleStudyGroups } from "./study-groups.js";
 import { handleClassPacing } from "./class-pacing.js";
+import { handleQuizBattle } from "./quiz-battle.js";
 import { handleSupport } from "./max-support.js";
 import { handleAI } from "./ai.js";
 import { handleUsage } from "./usage.js";
@@ -23,6 +24,7 @@ const api = new Map([
   ["/api/max-support", handleSupport],
   ["/api/study-groups", handleStudyGroups],
   ["/api/class-pacing", handleClassPacing],
+  ["/api/quiz-battle", handleQuizBattle],
   ["/api/usage", handleUsage],
 ]);
 const types = {

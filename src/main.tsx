@@ -1,4 +1,4 @@
-import { demoState, demoWorkspaceKey, isDemoLink } from "./demo";
+import { demoBattle, demoState, demoWorkspaceKey, isDemoLink } from "./demo";
 import { isTrialLink, recordTrialVisit } from "../docs/trial-link.js";
 import React, {
   createContext,
@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import { createRoot } from "react-dom/client";
 import AnswerMarkdown from "./AnswerMarkdown";
+import BrandMark from "./BrandMark";
 import { NextTestData } from "./NextTestForecast";
 import {
   ArrowUpRight,
@@ -726,7 +727,7 @@ function App() {
   }, []);
   async function signIn() {
     if (demo) {
-      if (quizExit.canLeave()) location.assign("/");
+      if (quizExit.canLeave()) location.assign("/signin?signup");
       return;
     }
     if (!authSDK) {
@@ -1001,7 +1002,7 @@ function App() {
     "Mistake bank": <Mistakes />,
     Insights: <Insights />,
     "AI studio": <Studio />,
-    "Class pacing": <ClassPacing user={billingUser} signIn={signIn} authBusy={authBusy} />,
+    "Class pacing": <ClassPacing user={billingUser} signIn={signIn} authBusy={authBusy} quizzes={s.quizzes} demoBattle={demo ? demoBattle() : undefined} />,
     "Curriculum coach": <CurriculumCoach key={key} profile={s.curriculum}
       save={curriculum => { set(old => ({ ...old, curriculum })); notify("Curriculum saved. Your coach will use this context."); }}
       runAI={runAI} allowance={remainingAI("curriculum-coach")} offline={settings.provider === "offline"}
@@ -1127,9 +1128,7 @@ function App() {
               setMobile(false);
             }}
           >
-            <span className="brand-icon">
-              <BookOpen size={22} />
-            </span>
+            <BrandMark />
             Lernvane<span className="brand-dot">.</span>
             {pro && <span className="pro-brand-seal">{max ? "Max" : "Pro"}</span>}
           </a>
@@ -1265,6 +1264,7 @@ function App() {
                 AI and cloud tools need an account.
               </p>
               <div className="demo-banner-actions">
+                <button onClick={() => go("Class pacing")}>Try Quiz Battle</button>
                 <button
                   onClick={() => {
                     if (!quizExit.canLeave() || !toolExit.canLeave()) return;
@@ -1283,7 +1283,7 @@ function App() {
                 </button>
                 <a
                   className="primary"
-                  href="/"
+                  href="/signin?signup"
                   onClick={(event) => {
                     if (!quizExit.canLeave() || !toolExit.canLeave())
                       event.preventDefault();
@@ -1310,7 +1310,7 @@ function App() {
                 aria-label="Lernvane home"
                 onClick={() => go("Overview")}
               >
-                <BookOpen size={22} aria-hidden="true" />
+                <BrandMark size={24} />
                 Lernvane<span>.</span>
               </button>
               <span className="crumb">
@@ -1377,7 +1377,7 @@ function App() {
                         "Study Library": "Browse lessons and practice by grade and subject.",
                         "Curriculum coach": "Study with your school’s curriculum, one week at a time.",
                         "Class pacing":
-                          "One schedule for the whole class, even when the teacher changes the order.",
+                          "See this week’s topic and race your classmates in Quiz Battle.",
                         Subjects:
                           "Organize your notes, cards and quizzes by subject.",
                         Notes:
@@ -4069,6 +4069,7 @@ function Quizzes() {
     <>
       <div className="toolbar">
         <div className="row">
+          <button onClick={() => go("Class pacing")}>Quiz Battle</button>
           <button
             onClick={() =>
               pro

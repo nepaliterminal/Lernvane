@@ -441,13 +441,7 @@ summary:focus-visible {
   padding: 0 8px;
 }
 .brand-icon {
-  height: 35px;
-  width: 35px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  background: var(--accent);
-  color: var(--accent-fg);
+  flex: none;
 }
 .brand-dot {
   color: var(--accent);
@@ -2495,11 +2489,8 @@ button.selected {
     letter-spacing: -1.1px;
     color: var(--text);
   }
-  .mobile-brand > svg,
   .mobile-brand > span {
     color: var(--accent);
-  }
-  .mobile-brand > span {
     margin-left: -7px;
   }
   .app-shell .plan-pill {

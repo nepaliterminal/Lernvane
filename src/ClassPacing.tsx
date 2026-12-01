@@ -14,6 +14,8 @@ import {
   MAX_UNITS,
   unitWeeks,
 } from "./class-pacing.js";
+import type { Quiz } from "./model";
+import { ClassQuizBattle, DemoQuizBattle } from "./QuizBattle";
 import "./class-pacing.css";
 
 type User = { uid: string; getIdToken: () => Promise<string> };
@@ -274,10 +276,12 @@ function ScheduleView({
   user,
   id,
   onSave,
+  quizzes,
 }: {
   user: User;
   id: string;
   onSave: (item: ClassItem) => void;
+  quizzes: Quiz[];
 }) {
   const [schedule, setSchedule] = useState<Schedule>();
   const [error, setError] = useState("");
@@ -415,6 +419,17 @@ function ScheduleView({
           <span role="status">{copyStatus}</span>
         </section>
       )}
+      {current && (
+        <ClassQuizBattle
+          key={schedule.week + ":" + current.title}
+          classId={id}
+          user={user}
+          owner={schedule.owner}
+          topic={current.title}
+          week={schedule.week}
+          quizzes={quizzes}
+        />
+      )}
       <section className="panel">
         <div className="section-head">
           <h2>Unit roadmap</h2>
@@ -443,7 +458,7 @@ function ScheduleView({
 const currentInvite = () =>
   new URLSearchParams(location.hash.slice(1)).get("invite");
 
-function Classes({ user }: { user: User }) {
+function Classes({ user, quizzes }: { user: User; quizzes: Quiz[] }) {
   const [invite, setInvite] = useState(currentInvite);
   const [classes, setClasses] = useState<ClassItem[]>();
   const [selected, setSelected] = useState("");
@@ -604,6 +619,7 @@ function Classes({ user }: { user: User }) {
           user={user}
           id={selected}
           onSave={updateItem}
+          quizzes={quizzes}
         />
       )}
     </>
@@ -614,15 +630,21 @@ export default function ClassPacing({
   user,
   signIn,
   authBusy,
+  quizzes,
+  demoBattle,
 }: {
   user: User | null;
   signIn: () => void;
   authBusy: boolean;
+  quizzes: Quiz[];
+  demoBattle?: { quiz: Quiz; topic: string };
 }) {
   return (
     <div className="class-pacing">
-      {user ? (
-        <Classes key={user.uid} user={user} />
+      {demoBattle ? (
+        <DemoQuizBattle {...demoBattle} />
+      ) : user ? (
+        <Classes key={user.uid} user={user} quizzes={quizzes} />
       ) : (
         <PacingEntry
           title={

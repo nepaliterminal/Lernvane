@@ -16,6 +16,26 @@ CREATE TABLE IF NOT EXISTS class_pacing_members (
 );
 CREATE INDEX IF NOT EXISTS class_pacing_by_member ON class_pacing_members (account);
 
+CREATE TABLE IF NOT EXISTS quiz_battles (
+  id uuid PRIMARY KEY,
+  class_id uuid NOT NULL REFERENCES class_pacing ON DELETE CASCADE,
+  week integer NOT NULL,
+  topic text NOT NULL,
+  title text NOT NULL,
+  questions jsonb NOT NULL,
+  UNIQUE (class_id, week, topic)
+);
+CREATE TABLE IF NOT EXISTS quiz_battle_racers (
+  battle_id uuid NOT NULL REFERENCES quiz_battles ON DELETE CASCADE,
+  account text NOT NULL,
+  racer uuid NOT NULL,
+  nickname text NOT NULL,
+  started_ms bigint NOT NULL,
+  score integer,
+  elapsed_ms integer,
+  PRIMARY KEY (battle_id, account)
+);
+
 CREATE TABLE IF NOT EXISTS usage_counts (
   metric text NOT NULL CHECK (metric IN ('active', 'signups', 'invites')),
   period_start date NOT NULL,

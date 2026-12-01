@@ -48,7 +48,8 @@ test("Netlify dispatches private pages, assets and all release APIs behind the s
   ])
     await writeFile(join(root, "docs", path), body);
 
-  assert.match(await (await send("/")).text(), /Continue with Google/);
+  assert.match(await (await send("/")).text(), /Try the demo/);
+  assert.match(await (await send("/workspace/")).text(), /Continue with Google/);
   assert.equal((await send("/workspace/assets/app.js")).status, 401);
   assert.equal((await send("/workspace/manifest.webmanifest")).status, 200);
   assert.match(
@@ -113,6 +114,7 @@ test("Netlify dispatches private pages, assets and all release APIs behind the s
     "max-support",
     "max-capture",
     "study-groups",
+    "quiz-battle",
     "cloud-history",
   ]) {
     assert.equal((await post("/api/" + name, {})).status, 401, name);
