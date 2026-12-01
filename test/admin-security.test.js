@@ -211,7 +211,10 @@ test(
         }
         assert.equal((await dispatch(makeLogin(), "192.0.2.10")).status, 429);
         await db.query(
-          "UPDATE cramly_admin_attempts SET expires_at = now() - interval '1 second'",
+          `UPDATE cramly_admin_attempts
+           SET expires_at = now() - interval '1 second',
+               failure_times = ARRAY(SELECT failed_at - interval '15 minutes'
+                                     FROM unnest(failure_times) AS failed_at)`,
         );
 
         const sameCode = code();
@@ -289,6 +292,24 @@ test(
         assert.doesNotMatch(
           JSON.stringify(events),
           /Private answer|LERNVANE-PRO-/,
+        );
+
+        await t.test(
+          "only expired failures drop out of the rolling window",
+          async () => {
+            const source = "192.0.2.11";
+            await db.query(
+              `INSERT INTO cramly_admin_attempts (bucket, failure_times) VALUES ($1, ARRAY[
+               now() - interval '16 minutes', now() - interval '14 minutes',
+               now() - interval '13 minutes', now() - interval '12 minutes'
+             ])`,
+              ["ip:" + source],
+            );
+            const fail = () => dispatch(makeLogin({ idToken: "" }), source);
+            assert.equal((await fail()).status, 401);
+            assert.equal((await fail()).status, 429);
+            assert.equal((await fail()).status, 429);
+          },
         );
       },
       () => ({

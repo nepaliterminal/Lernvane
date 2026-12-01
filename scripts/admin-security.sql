@@ -1,8 +1,10 @@
 CREATE TABLE IF NOT EXISTS cramly_admin_attempts (
   bucket text PRIMARY KEY,
-  failures integer NOT NULL DEFAULT 0 CHECK (failures BETWEEN 0 AND 5),
   expires_at timestamptz NOT NULL DEFAULT '-infinity'
 );
+
+ALTER TABLE cramly_admin_attempts
+  ADD COLUMN IF NOT EXISTS failure_times timestamptz[] NOT NULL DEFAULT '{}';
 
 CREATE TABLE IF NOT EXISTS cramly_admin_totp (
   singleton boolean PRIMARY KEY CHECK (singleton),
