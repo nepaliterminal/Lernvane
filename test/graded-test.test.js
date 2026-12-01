@@ -198,3 +198,15 @@ test("a lone open-ended mistake has no retake quiz without distractors", () => {
     null,
   );
 });
+
+test("fractions in parentheses and words like incorrect stay in questions and choices", () => {
+  const t = parseGradedTest(
+    "1. Which statement is incorrect about (3/4)?\na) It equals (6/8)\nb) It is incorrect\nAnswer: b ✗ (0/2)\nCorrect: a\n2. Which is correct?\nAnswer: 5\nWrong",
+  );
+  assert.equal(t.items[0].prompt, "Which statement is incorrect about (3/4)?");
+  assert.deepEqual(t.items[0].options, ["It equals (6/8)", "It is incorrect"]);
+  assert.equal(t.items[0].studentAnswer, "It is incorrect");
+  assert.equal(t.items[0].wrong, true);
+  assert.equal(t.items[1].prompt, "Which is correct?");
+  assert.equal(t.items[1].wrong, true);
+});
