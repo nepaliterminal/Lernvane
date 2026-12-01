@@ -133,7 +133,8 @@ export function parseGradedTest(text: string): GradedTest {
     correctAnswer = letterChoice(correctAnswer, options, labels);
     let verdict: boolean | null = wrong ? true : right ? false : null;
     if (verdict === null && correctAnswer)
-      verdict = !studentAnswer || !sameAnswer(studentAnswer, correctAnswer);
+      verdict =
+        !studentAnswer || normal(studentAnswer) !== normal(correctAnswer);
     return {
       number,
       prompt: stripMarks(prompt.join(" ")),

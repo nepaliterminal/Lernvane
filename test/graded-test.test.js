@@ -262,3 +262,10 @@ test("equivalent answers are never offered as wrong choices", () => {
     assert.equal(new Set(values).size, values.length, q.options.join(","));
   }
 });
+
+test("a fraction is not accepted when the correction asks for a decimal", () => {
+  const t = parseGradedTest(
+    "1. Write one half as a decimal\nAnswer: 1/2\nCorrect: 0.5",
+  );
+  assert.equal(t.items[0].wrong, true);
+});
