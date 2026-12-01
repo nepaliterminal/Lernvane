@@ -1,7 +1,7 @@
 import { database } from "./database.js";
 import { firebaseAccount } from "./firebase-account.js";
 import { privateHeaders, readCookie, sessions } from "./security.js";
-import { usageWeek } from "../src/usage-week.js";
+import { usageWeek } from "../docs/usage.js";
 
 const reportedCookie = "cramly_usage_week";
 const signupCookie = "cramly_usage_signup";

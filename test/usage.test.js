@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { signToken } from "../server/security.js";
 import { handleUsage } from "../server/usage.js";
-import { usageWeek } from "../src/usage-week.js";
+import { usageWeek } from "../docs/usage.js";
 
 const origin = "https://study.example";
 const env = {

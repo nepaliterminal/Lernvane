@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { handleClassPacing, pacingBodyLimit } from "../server/class-pacing.js";
 import { handleUsage } from "../server/usage.js";
-import { usageWeek } from "../src/usage-week.js";
+import { usageWeek } from "../docs/usage.js";
 import { classWeek, unitWeeks, validStartDate } from "../src/class-pacing.js";
 
 const origin = "https://study.example";

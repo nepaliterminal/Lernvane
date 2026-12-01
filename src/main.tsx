@@ -120,7 +120,7 @@ import FocusRoom from "./FocusRoom";
 import LazyMode from "./LazyMode";
 import { blankSelection, addClozeCard } from "./clozeCard";
 import { securityRequest, lockWebsite } from "./security";
-import { reportActiveWeek } from "./usage-client";
+import { reportActiveWeek } from "../docs/usage.js";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
 import { replaceWorkspace, saveWorkspace } from "./workspace-storage.js";
