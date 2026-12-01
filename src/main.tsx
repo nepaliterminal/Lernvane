@@ -5153,45 +5153,52 @@ function Mistakes() {
   const mistakes = units.includes(unit)
     ? listed.filter((m) => m.unit === unit)
     : listed;
+  const importer = (
+    <GradedTestImport
+      subjects={s.subjects}
+      defaultSubject={subject}
+      curriculum={s.curriculum}
+      aiOn={settings.provider !== "offline"}
+      file={(found) => {
+        const added =
+          appendQuizMistakes(s.mistakes, found).length - s.mistakes.length;
+        set((old) => ({
+          ...old,
+          mistakes: appendQuizMistakes(old.mistakes, found),
+        }));
+        showResolved(false);
+        notify(
+          added
+            ? `${added} ${added === 1 ? "mistake" : "mistakes"} filed in your Mistake bank.`
+            : "These mistakes are already in your Mistake bank.",
+        );
+        return added;
+      }}
+      addQuiz={(quiz) => {
+        set((old) => ({ ...old, quizzes: [...old.quizzes, quiz] }));
+        notify("Fix-it quiz saved. Start it from Quizzes.");
+        go("Quizzes", { subject: quiz.subject });
+      }}
+      addCards={(cards) => {
+        const added = pro
+          ? cards
+          : cards.slice(0, Math.max(0, 100 - s.cards.length));
+        if (!added.length) {
+          notify("Free includes up to 100 flashcards.");
+          return;
+        }
+        set((old) => ({ ...old, cards: [...old.cards, ...added] }));
+        notify(
+          added.length < cards.length
+            ? `${added.length} of ${cards.length} flashcards added. Free includes up to 100.`
+            : `${added.length} flashcards added and due today.`,
+        );
+      }}
+      aiPractice={(notes, sub, title) => makeSet(notes, sub, title, true)}
+    />
+  );
   const bank = (
     <>
-      <GradedTestImport
-        subjects={s.subjects}
-        defaultSubject={subject}
-        curriculum={s.curriculum}
-        aiOn={settings.provider !== "offline"}
-        file={(found) => {
-          set((old) => ({
-            ...old,
-            mistakes: appendQuizMistakes(old.mistakes, found),
-          }));
-          showResolved(false);
-          notify(
-            `${found.length} ${found.length === 1 ? "mistake" : "mistakes"} filed in your Mistake bank.`,
-          );
-        }}
-        addQuiz={(quiz) => {
-          set((old) => ({ ...old, quizzes: [...old.quizzes, quiz] }));
-          notify("Fix-it quiz saved. Start it from Quizzes.");
-          go("Quizzes", { subject: quiz.subject });
-        }}
-        addCards={(cards) => {
-          const added = pro
-            ? cards
-            : cards.slice(0, Math.max(0, 100 - s.cards.length));
-          if (!added.length) {
-            notify("Free includes up to 100 flashcards.");
-            return;
-          }
-          set((old) => ({ ...old, cards: [...old.cards, ...added] }));
-          notify(
-            added.length < cards.length
-              ? `${added.length} of ${cards.length} flashcards added. Free includes up to 100.`
-              : `${added.length} flashcards added and due today.`,
-          );
-        }}
-        aiPractice={(notes, sub, title) => makeSet(notes, sub, title, true)}
-      />
       <div className="toolbar">
         <div className="segmented">
           <button
@@ -5339,25 +5346,30 @@ function Mistakes() {
       )}
     </>
   );
-  return pro && !resolved ? (
-    <RecallPractice
-      key={subject}
-      items={mistakes}
-      quizzes={s.quizzes}
-      subjectName={(id) => subjectName(s, id)}
-      resolve={(id) =>
-        set((old) => ({
-          ...old,
-          mistakes: old.mistakes.map((m) =>
-            m.id === id ? { ...m, resolved: true } : m,
-          ),
-        }))
-      }
-    >
-      {bank}
-    </RecallPractice>
-  ) : (
-    bank
+  return (
+    <>
+      {importer}
+      {pro && !resolved ? (
+        <RecallPractice
+          key={subject}
+          items={mistakes}
+          quizzes={s.quizzes}
+          subjectName={(id) => subjectName(s, id)}
+          resolve={(id) =>
+            set((old) => ({
+              ...old,
+              mistakes: old.mistakes.map((m) =>
+                m.id === id ? { ...m, resolved: true } : m,
+              ),
+            }))
+          }
+        >
+          {bank}
+        </RecallPractice>
+      ) : (
+        bank
+      )}
+    </>
   );
 }
 function Insights() {

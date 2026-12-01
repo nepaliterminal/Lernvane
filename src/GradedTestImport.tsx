@@ -35,7 +35,7 @@ export default function GradedTestImport({
   defaultSubject: string;
   curriculum?: CurriculumProfile;
   aiOn: boolean;
-  file: (mistakes: Mistake[]) => void;
+  file: (mistakes: Mistake[]) => number;
   addQuiz: (quiz: Quiz) => void;
   addCards: (cards: Card[]) => void;
   aiPractice: (notes: string, subject: string, title: string) => Promise<void>;
@@ -52,6 +52,7 @@ export default function GradedTestImport({
   const [filed, setFiled] = useState<{
     mistakes: Mistake[];
     test: string;
+    added: number;
   } | null>(null);
   const [practiced, setPracticed] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -171,8 +172,8 @@ export default function GradedTestImport({
       test,
       uid,
     );
-    file(mistakes);
-    setFiled({ mistakes, test });
+    const added = file(mistakes);
+    setFiled({ mistakes, test, added });
     setRows(null);
     setText(null);
   }
@@ -451,6 +452,12 @@ export default function GradedTestImport({
             {filed.mistakes.length === 1 ? "mistake" : "mistakes"} from{" "}
             {filed.test}
           </h3>
+          {filed.added < filed.mistakes.length && (
+            <p className="small muted">
+              {filed.mistakes.length - filed.added} of these were already in
+              your Mistake bank.
+            </p>
+          )}
           <ul
             className="graded-test-units"
             aria-label="Mistakes by curriculum unit"
