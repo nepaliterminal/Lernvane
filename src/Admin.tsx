@@ -17,6 +17,7 @@ import {
 import { lockWebsite, securityRequest } from "./security";
 import BrandMark from "./BrandMark";
 import SupportQueue from "./SupportQueue";
+import AdminUsage from "./AdminUsage";
 import { HOSTING_SETTINGS_URL } from "../docs/firebase-config.js";
 
 type UnlockCode = {
@@ -214,6 +215,7 @@ export default function Admin() {
             <span>No student notes or grades are uploaded here</span>
           </div>
         </div>
+        {status?.admin && <AdminUsage />}
         {status?.admin && <TrialCampaignReport />}
         {status?.admin && <SupportQueue />}
         <div className="admin-columns">

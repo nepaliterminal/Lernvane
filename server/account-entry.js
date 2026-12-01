@@ -57,12 +57,18 @@ export function accountEntry(nonce, env, promo, signup = false) {
         lock(true);
         status.textContent = "Signing in…";
         try {
-          const { user } = await getCredential();
+          const credential = await getCredential();
+          const idToken = await credential.user.getIdToken();
           const response = await fetch("/api/security", {
             method:"POST", headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({action:"site-login", idToken:await user.getIdToken()})
+            body:JSON.stringify({action:"site-login", idToken})
           });
           if (!response.ok) throw Error();
+          if (sdk.getAdditionalUserInfo(credential)?.isNewUser) {
+            void fetch("/api/usage?event=signups", {
+              method:"POST", headers:{Authorization:"Bearer " + idToken}, keepalive:true
+            }).catch(() => {});
+          }
           location.reload();
         } catch (error) {
           status.textContent = messages[error.code] || "Could not sign in. Try again.";

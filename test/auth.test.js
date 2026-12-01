@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { mountAuth } from '../docs/auth.js';
+import { usageWeek } from '../docs/usage.js';
 
 const config = { apiKey: 'api-key', authDomain: 'cramly.example', projectId: 'project', appId: 'app-id' };
 const user = { uid: 'user-id', displayName: 'Taylor Chen', photoURL: 'https://example.com/avatar' };
@@ -10,6 +11,8 @@ const workspace = ['study-skip-link', 'study-header', 'main', 'print-content'];
 function harness() {
   const nodes = new Map();
   const calls = [];
+  const windowEvents = {};
+  const storage = new Map();
   let observe;
   const $ = (id) => {
     if (!nodes.has(id)) {
@@ -26,7 +29,11 @@ function harness() {
   const document = {
     getElementById: $,
     querySelectorAll: () => [{ close: () => calls.push('close-dialog') }],
-    defaultView: { location: { reload: () => calls.push('reload') } },
+    defaultView: {
+      location: { reload: () => calls.push('reload') },
+      addEventListener: (name, handler) => { windowEvents[name] = handler; },
+      localStorage: { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value) },
+    },
   };
   const auth = {};
   const sdk = {
@@ -48,7 +55,7 @@ function harness() {
     signOut: async (instance) => { assert.equal(instance, auth); calls.push('sign-out'); },
   };
   return {
-    $, calls, sdk, emit: (user) => observe(user),
+    $, calls, sdk, storage, focus: () => windowEvents.focus(), emit: (user) => observe(user),
     mount: (options) => mountAuth(document, {
       request: async (path, init) => { assert.equal(path, "/api/security"); assert.equal(JSON.parse(init.body).action, "logout"); return Response.json({ok:true}); },
       config, loadSdk: async () => sdk, loadWorkspace: async () => { calls.push('workspace'); }, ...options,
@@ -110,6 +117,38 @@ test('redirects when popups are blocked and handles the returning session', asyn
   await returning.emit(user);
   assert.deepEqual(returning.calls, ['redirect-result', 'workspace']);
   assert.equal(returning.$('main').hidden, false);
+});
+
+test('classic usage reports on sign-in, retries on focus and shares the weekly marker', async () => {
+  const { $, emit, focus, mount, storage } = harness();
+  const week = usageWeek();
+  let reports = 0;
+  await mount({
+    request: async (path, options) => {
+      assert.equal(path, '/api/usage?event=active');
+      assert.equal(options.method, 'POST');
+      assert.equal(options.headers.Authorization, 'Bearer fixture-token');
+      reports++;
+      return reports === 1 ? new Response(null, { status: 503 }) : Response.json({ week });
+    },
+  });
+  const settle = () => new Promise(setImmediate);
+  await emit(null);
+  focus();
+  await settle();
+  assert.equal(reports, 0);
+  await emit({ ...user, getIdToken: async () => 'fixture-token' });
+  await settle();
+  assert.equal(reports, 1);
+  assert.equal($('main').hidden, false);
+  assert.equal(storage.has('cramly:usage-week'), false);
+  focus();
+  await settle();
+  assert.equal(reports, 2);
+  assert.equal(storage.get('cramly:usage-week'), week);
+  focus();
+  await settle();
+  assert.equal(reports, 2);
 });
 
 test('a cancelled popup does not redirect and the user can retry after an auth error', async () => {

@@ -91,6 +91,18 @@
 .admin-error {
   border-color: #b54a36;
 }
+.admin-usage-scroll {
+  overflow-x: auto;
+}
+.admin-usage-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.admin-usage-table :is(th, td) {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
 .admin-main .notice {
   display: flex;
   align-items: center;

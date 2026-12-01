@@ -121,6 +121,7 @@ import FocusRoom from "./FocusRoom";
 import LazyMode from "./LazyMode";
 import { blankSelection, addClozeCard } from "./clozeCard";
 import { securityRequest, lockWebsite } from "./security";
+import { reportActiveWeek } from "../docs/usage.js";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
 import { replaceWorkspace, saveWorkspace } from "./workspace-storage.js";
@@ -513,6 +514,7 @@ function App() {
           else location.reload();
           return;
         }
+        if (billingUser) void reportActiveWeek(billingUser);
         if (result.access) {
           setAccess(result.access);
           setVerifiedRemote(true);
@@ -541,7 +543,7 @@ function App() {
       live = false;
       window.removeEventListener("focus", refreshAccess);
     };
-  }, [account?.uid, sessionTick]);
+  }, [account?.uid, billingUser, sessionTick]);
   const [preview, setPreview] = useState(
     () =>
       sessionStorage.getItem("cramly:pro-preview") === "true" &&
@@ -737,15 +739,21 @@ function App() {
     if (!quizExit.canLeave()) return;
     setAuthBusy(true);
     try {
-      const cred = await authSDK.signInWithPopup(
+      const credential = await authSDK.signInWithPopup(
         authSDK.instance,
         new authSDK.GoogleAuthProvider(),
       );
       try {
-        await securityRequest("site-login", {
-          idToken: await cred.user.getIdToken(),
-        });
+        const idToken = await credential.user.getIdToken();
+        await securityRequest("site-login", { idToken });
         setSessionTick((n) => n + 1);
+        if (authSDK.getAdditionalUserInfo(credential)?.isNewUser) {
+          void fetch("/api/usage?event=signups", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + idToken },
+            keepalive: true,
+          }).catch(() => {});
+        }
       } catch {
         /* Plain Vite preview has no protected API. */
       }

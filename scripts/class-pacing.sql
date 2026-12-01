@@ -35,3 +35,32 @@ CREATE TABLE IF NOT EXISTS quiz_battle_racers (
   elapsed_ms integer,
   PRIMARY KEY (battle_id, account)
 );
+
+CREATE TABLE IF NOT EXISTS usage_counts (
+  metric text NOT NULL CHECK (metric IN ('active', 'signups', 'invites')),
+  period_start date NOT NULL,
+  count bigint NOT NULL CHECK (count >= 0),
+  PRIMARY KEY (metric, period_start)
+);
+
+INSERT INTO usage_counts (metric, period_start, count)
+SELECT 'active', date_trunc('week', now() AT TIME ZONE 'UTC')::date, 0
+WHERE NOT EXISTS (SELECT 1 FROM usage_counts)
+ON CONFLICT DO NOTHING;
+
+CREATE OR REPLACE FUNCTION count_class_pacing_invite()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO usage_counts (metric, period_start, count)
+  VALUES ('invites', date_trunc('week', now() AT TIME ZONE 'UTC')::date, 1)
+  ON CONFLICT (metric, period_start) DO UPDATE SET count = usage_counts.count + 1;
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS count_class_pacing_invite ON class_pacing_members;
+CREATE TRIGGER count_class_pacing_invite
+AFTER INSERT ON class_pacing_members
+FOR EACH ROW EXECUTE FUNCTION count_class_pacing_invite();

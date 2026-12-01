@@ -103,6 +103,10 @@ To enable class pacing, apply `scripts/class-pacing.sql` to the existing private
 
 In **Quiz Battle**, the class owner picks an existing quiz for the current topic. Joined classmates get one 90-second attempt each, on their own time. Most correct answers wins, with faster finishes breaking ties. Only the class sees the nickname, score, and time. Apply `scripts/class-pacing.sql` again on existing installations to add the battle tables. The **Try Quiz Battle** button in the demo lets visitors race simulated classmates without an account.
 
+Reapply `scripts/class-pacing.sql` before deploying the owner-only **Usage** report on `/admin`, even if class pacing is already enabled. Usage stores weekly counters, not account identifiers. Weeks start Monday UTC. Active students are estimated from one report per signed-in browser per week, so shared browsers and multiple devices can affect the count. Sign-ups and new class memberships are counted from rollout onward; current memberships include older rows that still exist. There is no historical backfill.
+
+Keep the existing public `VITE_FIREBASE_API_KEY` and `VITE_FIREBASE_PROJECT_ID` available at server runtime so the signup counter can verify recent account creation with Firebase. If verification is unavailable, sign-in still works but that signup is not counted.
+
 ### Hosted AI
 
 Lernvane AI uses FreeModel through the protected `/api/ai` route. Set the server-only `CRAMLY_AI_API_KEY` in the hosting environment and deploy. The default model is `deepseek-v4.1-flash-1017`; optionally set `CRAMLY_AI_MODEL` to another model enabled on your account. Apply `scripts/ai-usage.sql` to the same PostgreSQL database as the Crams wallet before deployment. AI requests fail closed when the usage database is unavailable. Test cloud generation locally with the protected server (`npm run build` followed by `node --env-file=.env.local server/serve.mjs`).
