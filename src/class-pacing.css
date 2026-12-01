@@ -4,7 +4,7 @@
   max-width: 58rem;
 }
 
-.class-pacing :where(h2, h3, p) {
+.class-pacing :where(h2, p) {
   margin-block: 0;
   overflow-wrap: anywhere;
 }
@@ -16,7 +16,19 @@
   margin-bottom: 0;
 }
 
-.pacing-share h3 {
+.class-pacing .section-head {
+  margin-bottom: 0;
+}
+
+.pacing-entry .workspace-empty h2 {
+  font: 21px var(--reading);
+}
+
+.pacing-entry .workspace-empty p {
+  max-width: 48ch;
+}
+
+.pacing-share h2 {
   display: flex;
   align-items: center;
   gap: 0.45rem;
@@ -24,10 +36,7 @@
 
 .pacing-entry button,
 .pacing-editor button,
-.pacing-current button {
-  justify-self: start;
-}
-
+.pacing-current button,
 .pacing-selector button {
   justify-self: start;
 }
@@ -36,6 +45,8 @@
   display: grid;
   gap: 0.35rem;
   min-width: 0;
+  font-size: 12px;
+  font-weight: 550;
 }
 
 .class-pacing :where(input, select) {
@@ -52,14 +63,24 @@
   grid-column: 1 / -1;
   display: grid;
   gap: 0.4rem;
-  border-inline-start: 3px solid var(--accent);
-  padding: 0.7rem 1rem;
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--hero-ink) 12%, transparent);
+  border-radius: var(--radius);
+  padding: 1rem 1.15rem;
+  background: var(--hero);
+  color: var(--hero-ink);
+}
+
+.pacing-now .tiny-caps {
+  color: inherit;
 }
 
 .pacing-now strong {
   font-size: clamp(1.2rem, 4vw, 1.6rem);
   overflow-wrap: anywhere;
+}
+
+.pacing-current h2 {
+  margin-block: 0.35rem;
 }
 
 .pacing-editor fieldset {
@@ -116,16 +137,20 @@
 .pacing-roadmap li {
   grid-template-columns: 7rem minmax(0, 1fr) auto;
   padding: 0.65rem 0.75rem;
-  border-radius: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 9px;
   overflow-wrap: anywhere;
 }
 
 .pacing-roadmap [aria-current] {
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  background: var(--sage);
+  color: var(--sage-text);
 }
 
 .class-pacing .tag {
   justify-self: start;
+  background: var(--bg);
+  color: var(--text);
 }
 
 @media (max-width: 640px) {

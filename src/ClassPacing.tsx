@@ -1,5 +1,12 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { ArrowDown, ArrowUp, Link2, Plus, Trash2 } from "lucide-react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarDays,
+  Link2,
+  Plus,
+  Trash2,
+} from "lucide-react";
 import {
   MAX_CLASS_NAME,
   MAX_UNIT_TITLE,
@@ -29,6 +36,31 @@ function shareUrl(invite: string) {
   url.searchParams.set(pacingParam, "");
   url.hash = "invite=" + invite;
   return url.href;
+}
+
+function PacingEntry({
+  title,
+  description,
+  status,
+  children,
+}: {
+  title: string;
+  description: string;
+  status?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section className="panel pacing-entry">
+      <div className="workspace-empty">
+        <span className="workspace-empty-icon" aria-hidden="true">
+          <CalendarDays size={24} />
+        </span>
+        <h2 role={status ? "status" : undefined}>{title}</h2>
+        <p>{description}</p>
+        {children}
+      </div>
+    </section>
+  );
 }
 
 async function request<T>(
@@ -105,7 +137,9 @@ function Editor({
   }
   return (
     <form className="panel pacing-editor" onSubmit={submit}>
-      <h2>{original ? "Edit shared schedule" : "Create a class schedule"}</h2>
+      <div className="section-head">
+        <h2>{original ? "Edit shared schedule" : "Create a class schedule"}</h2>
+      </div>
       <p className="muted">
         Put units in teaching order. Moving a unit recalculates its weeks and
         updates the schedule for everyone when you save.
@@ -349,9 +383,11 @@ function ScheduleView({
       </section>
       {invite && (
         <section className="panel pacing-share">
-          <h3>
-            <Link2 size={18} /> Invite your classmates
-          </h3>
+          <div className="section-head">
+            <h2>
+              <Link2 size={16} aria-hidden="true" /> Invite your classmates
+            </h2>
+          </div>
           <p className="muted">
             Anyone with this link and a Lernvane account can join and follow
             your schedule.
@@ -380,7 +416,9 @@ function ScheduleView({
         </section>
       )}
       <section className="panel">
-        <h3>Unit roadmap</h3>
+        <div className="section-head">
+          <h2>Unit roadmap</h2>
+        </div>
         <ol className="pacing-roadmap">
           {ranges.map((unit, index) => (
             <li
@@ -457,23 +495,20 @@ function Classes({ user }: { user: User }) {
   };
   if (listError instanceof PacingUnavailable)
     return (
-      <section className="panel pacing-entry">
-        <h2 role="status">{listError.message}</h2>
-        <p className="muted">
-          You can keep using the rest of your workspace. Come back later to
-          create or join a class schedule.
-        </p>
+      <PacingEntry
+        title={listError.message}
+        description="You can keep using the rest of your workspace. Come back later to create or join a class schedule."
+        status
+      >
         <button onClick={() => setRetry((n) => n + 1)}>Try again</button>
-      </section>
+      </PacingEntry>
     );
   if (invite !== null)
     return (
-      <section className="panel pacing-entry">
-        <h2>Join a class schedule</h2>
-        <p className="muted">
-          Accept this invite to follow your class’s current week and see changes
-          to the teaching order.
-        </p>
+      <PacingEntry
+        title="Join a class schedule"
+        description="Accept this invite to follow your class’s current week and see changes to the teaching order."
+      >
         {joinError && <p role="alert">{joinError}</p>}
         <div className="pacing-actions">
           <button
@@ -505,7 +540,7 @@ function Classes({ user }: { user: User }) {
             Cancel
           </button>
         </div>
-      </section>
+      </PacingEntry>
     );
   if (creating)
     return (
@@ -589,20 +624,18 @@ export default function ClassPacing({
       {user ? (
         <Classes key={user.uid} user={user} />
       ) : (
-        <section className="panel pacing-entry">
-          <h2>
-            {currentInvite() !== null
+        <PacingEntry
+          title={
+            currentInvite() !== null
               ? "Sign in to join this class"
-              : "Sign in to start a class schedule"}
-          </h2>
-          <p className="muted">
-            Your account keeps your classes available across devices. No paid
-            plan is required.
-          </p>
+              : "Sign in to start a class schedule"
+          }
+          description="Your account keeps your classes available across devices. No paid plan is required."
+        >
           <button className="primary" disabled={authBusy} onClick={signIn}>
             Sign in with Google
           </button>
-        </section>
+        </PacingEntry>
       )}
     </div>
   );

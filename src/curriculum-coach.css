@@ -210,6 +210,84 @@
   gap: 8px;
   font-size: 18px;
 }
+.curriculum-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin: 16px 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.curriculum-mode button {
+  justify-content: center;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  min-height: 42px;
+  padding: 8px;
+  font-size: 13px;
+}
+.curriculum-mode button[aria-pressed="true"] {
+  background: var(--lavender);
+  color: var(--lavender-text);
+}
+.teach-back {
+  display: grid;
+  gap: 16px;
+}
+.teach-back > button {
+  justify-self: start;
+}
+.teach-back-brief {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: clamp(14px, 3vw, 22px);
+  border-radius: 12px;
+  background: var(--lavender);
+  color: var(--lavender-text);
+  overflow-wrap: anywhere;
+}
+.teach-back-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  border: 1px solid currentColor;
+  border-radius: 10px;
+}
+.teach-back-brief .eyebrow {
+  color: inherit;
+  margin-bottom: 5px;
+}
+.teach-back-brief h3 {
+  color: inherit;
+  margin: 0 0 6px;
+}
+.teach-back-brief h3 + p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.teach-back-feedback {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+.teach-back-feedback > h4 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--accent);
+}
+.curriculum-composer.teach-back-composer {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
 .curriculum-chat-welcome {
   text-align: center;
   padding: 35px 12px;
