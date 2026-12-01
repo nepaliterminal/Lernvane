@@ -196,7 +196,7 @@ test("install metadata is public without broadening access or bypassing missing 
 });
 
 test("visitor and admin sign-in pages advertise the same app and permit only same-origin install metadata", async () => {
-  for (const path of ["/", "/admin"]) {
+  for (const path of ["/", "/signin", "/admin"]) {
     const response = await protect(
       new Request("https://study.example" + path),
       env,
