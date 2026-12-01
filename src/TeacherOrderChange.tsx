@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ArrowRight, Check, Shuffle } from "lucide-react";
 import {
   changeTeacherOrder,
   curriculumPeriod,
   currentCurriculumUnits,
+  overlappingOrderUnits,
   unitPeriodLabel,
   type CurriculumProfile,
 } from "./curriculum";
@@ -42,6 +43,19 @@ export default function TeacherOrderChange({
   );
   const [returnWeek, setReturnWeek] = useState(1);
   const [newIds] = useState(() => [uid(), uid()]);
+  const [shareWeeks, setShareWeeks] = useState(false);
+  useEffect(() => {
+    setShareWeeks(false);
+  }, [
+    studyingId,
+    deferredId,
+    studyingTitle,
+    deferredTitle,
+    studyingWeeks,
+    deferredWeeks,
+    returnQuarter,
+    returnWeek,
+  ]);
   let preview: CurriculumProfile | undefined;
   let problem = "";
   try {
@@ -55,6 +69,7 @@ export default function TeacherOrderChange({
         deferredWeeks,
         returnQuarter,
         returnWeek,
+        shareWeeks: true,
       },
       day,
       () => newIds[index++],
@@ -68,12 +83,14 @@ export default function TeacherOrderChange({
   const later = preview?.units.find(
     (u) => u.id === preview.orderChange!.deferredId,
   );
+  const overlaps = preview ? overlappingOrderUnits(preview) : [];
+  const canSave = !!preview && (!overlaps.length || shareWeeks);
   return (
     <form
       className="panel curriculum-editor curriculum-order-editor"
       onSubmit={(e) => {
         e.preventDefault();
-        if (preview) save(preview);
+        if (preview && canSave) save(preview);
       }}
     >
       <div className="section-head">
@@ -238,8 +255,28 @@ export default function TeacherOrderChange({
           {problem}
         </p>
       )}
+      {overlaps.length > 0 && (
+        <div className="curriculum-order-overlap">
+          <p>
+            <strong>Other topics already use these weeks:</strong>{" "}
+            {overlaps
+              .map((u) => `${u.title} (${unitPeriodLabel(u)})`)
+              .join("; ")}
+            . Choose different weeks, or confirm that your class is covering
+            these together.
+          </p>
+          <label>
+            <input
+              type="checkbox"
+              checked={shareWeeks}
+              onChange={(e) => setShareWeeks(e.target.checked)}
+            />{" "}
+            Keep these topics together in this week’s focus
+          </label>
+        </div>
+      )}
       <div className="curriculum-actions">
-        <button className="primary" disabled={!preview}>
+        <button className="primary" disabled={!canSave}>
           <Check size={16} /> Save teacher’s order
         </button>
         <button type="button" onClick={cancel}>

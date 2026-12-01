@@ -176,6 +176,34 @@ test("calendar pacing brings the postponed unit back in its new quarter", () => 
   assert.equal(curriculumTopic(next, "2026-11-09"), "Unit 5");
   assert.equal(curriculumTopic(next, "2026-12-28"), "Unit 4");
 });
+test("existing topics in the return range require explicit shared-week confirmation", () => {
+  const p = reorderedProfile();
+  p.units.push({
+    ...unit,
+    id: "other",
+    title: "Quarter 3 topic",
+    quarter: 3,
+    startWeek: 1,
+    endWeek: 2,
+  });
+  assert.throws(
+    () => changeTeacherOrder(p, orderChange, "2026-11-01"),
+    /already scheduled/,
+  );
+  const next = changeTeacherOrder(
+    p,
+    { ...orderChange, shareWeeks: true },
+    "2026-11-01",
+  );
+  assert.match(
+    curriculumTopic({ ...next, quarter: 3, week: 1 }, "2026-11-01"),
+    /Quarter 3 topic/,
+  );
+  assert.match(
+    curriculumTopic({ ...next, quarter: 3, week: 1 }, "2026-11-01"),
+    /Unit 4/,
+  );
+});
 test("manual pacing matches inclusive week ranges and topic overrides win", () => {
   const p = profile();
   assert.deepEqual(currentCurriculumUnits(p, "2026-11-01"), [unit]);

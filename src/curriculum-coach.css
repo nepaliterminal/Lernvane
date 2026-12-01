@@ -44,6 +44,21 @@
   color: var(--text-muted);
   font-size: 13px;
 }
+.curriculum-order-overlap {
+  background: var(--yellow);
+  color: var(--yellow-text);
+  border-radius: 8px;
+  padding: 16px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.curriculum-order-overlap label {
+  flex-direction: row;
+  align-items: center;
+}
+.curriculum-order-overlap input {
+  width: auto;
+}
 .curriculum-hero {
   display: flex;
   justify-content: space-between;

@@ -101,6 +101,7 @@ export type TeacherOrderChange = {
   deferredWeeks: number;
   returnQuarter: number;
   returnWeek: number;
+  shareWeeks?: boolean;
 };
 export function changeTeacherOrder(
   p: CurriculumProfile,
@@ -183,7 +184,27 @@ export function changeTeacherOrder(
     throw Error(
       "Check the return quarter and week. A curriculum can contain up to 60 mapped units.",
     );
+  const overlaps = overlappingOrderUnits(next);
+  if (overlaps.length && !change.shareWeeks)
+    throw Error(
+      `Other topics are already scheduled in these weeks: ${overlaps.map((u) => u.title).join(", ")}. Choose different weeks or explicitly keep them together.`,
+    );
   return next;
+}
+export function overlappingOrderUnits(p: CurriculumProfile) {
+  if (!p.orderChange) return [];
+  const ids = [p.orderChange.studyingId, p.orderChange.deferredId];
+  const moved = p.units.filter((u) => ids.includes(u.id));
+  return p.units.filter(
+    (u) =>
+      !ids.includes(u.id) &&
+      moved.some(
+        (m) =>
+          u.quarter === m.quarter &&
+          u.startWeek <= m.endWeek &&
+          u.endWeek >= m.startWeek,
+      ),
+  );
 }
 export function unitPeriodLabel(unit: CurriculumUnit) {
   return `Quarter ${unit.quarter}, ${unit.startWeek === unit.endWeek ? `week ${unit.startWeek}` : `weeks ${unit.startWeek}–${unit.endWeek}`}`;
