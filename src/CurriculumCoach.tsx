@@ -15,6 +15,7 @@ import {
   Upload,
 } from "lucide-react";
 import AnswerMarkdown from "./AnswerMarkdown";
+import NextTestForecast from "./NextTestForecast";
 import {
   curriculumContext,
   curriculumPeriod,
@@ -196,6 +197,10 @@ export default function CurriculumCoach({
           {period && !period.outsideYear && <small>{period.label}</small>}
         </div>
       </section>
+
+      {p && !editing && !changingOrder && (
+        <NextTestForecast profile={p} today={day} />
+      )}
 
       {editing && (
         <form

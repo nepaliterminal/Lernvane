@@ -9,6 +9,7 @@ import React, {
 } from "react";
 import { createRoot } from "react-dom/client";
 import AnswerMarkdown from "./AnswerMarkdown";
+import { NextTestData } from "./NextTestForecast";
 import {
   ArrowUpRight,
   ArrowRight,
@@ -1319,7 +1320,13 @@ function App() {
                 </span>
               </div>
             )}
-            {page !== "Focus" && (views[page] || views.Overview)}
+            {page === "Curriculum coach" ? (
+              <NextTestData.Provider value={s}>
+                {views[page]}
+              </NextTestData.Provider>
+            ) : (
+              page !== "Focus" && (views[page] || views.Overview)
+            )}
             <div hidden={page !== "Focus"}>
               <Focus key={key} />
             </div>
