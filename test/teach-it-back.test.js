@@ -16,7 +16,7 @@ const label = (node) =>
 const button = (app, text) =>
   app.root.findAllByType("button").find((node) => label(node).trim() === text);
 
-test("teach-it-back reviews the current topic and keeps the draft when revising or retrying", async (t) => {
+async function loadCoach(t) {
   const vite = await createServer({
     appType: "custom",
     server: { middlewareMode: true, hmr: false, watch: null },
@@ -25,13 +25,19 @@ test("teach-it-back reviews the current topic and keeps the draft when revising 
   const { default: CurriculumCoach } = await vite.ssrLoadModule(
     "/src/CurriculumCoach.tsx",
   );
-  const profile = {
-    ...emptyCurriculum("2026-08-24"),
-    school: "School",
-    grade: "9",
-    course: "Algebra I",
-    currentTopic: "Slope and intercepts",
-  };
+  return CurriculumCoach;
+}
+
+const profile = {
+  ...emptyCurriculum("2026-08-24"),
+  school: "School",
+  grade: "9",
+  course: "Algebra I",
+  currentTopic: "Slope and intercepts",
+};
+
+test("teach-it-back reviews the current topic and keeps the draft when revising or retrying", async (t) => {
+  const CurriculumCoach = await loadCoach(t);
   let app;
   const requests = [];
   const props = {
@@ -124,4 +130,56 @@ test("teach-it-back reviews the current topic and keeps the draft when revising 
     JSON.stringify(app.toJSON()),
     /Add a topic override or map a lesson/,
   );
+});
+
+test("canceling curriculum edits preserves teach-it-back work, while a new topic resets it", async (t) => {
+  const CurriculumCoach = await loadCoach(t);
+  const render = (currentTopic) =>
+    React.createElement(CurriculumCoach, {
+      profile: { ...profile, currentTopic },
+      allowance: 2,
+      offline: false,
+      runAI: async () => feedback,
+      save() {},
+      sessionTitles: [],
+    });
+  let app;
+  act(() => {
+    app = renderer.create(render(profile.currentTopic));
+  });
+  t.after(() => act(() => app.unmount()));
+  const draft = () => app.root.findByProps({ id: "teach-back-explanation" });
+  const layout = () => app.root.findByProps({ className: "curriculum-layout" });
+  const cancelEdit = () => {
+    act(() => button(app, "Edit curriculum & pacing").props.onClick());
+    assert.equal(layout().props.hidden, true);
+    act(() => button(app, "Cancel").props.onClick());
+    assert.equal(layout().props.hidden, false);
+  };
+
+  act(() => button(app, "Teach it back").props.onClick());
+  const explanation = "The intercept measures steepness.";
+  act(() => draft().props.onChange({ target: { value: explanation } }));
+  cancelEdit();
+  assert.equal(draft().props.value, explanation);
+  await act(async () => {
+    app.root
+      .findByProps({ className: "curriculum-composer teach-back-composer" })
+      .props.onSubmit({ preventDefault() {} });
+  });
+  cancelEdit();
+  assert.match(
+    JSON.stringify(app.toJSON()),
+    /Correction:.*The slope measures steepness/,
+  );
+  act(() => button(app, "Revise and resend").props.onClick());
+  assert.equal(draft().props.value, explanation);
+
+  act(() => app.update(render("Solving systems")));
+  assert.equal(draft().props.value, "");
+  assert.equal(
+    app.root.findAllByProps({ className: "teach-back-feedback" }).length,
+    0,
+  );
+  assert.match(JSON.stringify(app.toJSON()), /Solving systems/);
 });

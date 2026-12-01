@@ -646,8 +646,8 @@ export default function CurriculumCoach({
         />
       )}
 
-      {p && !editing && !changingOrder && (
-        <div className="curriculum-layout">
+      {p && (
+        <div className="curriculum-layout" hidden={editing || changingOrder}>
           <aside className="curriculum-brief">
             <section className="panel">
               <p className="eyebrow">
