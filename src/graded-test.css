@@ -96,7 +96,11 @@
 }
 .graded-test-options {
   margin: 0;
-  padding-left: 22px;
+  padding-left: 4px;
+  list-style: none;
+}
+.graded-test-options span {
+  color: var(--text-muted);
 }
 .graded-test-answers {
   display: grid;

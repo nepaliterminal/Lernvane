@@ -217,6 +217,7 @@ test("letter answers follow the printed labels when OCR drops a choice", () => {
   );
   assert.equal(t.items[0].studentAnswer, "blue");
   assert.equal(t.items[0].correctAnswer, "green");
+  assert.deepEqual(t.items[0].labels, ["a", "c", "d"]);
 });
 
 test("equivalent answers are never offered as wrong choices", () => {

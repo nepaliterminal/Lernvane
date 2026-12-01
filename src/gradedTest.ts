@@ -4,6 +4,7 @@ export type GradedItem = {
   number: number;
   prompt: string;
   options: string[];
+  labels?: string[];
   studentAnswer: string;
   correctAnswer: string;
   wrong: boolean | null;
@@ -137,6 +138,7 @@ export function parseGradedTest(text: string): GradedTest {
       number,
       prompt: stripMarks(prompt.join(" ")),
       options,
+      labels,
       studentAnswer,
       correctAnswer,
       wrong: verdict,

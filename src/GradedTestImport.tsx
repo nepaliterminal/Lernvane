@@ -376,11 +376,16 @@ export default function GradedTestImport({
                   />
                 </label>
                 {r.options.length > 0 && (
-                  <ol type="a" className="graded-test-options">
+                  <ul className="graded-test-options">
                     {r.options.map((o, i) => (
-                      <li key={i}>{o}</li>
+                      <li key={i}>
+                        <span>
+                          {r.labels?.[i] ?? String.fromCharCode(97 + i)})
+                        </span>{" "}
+                        {o}
+                      </li>
                     ))}
-                  </ol>
+                  </ul>
                 )}
                 {r.include && (
                   <div className="graded-test-answers">
