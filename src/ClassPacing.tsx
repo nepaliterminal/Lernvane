@@ -1,0 +1,602 @@
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CalendarRange,
+  Link2,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import {
+  MAX_CLASS_NAME,
+  MAX_UNIT_TITLE,
+  MAX_UNIT_WEEKS,
+  MAX_UNITS,
+  unitWeeks,
+} from "./class-pacing.js";
+import "./class-pacing.css";
+
+type User = { uid: string; getIdToken: () => Promise<string> };
+type Unit = { title: string; weeks: number };
+type Draft = { name: string; startDate: string; units: Unit[] };
+type ClassItem = { id: string; name: string; owner: boolean };
+type Schedule = Draft &
+  ClassItem & {
+    revision: number;
+    week: number;
+    invite: string | null;
+  };
+
+export const pacingParam = "class-pacing";
+
+function shareUrl(invite: string) {
+  const url = new URL("/", location.origin);
+  url.searchParams.set(pacingParam, "");
+  url.hash = "invite=" + invite;
+  return url.href;
+}
+
+async function request<T>(
+  user: User,
+  data: object,
+  signal?: AbortSignal,
+): Promise<T> {
+  const response = await fetch("/api/class-pacing", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + (await user.getIdToken()),
+    },
+    body: JSON.stringify(data),
+    signal,
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result)
+    throw Error(
+      result?.error ??
+        "Class pacing is unavailable right now. Try again shortly.",
+    );
+  return result;
+}
+
+function Editor({
+  original,
+  save,
+  cancel,
+}: {
+  original?: Schedule;
+  save: (draft: Draft) => Promise<void>;
+  cancel: () => void;
+}) {
+  const [draft, setDraft] = useState<Draft>(
+    () =>
+      original ?? {
+        name: "",
+        startDate: new Date().toISOString().slice(0, 10),
+        units: [{ title: "", weeks: 1 }],
+      },
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const editUnit = (index: number, patch: Partial<Unit>) =>
+    setDraft((d) => ({
+      ...d,
+      units: d.units.map((unit, i) =>
+        i === index ? { ...unit, ...patch } : unit,
+      ),
+    }));
+  const move = (index: number, next: number) =>
+    setDraft((d) => {
+      const units = [...d.units];
+      [units[index], units[next]] = [units[next], units[index]];
+      return { ...d, units };
+    });
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await save({
+        name: draft.name,
+        startDate: draft.startDate,
+        units: draft.units,
+      });
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+  return (
+    <form className="panel pacing-editor" onSubmit={submit}>
+      <h2>{original ? "Edit shared schedule" : "Create a class schedule"}</h2>
+      <p className="muted">
+        Put units in teaching order. Moving a unit recalculates its weeks and
+        updates the schedule for everyone when you save.
+      </p>
+      <fieldset disabled={busy}>
+        <div className="pacing-fields">
+          <label>
+            Class name
+            <input
+              required
+              maxLength={MAX_CLASS_NAME}
+              placeholder="e.g. Year 10 Biology"
+              value={draft.name}
+              onChange={(event) =>
+                setDraft({ ...draft, name: event.target.value })
+              }
+            />
+          </label>
+          <label>
+            First day of week 1
+            <input
+              type="date"
+              required
+              min="1000-01-01"
+              max="9999-12-31"
+              value={draft.startDate}
+              onChange={(event) =>
+                setDraft({ ...draft, startDate: event.target.value })
+              }
+            />
+          </label>
+        </div>
+        <ol className="pacing-units">
+          {unitWeeks(draft.units).map((unit, index) => (
+            <li key={index}>
+              <span className="tag">
+                {weekLabel(unit.startWeek, unit.endWeek)}
+              </span>
+              <label>
+                Unit {index + 1}
+                <input
+                  required
+                  maxLength={MAX_UNIT_TITLE}
+                  placeholder="e.g. Cells and tissues"
+                  value={unit.title}
+                  onChange={(event) =>
+                    editUnit(index, { title: event.target.value })
+                  }
+                />
+              </label>
+              <label>
+                Weeks
+                <input
+                  required
+                  type="number"
+                  min={1}
+                  max={MAX_UNIT_WEEKS}
+                  value={unit.weeks || ""}
+                  onChange={(event) =>
+                    editUnit(index, { weeks: Number(event.target.value) })
+                  }
+                />
+              </label>
+              <div className="pacing-actions">
+                <button
+                  type="button"
+                  disabled={index === 0}
+                  aria-label={`Move unit ${index + 1} up`}
+                  onClick={() => move(index, index - 1)}
+                >
+                  <ArrowUp size={16} />
+                </button>
+                <button
+                  type="button"
+                  disabled={index === draft.units.length - 1}
+                  aria-label={`Move unit ${index + 1} down`}
+                  onClick={() => move(index, index + 1)}
+                >
+                  <ArrowDown size={16} />
+                </button>
+                <button
+                  type="button"
+                  disabled={draft.units.length === 1}
+                  aria-label={`Remove unit ${index + 1}`}
+                  onClick={() =>
+                    setDraft((d) => ({
+                      ...d,
+                      units: d.units.filter((_, i) => i !== index),
+                    }))
+                  }
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <button
+          type="button"
+          disabled={draft.units.length >= MAX_UNITS}
+          onClick={() =>
+            setDraft((d) => ({
+              ...d,
+              units: [...d.units, { title: "", weeks: 1 }],
+            }))
+          }
+        >
+          <Plus size={16} /> Add unit
+        </button>
+      </fieldset>
+      {error && <p role="alert">{error}</p>}
+      <div className="pacing-actions">
+        <button className="primary" disabled={busy}>
+          {busy ? "Saving…" : original ? "Save changes" : "Create schedule"}
+        </button>
+        <button type="button" disabled={busy} onClick={cancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+const weekLabel = (start: number, end: number) =>
+  start === end ? `Week ${start}` : `Weeks ${start}–${end}`;
+const currentUnitDate = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "long",
+  timeZone: "UTC",
+});
+
+function ScheduleView({
+  user,
+  id,
+  onSave,
+}: {
+  user: User;
+  id: string;
+  onSave: (item: ClassItem) => void;
+}) {
+  const [schedule, setSchedule] = useState<Schedule>();
+  const [error, setError] = useState("");
+  const [original, setOriginal] = useState<Schedule>();
+  const [copyStatus, setCopyStatus] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    let pending = false;
+    async function refresh() {
+      if (pending || document.visibilityState === "hidden") return;
+      pending = true;
+      try {
+        const next = await request<Schedule>(
+          user,
+          { action: "get", id },
+          controller.signal,
+        );
+        if (!controller.signal.aborted) {
+          setSchedule((prev) =>
+            !prev || next.revision >= prev.revision ? next : prev,
+          );
+          setError("");
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) setError((err as Error).message);
+      } finally {
+        pending = false;
+      }
+    }
+    void refresh();
+    const interval = window.setInterval(refresh, 15_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [user, id]);
+  if (original)
+    return (
+      <Editor
+        original={original}
+        cancel={() => setOriginal(undefined)}
+        save={async (draft) => {
+          const next = await request<Schedule>(user, {
+            action: "update",
+            id,
+            revision: original.revision,
+            ...draft,
+          });
+          setSchedule((prev) =>
+            !prev || next.revision >= prev.revision ? next : prev,
+          );
+          onSave(next);
+          setOriginal(undefined);
+        }}
+      />
+    );
+  if (!schedule)
+    return (
+      <section className="panel" role="status">
+        {error || "Loading schedule…"}
+      </section>
+    );
+  const ranges = unitWeeks(schedule.units);
+  const current = ranges.find(
+    ({ startWeek, endWeek }) =>
+      schedule.week >= startWeek && schedule.week <= endWeek,
+  );
+  const invite = schedule.invite ? shareUrl(schedule.invite) : null;
+  return (
+    <>
+      <section className="panel pacing-current">
+        <div>
+          <span className="tiny-caps">
+            {schedule.owner ? "Class owner" : "Following class"}
+          </span>
+          <h2>{schedule.name}</h2>
+          <p className="muted">
+            Week 1 starts {currentUnitDate.format(new Date(schedule.startDate))}{" "}
+            · Weeks roll over at midnight UTC
+          </p>
+        </div>
+        {schedule.owner && (
+          <button onClick={() => setOriginal(schedule)}>Edit schedule</button>
+        )}
+        <div className="pacing-now">
+          <span className="tiny-caps">
+            {current ? `This week · Week ${schedule.week}` : "Class status"}
+          </span>
+          <strong>
+            {current?.title ??
+              (schedule.week < 1
+                ? "Class hasn't started yet"
+                : "Schedule complete")}
+          </strong>
+        </div>
+        {error && (
+          <p role="status">
+            Could not refresh the schedule. Showing the last loaded version.
+          </p>
+        )}
+      </section>
+      {invite && (
+        <section className="panel pacing-share">
+          <h3>
+            <Link2 size={18} /> Invite your classmates
+          </h3>
+          <p className="muted">
+            Anyone with this link and a Lernvane account can join and follow
+            your schedule.
+          </p>
+          <div className="pacing-actions">
+            <input
+              aria-label="Class invite link"
+              readOnly
+              value={invite}
+              onFocus={(event) => event.target.select()}
+            />
+            <button
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(invite);
+                  setCopyStatus("Link copied.");
+                } catch {
+                  setCopyStatus("Select the link to copy it manually.");
+                }
+              }}
+            >
+              Copy link
+            </button>
+          </div>
+          <span role="status">{copyStatus}</span>
+        </section>
+      )}
+      <section className="panel">
+        <h3>Unit roadmap</h3>
+        <ol className="pacing-roadmap">
+          {ranges.map((unit, index) => (
+            <li
+              key={index}
+              aria-current={unit === current ? "step" : undefined}
+            >
+              <span className="tag">
+                {weekLabel(unit.startWeek, unit.endWeek)}
+              </span>
+              <strong>{unit.title}</strong>
+              {unit === current && (
+                <span className="tiny-caps">Current unit</span>
+              )}
+            </li>
+          ))}
+        </ol>
+      </section>
+    </>
+  );
+}
+
+function Classes({ user }: { user: User }) {
+  const [invite, setInvite] = useState(() =>
+    new URLSearchParams(location.hash.slice(1)).get("invite"),
+  );
+  const [classes, setClasses] = useState<ClassItem[]>();
+  const [selected, setSelected] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [joining, setJoining] = useState(false);
+  const [listError, setListError] = useState("");
+  const [joinError, setJoinError] = useState("");
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    request<{ classes: ClassItem[] }>(
+      user,
+      { action: "list" },
+      controller.signal,
+    )
+      .then(({ classes }) => {
+        if (controller.signal.aborted) return;
+        setClasses(classes);
+        setSelected((id) => id || classes[0]?.id || "");
+        setListError("");
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setListError(error.message);
+      });
+    return () => controller.abort();
+  }, [user, retry]);
+  function updateItem({ id, name, owner }: ClassItem) {
+    setClasses((prev) => {
+      const items = prev ?? [];
+      return items.some((item) => item.id === id)
+        ? items.map((item) => (item.id === id ? { id, name, owner } : item))
+        : [...items, { id, name, owner }];
+    });
+  }
+  const dismissInvite = () => {
+    setInvite(null);
+    const url = new URL(location.href);
+    if (new URLSearchParams(url.hash.slice(1)).has("invite")) {
+      url.hash = "";
+      history.replaceState(history.state, "", url);
+    }
+  };
+  if (invite !== null)
+    return (
+      <section className="panel pacing-entry">
+        <h2>Join a class schedule</h2>
+        <p className="muted">
+          Accept this invite to follow your class’s current week and see changes
+          to the teaching order.
+        </p>
+        {joinError && <p role="alert">{joinError}</p>}
+        <div className="pacing-actions">
+          <button
+            className="primary"
+            disabled={joining}
+            onClick={async () => {
+              setJoining(true);
+              setJoinError("");
+              try {
+                const next = await request<Schedule>(user, {
+                  action: "join",
+                  invite,
+                });
+                updateItem(next);
+                setSelected(next.id);
+                dismissInvite();
+                setRetry((n) => n + 1);
+              } catch (error) {
+                setJoinError((error as Error).message);
+              } finally {
+                setJoining(false);
+              }
+            }}
+          >
+            {joining ? "Joining…" : "Join class"}
+          </button>
+          <button disabled={joining} onClick={dismissInvite}>
+            Cancel
+          </button>
+        </div>
+      </section>
+    );
+  if (creating)
+    return (
+      <Editor
+        cancel={() => setCreating(false)}
+        save={async (draft) => {
+          const next = await request<Schedule>(user, {
+            action: "create",
+            ...draft,
+          });
+          updateItem(next);
+          setSelected(next.id);
+          setCreating(false);
+        }}
+      />
+    );
+  if (listError && !classes)
+    return (
+      <section className="panel pacing-entry">
+        <p role="status">{listError}</p>
+        <button onClick={() => setRetry((n) => n + 1)}>Try again</button>
+      </section>
+    );
+  if (!classes)
+    return (
+      <section className="panel" role="status">
+        Loading your classes…
+      </section>
+    );
+  return (
+    <>
+      <section className="panel pacing-selector">
+        {classes.length ? (
+          <label>
+            My classes
+            <select
+              value={selected}
+              onChange={(event) => setSelected(event.target.value)}
+            >
+              {classes.map(({ id, name, owner }) => (
+                <option key={id} value={id}>
+                  {name}
+                  {owner ? " (owner)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <p className="muted">
+            Create the first schedule for your class, or open a classmate’s
+            invite link.
+          </p>
+        )}
+        <button className="primary" onClick={() => setCreating(true)}>
+          <Plus size={16} /> New schedule
+        </button>
+      </section>
+      {selected && (
+        <ScheduleView
+          key={selected}
+          user={user}
+          id={selected}
+          onSave={updateItem}
+        />
+      )}
+    </>
+  );
+}
+
+export default function ClassPacing({
+  user,
+  signIn,
+  authBusy,
+}: {
+  user: User | null;
+  signIn: () => void;
+  authBusy: boolean;
+}) {
+  return (
+    <div className="class-pacing">
+      <header className="pacing-heading">
+        <span className="tiny-caps">
+          <CalendarRange size={16} /> Shared study
+        </span>
+        <h1>Class pacing</h1>
+        <p className="muted">
+          One schedule for the whole class, even when the teacher changes the
+          order.
+        </p>
+      </header>
+      {user ? (
+        <Classes key={user.uid} user={user} />
+      ) : (
+        <section className="panel pacing-entry">
+          <h2>
+            {new URLSearchParams(location.hash.slice(1)).has("invite")
+              ? "Sign in to join this class"
+              : "Sign in to start a class schedule"}
+          </h2>
+          <p className="muted">
+            Your account keeps your classes available across devices. No paid
+            plan is required.
+          </p>
+          <button className="primary" disabled={authBusy} onClick={signIn}>
+            Sign in with Google
+          </button>
+        </section>
+      )}
+    </div>
+  );
+}

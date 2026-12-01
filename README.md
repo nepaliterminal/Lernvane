@@ -95,6 +95,14 @@ The curriculum is saved with the current guest/account workspace and included in
 
 If your teacher skips a unit, choose **My teacher changed the order** under this week’s focus. Select or name the unit being taught now and the skipped unit, then choose its return quarter/week and each unit’s duration. Review and save the two new ranges. This clears the old topic-text override, keeps the skipped unit in your curriculum, and brings it into focus when your selected week reaches the new range. Other units and existing Planner sessions are unchanged; no AI request is needed. A unit’s range must fit within one quarter.
 
+### Share class pacing
+
+Open **Class pacing** from the workspace sidebar, sign in, and create a schedule with your class's start date and ordered units. Copy the invite link for classmates. After joining, they can revisit the schedule under **My classes**, see the same current week (weeks change at midnight UTC), and pick up the owner's edits automatically while the schedule is open. Only the owner can edit or see the invite link in the workspace. Do not share it outside the class.
+
+Before deploying, apply `scripts/class-pacing.sql` to the existing private PostgreSQL database configured by `CRAMLY_DATABASE_URL`. This feature uses the existing Firebase sign-in and does not require a paid plan. Class schedules are separate from personal curriculum, notes, and backups.
+
+### Hosted AI
+
 Lernvane AI uses FreeModel through the protected `/api/ai` route. Set the server-only `CRAMLY_AI_API_KEY` in the hosting environment and deploy. The default model is `deepseek-v4.1-flash-1017`; optionally set `CRAMLY_AI_MODEL` to another model enabled on your account. Apply `scripts/ai-usage.sql` to the same PostgreSQL database as the Crams wallet before deployment. AI requests fail closed when the usage database is unavailable. Test cloud generation locally with the protected server (`npm run build` followed by `node --env-file=.env.local server/serve.mjs`).
 
 Cloud requests send selected material to FreeModel. Signed-in accounts share their allowance across devices. Guests share one Free allowance. Daily limits reset at midnight UTC. Max has no fixed daily cap. All plans share the monthly UTC token budget (default 1,000,000, configurable with `CRAMLY_AI_MONTHLY_TOKENS`) and are subject to burst limits. Rejected or invalid study results use no daily allowance, though upstream tokens may still count against the shared budget. Local generation creates rule-based flashcards and questions from definitions on this device. Cloud study-set failures return labeled local results without consuming the cloud allowance. Tutor, guides, summaries and essay feedback show an error when Lernvane AI is unavailable. PDF extraction happens locally with PDF.js. Scanned and encrypted PDFs are unsupported.

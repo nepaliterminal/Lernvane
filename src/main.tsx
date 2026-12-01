@@ -86,6 +86,7 @@ import { readStudyFile } from "./studyFile";
 import "./styles.css";
 import StudyLibrary from "./study-library/StudyLibrary";
 import CurriculumCoach from "./CurriculumCoach";
+import ClassPacing, { pacingParam } from "./ClassPacing";
 import { findStudyUnit, type StudyUnit } from "./study-library/units";
 import Admin from "./Admin";
 import ProDesk from "./ProDesk";
@@ -192,6 +193,7 @@ const nav = [
   ["Overview", LayoutDashboard],
   ["Study Library", BookOpen],
   ["Curriculum coach", GraduationCap],
+  ["Class pacing", CalendarDays],
   ["Subjects", BookOpen],
   ["Notes", NotebookPen],
   ["Flashcards", Layers],
@@ -361,7 +363,9 @@ function App() {
   const [toolExit] = useState(createToolExitGuard);
   const [s, rawSet] = useState<State>(() => restore("cramly:workspace:guest"));
   const [page, setPage] = useState(
-    new URLSearchParams(location.search).has("coach")
+    new URLSearchParams(location.search).has(pacingParam)
+      ? "Class pacing"
+      : new URLSearchParams(location.search).has("coach")
       ? "Curriculum coach"
       : new URLSearchParams(location.search).has("crams")
       ? "Crams"
@@ -650,7 +654,7 @@ function App() {
           setSubject("all");
           setDestination(undefined);
           form(null);
-          setPage((p) => (["Plans", "Crams", "Curriculum coach"].includes(p) ? p : "Overview"));
+          setPage((p) => (["Plans", "Crams", "Curriculum coach", "Class pacing"].includes(p) ? p : "Overview"));
           setMobile(false);
           notify("");
         });
@@ -923,6 +927,7 @@ function App() {
     "Mistake bank": <Mistakes />,
     Insights: <Insights />,
     "AI studio": <Studio />,
+    "Class pacing": <ClassPacing user={billingUser} signIn={signIn} authBusy={authBusy} />,
     "Curriculum coach": <CurriculumCoach key={key} profile={s.curriculum}
       save={curriculum => { set(old => ({ ...old, curriculum })); notify("Curriculum saved. Your coach will use this context."); }}
       runAI={runAI} allowance={remainingAI("curriculum-coach")} offline={settings.provider === "offline"}
