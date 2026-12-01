@@ -749,6 +749,7 @@ function App() {
     if (aiUsage?.key === identity.key) return aiUsage.remaining[aiBucket(kind)];
   }
   async function runAI(kind: string, context: string, message: string) {
+    if (demo) throw Error("Create a free account to use Lernvane AI tools.");
     if (!pro && kind !== "tutor" && kind !== "curriculum-coach") throw Error("This tool requires Lernvane Pro.");
     try {
       const result = await priority(pro, async () =>
@@ -2540,6 +2541,7 @@ function Studio() {
     makeSet,
     remainingAI,
     settings,
+    demo,
   } = useApp();
   const [tool, setTool] = useState("tutor");
   const [noteId, setNoteId] = useState("");
@@ -2687,7 +2689,9 @@ function Studio() {
                 </select>
               </label>
               <p className="muted small">
-                {settings.provider === "offline"
+                {demo
+                  ? "Create a free account to use Lernvane AI tools."
+                  : settings.provider === "offline"
                   ? "Turn on Lernvane AI in Settings to use this tool."
                   : "Lernvane AI sends submitted notes and messages to an external AI service. Check AI answers against your sources."}
               </p>
