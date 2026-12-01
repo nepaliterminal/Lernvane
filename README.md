@@ -83,6 +83,14 @@ Automatic revision uses more frequent 30-minute sessions for subjects below 60% 
 
 ## AI and privacy
 
+### Curriculum coach
+
+Open **Curriculum coach** from the workspace navigation (or `/workspace/?coach`). Save your school, county/district or state/region, grade and course, then set the current quarter and week. Optional calendar pacing estimates the week from the school-year start and quarter length; it does not account for holidays or breaks, so manual pacing and a current-topic override take precedence.
+
+Paste or import a syllabus, pacing guide or standards document (TXT, Markdown or a text-based PDF, up to 10 MB / 40,000 extracted characters). Source links are references only, not automatically fetched or verified. Map topics to quarter/week ranges for a local 25-minute study routine and a one-click planner session. AI explanations, study plans and quizzes use the saved curriculum and share the existing tutor allowance on all plans. Without curriculum evidence the coach asks for clarification or labels general guidance instead of claiming an official school schedule.
+
+The curriculum is saved with the current guest/account workspace and included in JSON and Max cloud backups. Files are read locally; asking the coach sends saved curriculum context and recent conversation to the existing protected AI provider. Live answers require the same server-side AI/database configuration described below; local setup, pacing and planner sessions do not.
+
 Cramly AI uses FreeModel through the protected `/api/ai` route. Set the server-only `CRAMLY_AI_API_KEY` in the hosting environment and deploy. The default model is `deepseek-v4.1-flash-1017`; optionally set `CRAMLY_AI_MODEL` to another model enabled on your account. Apply `scripts/ai-usage.sql` to the same PostgreSQL database as the Crams wallet before deployment. AI requests fail closed when the usage database is unavailable. Test cloud generation locally with the protected server (`npm run build` followed by `node --env-file=.env.local server/serve.mjs`).
 
 Cloud requests send selected material to FreeModel. Signed-in accounts share their allowance across devices. Guests share one Free allowance. Daily limits reset at midnight UTC. Max has no fixed daily cap. All plans share the monthly UTC token budget (default 1,000,000, configurable with `CRAMLY_AI_MONTHLY_TOKENS`) and are subject to burst limits. Rejected or invalid study results use no daily allowance, though upstream tokens may still count against the shared budget. Local generation creates rule-based flashcards and questions from definitions on this device. Cloud study-set failures return labeled local results without consuming the cloud allowance. Tutor, guides, summaries and essay feedback show an error when Cramly AI is unavailable. PDF extraction happens locally with PDF.js. Scanned and encrypted PDFs are unsupported.

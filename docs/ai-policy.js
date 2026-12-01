@@ -7,7 +7,8 @@ export const AI_LIMITS = {
 export function aiBucket(kind) {
   switch (kind) {
     case "quiz": return "quiz";
-    case "tutor": return "tutor";
+    case "tutor":
+    case "curriculum-coach": return "tutor";
     case "guide":
     case "summary":
     case "essay":
