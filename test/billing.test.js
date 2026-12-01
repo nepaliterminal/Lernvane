@@ -21,13 +21,13 @@ const env = {
   STRIPE_MAX_PRICE_ID: "price_max",
   VITE_FIREBASE_PROJECT_ID: "test-project",
 };
-const site =
-  "cramly_site=" + (await signToken("site", {}, Date.now() + 60000, env));
 const account = "fixture-account";
+const site =
+  "cramly_site=" + (await signToken("site", { account }, Date.now() + 60000, env));
 
 test("Max checkout validates a separate monthly price, never a client price or second subscription", async () => {
   const { f, call, stripe } = fixture();
-  const code = await signToken("pro", { days: 1 }, Date.now() + 60000, env);
+  const code = await signToken("pro", { days: 1, account }, Date.now() + 60000, env);
   const max = "checkout&plan=max";
   assert.equal((await call("checkout&plan=price_bad")).status, 400);
   assert.equal(
@@ -415,7 +415,7 @@ test("an active code blocks an accidental purchase, and a return link alone gran
   const { call, f } = fixture();
   const codeGrant = await signToken(
     "pro",
-    { days: 1 },
+    { days: 1, account },
     Date.now() + 60000,
     env,
   );
@@ -425,6 +425,18 @@ test("an active code blocks an accidental purchase, and a return link alone gran
     409,
   );
   assert.equal(f.creates.length, 0);
+  const otherAccountGrant = await signToken(
+    "pro",
+    { days: 1, account: "other-account" },
+    Date.now() + 60000,
+    env,
+  );
+  assert.equal(
+    (await call("checkout", { cookie: site + "; cramly_pro=" + otherAccountGrant }))
+      .status,
+    200,
+  );
+  assert.equal(f.creates.length, 1);
   const page = await protect(new Request(origin + "/billing/return"), env);
   assert.match(await page.text(), /Continue to Lernvane Plans/);
   assert.equal(page.headers.has("set-cookie"), false);

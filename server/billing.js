@@ -97,7 +97,7 @@ export async function handleBilling(request, env = process.env, deps = {}) {
     // Metadata is written only by this server. Never match customers by an email or ID supplied by the browser.
     const store = env.CRAMLY_DATABASE_URL && (deps.store ?? walletStore(env));
     let customer = await billingCustomer(request, account, env, stripe, store);
-    const codeCoversPlan = auth.pro && plan === "pro";
+    const codeCoversPlan = !!(auth.pro && auth.account === account && plan === "pro");
     if (
       (!customer || customer.deleted) &&
       action === "checkout" &&
