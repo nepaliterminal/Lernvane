@@ -443,10 +443,13 @@ function App() {
   }, [mobile]);
   const [toast, notify] = useState("");
   const [spec, form] = useState<FormSpec | null>(null);
-  const [settings, setSettings] = useState<AISettings>(() => {
+  const [settings, saveSettings] = useState<AISettings>(() => {
+    // The demo generates locally so it never touches a visitor's real AI settings or quota.
+    if (demo) return { provider: "offline" };
     const saved = readJSON("cramly:ai", null) ?? legacy().settings;
     return saved?.provider === "offline" ? { provider: "offline" } : defaultSettings;
   });
+  const setSettings: typeof saveSettings = demo ? () => {} : saveSettings;
   const [aiUsage, setAIUsage] = useState<{ key: string; remaining: AIUsage }>();
   const [access, setAccess] = useState<any>(() =>
     readJSON("cramly:access", legacy().access),
@@ -617,6 +620,7 @@ function App() {
     return () => clearTimeout(id);
   }, [toast]);
   useEffect(() => {
+    if (demo) return;
     try {
       localStorage.setItem("cramly:ai", JSON.stringify(settings));
     } catch {
