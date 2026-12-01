@@ -27,7 +27,9 @@ const mobileAdminStyles = `
 
 export function loginPage(admin = false, env = process.env, promo = false) {
   const nonce = randomBytes(18).toString("base64");
-  const authHost = /^[a-z0-9.-]+$/i.test(env.VITE_FIREBASE_AUTH_DOMAIN || "") ? " https://" + env.VITE_FIREBASE_AUTH_DOMAIN : "";
+  const authHost = /^[a-z0-9.-]+$/i.test(env.VITE_FIREBASE_AUTH_DOMAIN || "")
+    ? " https://" + env.VITE_FIREBASE_AUTH_DOMAIN
+    : "";
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f3eee3">
 <meta name="application-name" content="Cramly">
 <meta name="mobile-web-app-capable" content="yes">
@@ -49,9 +51,22 @@ export function loginPage(admin = false, env = process.env, promo = false) {
 export async function protect(request, env = process.env) {
   const url = new URL(request.url);
   // The endpoint authenticates and authorizes every action itself.
-  if (["/api/security", "/api/crams-webhook", "/api/trial-campaign"].includes(url.pathname))
+  if (
+    ["/api/security", "/api/crams-webhook", "/api/trial-campaign"].includes(
+      url.pathname,
+    )
+  )
     return null;
-  if (!configuration(env).ready)
+  if (!configuration(env).ready) {
+    if (url.pathname.startsWith("/api/"))
+      return Response.json(
+        {
+          error:
+            "Cramly website protection is not configured. Please contact the site owner.",
+          code: "site_not_configured",
+        },
+        { status: 503, headers: privateHeaders() },
+      );
     return new Response(
       "Cramly is locked while the owner finishes website protection setup. Please check back shortly.",
       {
@@ -61,6 +76,7 @@ export async function protect(request, env = process.env) {
         }),
       },
     );
+  }
   // A cross-site return from Stripe does not send the Strict website cookie.
   // This public page exposes no session data; the next navigation is same-site.
   if (url.pathname === "/crams/return" && request.method === "GET") {
@@ -108,7 +124,20 @@ export async function protect(request, env = process.env) {
       ["/workspace", "/workspace/"].includes(url.pathname) ||
       adminPath
     )
-      return loginPage(false, env, url.searchParams.get("promo_campaign") === "seven-days-free");
+      return loginPage(
+        false,
+        env,
+        url.searchParams.get("promo_campaign") === "seven-days-free",
+      );
+    if (url.pathname.startsWith("/api/"))
+      return Response.json(
+        {
+          error:
+            "Your Cramly sign-in expired or is missing. Reload this page to sign in again, then retry. Your saved study work stays on this device.",
+          code: "site_sign_in_required",
+        },
+        { status: 401, headers: privateHeaders() },
+      );
     return new Response("Website sign-in required.", {
       status: 401,
       headers: privateHeaders(),
