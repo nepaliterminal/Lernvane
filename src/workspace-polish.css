@@ -610,12 +610,19 @@
   }
   .app-shell .top-actions {
     gap: 4px;
+    min-width: 0;
+  }
+  .app-shell .top-actions > .icon-button,
+  .app-shell .plan-pill > svg {
+    flex-shrink: 0;
   }
   .app-shell .plan-pill {
+    min-width: 0;
     font-size: 11px;
     padding-inline: 9px;
     gap: 5px;
-    white-space: nowrap;
+    white-space: normal;
+    text-wrap: balance;
   }
 }
 @media (prefers-reduced-motion: reduce) {
