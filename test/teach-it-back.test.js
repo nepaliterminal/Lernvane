@@ -6,8 +6,11 @@ import { createServer } from "vite";
 import { emptyCurriculum } from "../src/curriculum.ts";
 
 const { act } = renderer;
-const feedback =
-  "### Misconceptions to correct\nSlope, not the intercept, measures steepness.";
+const feedback = [
+  "### Misconceptions to correct",
+  '**Incorrect claim:** "The intercept measures steepness."',
+  "**Correction:** The slope measures steepness; the y-intercept is where the line crosses the y-axis.",
+].join("\n\n");
 const label = (node) =>
   node.children.filter((part) => typeof part === "string").join("");
 const button = (app, text) =>
@@ -38,7 +41,9 @@ test("teach-it-back reviews the current topic and keeps the draft when revising 
     runAI: async (...args) => {
       requests.push(args);
       if (requests.length === 2) throw Error("Try again later.");
-      return feedback;
+      return requests.length === 1
+        ? feedback
+        : "### Misconceptions to correct\nNone found";
     },
     save() {},
     sessionTitles: [],
@@ -77,10 +82,12 @@ test("teach-it-back reviews the current topic and keeps the draft when revising 
     "Slope and intercepts",
   );
   assert.equal(explanation, "The intercept measures steepness.");
+  const renderedFeedback = JSON.stringify(app.toJSON());
   assert.match(
-    JSON.stringify(app.toJSON()),
-    /Slope, not the intercept, measures steepness/,
+    renderedFeedback,
+    /Incorrect claim:.*The intercept measures steepness/,
   );
+  assert.match(renderedFeedback, /Correction:.*The slope measures steepness/);
 
   act(() => button(app, "Revise and resend").props.onClick());
   assert.equal(draft().props.value, explanation);
@@ -100,6 +107,7 @@ test("teach-it-back reviews the current topic and keeps the draft when revising 
   act(() => app.update(render()));
   await submit();
   assert.equal(requests[2][2], revision);
+  assert.match(JSON.stringify(app.toJSON()), /None found/);
 
   act(() => button(app, "Ask the coach").props.onClick());
   assert.equal(app.root.findByProps({ role: "log" }).props.hidden, false);
