@@ -5185,7 +5185,7 @@ function Mistakes() {
           : cards.slice(0, Math.max(0, 100 - s.cards.length));
         if (!added.length) {
           notify("Free includes up to 100 flashcards.");
-          return;
+          return false;
         }
         set((old) => ({ ...old, cards: [...old.cards, ...added] }));
         notify(
@@ -5193,6 +5193,7 @@ function Mistakes() {
             ? `${added.length} of ${cards.length} flashcards added. Free includes up to 100.`
             : `${added.length} flashcards added and due today.`,
         );
+        return true;
       }}
       aiPractice={(notes, sub, title) => makeSet(notes, sub, title, true)}
     />

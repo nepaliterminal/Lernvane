@@ -37,7 +37,7 @@ export default function GradedTestImport({
   aiOn: boolean;
   file: (mistakes: Mistake[]) => number;
   addQuiz: (quiz: Quiz) => void;
-  addCards: (cards: Card[]) => void;
+  addCards: (cards: Card[]) => boolean;
   aiPractice: (notes: string, subject: string, title: string) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
@@ -494,8 +494,8 @@ export default function GradedTestImport({
             <button
               disabled={practiced.includes("cards")}
               onClick={() => {
-                addCards(mistakeCards(filed.mistakes, today(), uid));
-                setPracticed((p) => [...p, "cards"]);
+                if (addCards(mistakeCards(filed.mistakes, today(), uid)))
+                  setPracticed((p) => [...p, "cards"]);
               }}
             >
               <Layers size={16} aria-hidden="true" />{" "}
