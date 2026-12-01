@@ -3,8 +3,7 @@
   --pro-gold: #f2d599;
 }
 .pro-workspace .plan-pill,
-.pro-brand-seal,
-.pro-workspace .brand-icon {
+.pro-brand-seal {
   background: var(--pro-ink);
   color: var(--pro-gold);
   border: 1px solid #b49a6a;

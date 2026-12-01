@@ -177,6 +177,8 @@ test("install metadata is public without broadening access or bypassing missing 
     "/workspace/icon.svg",
     "/workspace/icon-192.png",
     "/workspace/icon-512.png",
+    "/workspace/icon-maskable.png",
+    "/workspace/apple-touch-icon.png",
   ]) {
     for (const method of ["GET", "HEAD"]) {
       const request = new Request("https://study.example" + path, { method });
@@ -208,9 +210,13 @@ test("visitor and admin sign-in pages advertise the same app and permit only sam
     );
     assert.match(
       html,
-      /rel="apple-touch-icon" href="\/workspace\/icon-192\.png"/,
+      /rel="apple-touch-icon" href="\/workspace\/apple-touch-icon\.png"/,
     );
     assert.match(html, /rel="icon" href="\/workspace\/icon\.svg"/);
+    assert.match(
+      html,
+      /class="brand" href="\/"><img src="\/workspace\/icon\.svg"[^>]+alt="">Lernvane/,
+    );
     assert.match(html, /name="apple-mobile-web-app-capable" content="yes"/);
     assert.match(html, /name="mobile-web-app-capable" content="yes"/);
     const policy = response.headers.get("content-security-policy");
