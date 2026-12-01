@@ -1,5 +1,5 @@
 import { recordTrialVisit } from "../docs/trial-link.js";
-export function accountEntry(nonce, env, promo) {
+export function accountEntry(nonce, env, promo, signup = false) {
   const config = JSON.stringify({
     apiKey: env.VITE_FIREBASE_API_KEY || "",
     projectId: env.VITE_FIREBASE_PROJECT_ID || "",
@@ -7,16 +7,16 @@ export function accountEntry(nonce, env, promo) {
     appId: env.VITE_FIREBASE_APP_ID || "",
   }).replaceAll("<", "\\u003c");
   return `<section aria-labelledby="entry-title">
-    <h1 id="entry-title">Log in to Lernvane</h1>
+    <h1 id="entry-title">${signup ? "Create your Lernvane account" : "Log in to Lernvane"}</h1>
     ${promo ? "<h2>Try Pro or Max free for 7 days</h2><p>Sign in to choose your first subscription. Then $5.99/month for Pro or $11.99/month for Max. Card required. Cancel before the trial ends to avoid a charge.</p>" : ""}
     <form id="credentials">
       <label for="email">Email address</label><input id="email" type="email" name="email" autocomplete="username" required>
-      <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
-      <button id="submit" disabled>Log in</button>
+      <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" required>
+      <button id="submit" disabled>${signup ? "Create account" : "Log in"}</button>
     </form>
-    <button id="reset" type="button" class="secondary" disabled>Forgot password?</button>
+    <button id="reset" type="button" class="secondary" disabled${signup ? " hidden" : ""}>Forgot password?</button>
     <button id="google" type="button" class="secondary" disabled>Continue with Google</button>
-    <button id="switch-mode" type="button" class="secondary" disabled>Create an account</button>
+    <button id="switch-mode" type="button" class="secondary" disabled>${signup ? "Already have an account? Log in" : "Create an account"}</button>
     <p id="error" role="status" aria-live="polite">Loading sign-in…</p>
   </section>
   <script type="module" nonce="${nonce}">
@@ -25,7 +25,7 @@ export function accountEntry(nonce, env, promo) {
     const form = byId("credentials"), email = byId("email"), password = byId("password");
     const status = byId("error"), reset = byId("reset"), toggle = byId("switch-mode");
     const buttons = document.querySelectorAll("button");
-    let signup = false, busy = false;
+    let signup = ${signup}, busy = false;
     function lock(value) {
       busy = value;
       buttons.forEach(button => button.disabled = value);
