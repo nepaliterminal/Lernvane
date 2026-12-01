@@ -173,7 +173,9 @@ export async function protect(request, env = process.env) {
       : loginPage(false, env, promo, url.searchParams.has("signup"));
   if (!auth.site) {
     // Signed-out visitors see the public homepage; the workspace stays gated.
-    if (url.pathname === "/" && read && !promo) return homePage();
+    // Promo and class-pacing invite links sign in in place to keep their state.
+    const invite = url.searchParams.has("class-pacing");
+    if (url.pathname === "/" && read && !promo && !invite) return homePage();
     if (auth.demo && !adminPath) {
       if (["GET", "HEAD"].includes(request.method) && demoAsset(url.pathname))
         return null;

@@ -39,6 +39,8 @@ test("signed-out visitors see the public homepage, not the workspace", async () 
     assert.match(await (await protect(new Request(origin + path), env)).text(), /Log in to Lernvane/);
   const promo = await protect(new Request(origin + "/?promo_campaign=seven-days-free"), env);
   assert.match(await promo.text(), /Try Pro or Max free for 7 days/);
+  const invite = await protect(new Request(origin + "/?class-pacing="), env);
+  assert.match(await invite.text(), /Log in to Lernvane/);
 });
 
 test("sign-in page opens in sign-up mode and sends signed-in visitors home", async () => {
