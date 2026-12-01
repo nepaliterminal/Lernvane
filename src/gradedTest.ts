@@ -41,9 +41,9 @@ const scoreLine =
   /\b(?:score|grade|total|marks?)\b\s*[:=]?\s*(\d{1,3}(?:\.\d+)?)\s*(?:\/|out of)\s*(\d{1,3}(?:\.\d+)?)/iu;
 // Marks are only removed from the end of a line, so fractions in parentheses
 // and words like "incorrect" inside questions and choices survive.
-// A mark on a choice, with the score written after it: "2/5 ✗ (0/2)".
+// A mark on a choice, with the score written after it: "2/5 ✗ (0/2)", "2/5 ✗ -1 pt".
 const markedScore =
-  /\s*[✗✘❌✕✓✔☑✅][\s✗✘❌✕✓✔☑✅]*(?:\(\s*\d+(?:\.\d+)?\s*\/\s*\d+\s*\))?\s*$/u;
+  /\s*[✗✘❌✕✓✔☑✅][\s✗✘❌✕✓✔☑✅]*(?:\(\s*\d+(?:\.\d+)?\s*\/\s*\d+\s*\)|[-−]\s?\d+(?:\.\d+)?\s*(?:pts?|points?|marks?)\.?)?\s*$/iu;
 const allMarkSymbols = /[✗✘❌✕✓✔☑✅]/gu;
 const trailingMark =
   /(?:^|\s)(?:\(\s*\d+(?:\.\d+)?\s*\/\s*\d+\s*\)|[-−]\s?\d+(?:\.\d+)?\s*(?:pts?|points?|marks?)\.?|[X×])\s*$/iu;

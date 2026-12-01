@@ -289,3 +289,10 @@ test("decimals that differ only in trailing zeros are the same answer", () => {
   const t = parseGradedTest("1. Half as a decimal\nAnswer: 0.50\nCorrect: 0.5");
   assert.equal(t.items[0].wrong, false);
 });
+
+test("a point deduction after a choice's mark is not kept as choice text", () => {
+  const t = parseGradedTest(
+    "1. Pick\na) 3/5\nb) 2/5 ✗ -1 pt\nAnswer: b\nCorrect: a",
+  );
+  assert.deepEqual(t.items[0].options, ["3/5", "2/5"]);
+});
