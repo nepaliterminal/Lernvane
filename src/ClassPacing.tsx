@@ -409,10 +409,11 @@ function ScheduleView({
   );
 }
 
+const currentInvite = () =>
+  new URLSearchParams(location.hash.slice(1)).get("invite");
+
 function Classes({ user }: { user: User }) {
-  const [invite, setInvite] = useState(() =>
-    new URLSearchParams(location.hash.slice(1)).get("invite"),
-  );
+  const [invite, setInvite] = useState(currentInvite);
   const [classes, setClasses] = useState<ClassItem[]>();
   const [selected, setSelected] = useState("");
   const [creating, setCreating] = useState(false);
@@ -420,6 +421,14 @@ function Classes({ user }: { user: User }) {
   const [listError, setListError] = useState<Error | null>(null);
   const [joinError, setJoinError] = useState("");
   const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    function syncInvite() {
+      setInvite(currentInvite());
+      setJoinError("");
+    }
+    window.addEventListener("hashchange", syncInvite);
+    return () => window.removeEventListener("hashchange", syncInvite);
+  }, []);
   useEffect(() => {
     const controller = new AbortController();
     request<{ classes: ClassItem[] }>(
@@ -447,12 +456,11 @@ function Classes({ user }: { user: User }) {
     });
   }
   const dismissInvite = () => {
+    if (currentInvite() !== invite) return;
     setInvite(null);
     const url = new URL(location.href);
-    if (new URLSearchParams(url.hash.slice(1)).has("invite")) {
-      url.hash = "";
-      history.replaceState(history.state, "", url);
-    }
+    url.hash = "";
+    history.replaceState(history.state, "", url);
   };
   if (listError instanceof PacingUnavailable)
     return (
@@ -491,7 +499,8 @@ function Classes({ user }: { user: User }) {
                 dismissInvite();
                 setRetry((n) => n + 1);
               } catch (error) {
-                setJoinError((error as Error).message);
+                if (currentInvite() === invite)
+                  setJoinError((error as Error).message);
               } finally {
                 setJoining(false);
               }
@@ -599,7 +608,7 @@ export default function ClassPacing({
       ) : (
         <section className="panel pacing-entry">
           <h2>
-            {new URLSearchParams(location.hash.slice(1)).has("invite")
+            {currentInvite() !== null
               ? "Sign in to join this class"
               : "Sign in to start a class schedule"}
           </h2>
