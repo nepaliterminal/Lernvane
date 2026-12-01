@@ -192,6 +192,23 @@ test("same-day plans are usable, while long lead times start two weeks before th
   assert.equal(later.days.at(-1).date, "2026-12-06");
 });
 
+test("a saved current topic takes precedence when its mapped week is outside the forecast window", () => {
+  const options = {
+    profile: { ...profile, currentTopic: "Systems of equations" },
+    mistakes: [miss("Use substitution or elimination")],
+  };
+  const near = forecast(options);
+  assert.equal(near.topics[0].id, "systems");
+  assert.equal(near.topics[0].pacing, "Your saved current topic");
+  assert.equal(near.topics[0].mistakeCount, 1);
+  assert.equal(near.days[0].topic.id, "systems");
+
+  const later = forecast({ ...options, testDate: "2026-11-23" });
+  const systems = later.topics.filter(({ id }) => id === "systems");
+  assert.equal(systems.length, 1);
+  assert.match(systems[0].pacing, /^On pacing/);
+});
+
 test("invalid dates, unmapped pacing and a saved current topic have explicit outcomes", () => {
   for (const testDate of ["2026-11-08", "2026-11-31", ""]) {
     assert.match(forecast({ testDate }).message, /today or later/);

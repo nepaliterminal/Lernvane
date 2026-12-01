@@ -179,24 +179,31 @@ export function nextTestForecast({
       unitWeek(unit, unit.endWeek) >= firstWeek,
   );
   const override = profile.currentTopic.trim();
+  const matchesOverride = (unit: CurriculumUnit) =>
+    normalize(unit.title) === normalize(override);
+  const matchingUnits = profile.units.filter(matchesOverride);
   const hasCurrentTopic =
     override &&
     !now.outsideYear &&
     zeroBasedWeek(now) >= firstWeek &&
-    !profile.units.some(
-      (unit) => normalize(unit.title) === normalize(override),
-    );
-  const overrideUnit = {
-    id: "/current-topic/",
-    title: override,
-    detail: "",
-    quarter: now.quarter,
-    startWeek: now.week,
-    endWeek: now.week,
-  };
-  while (profile.units.some((unit) => unit.id === overrideUnit.id))
-    overrideUnit.id += "/";
-  const eligible = hasCurrentTopic ? [...onPace, overrideUnit] : onPace;
+    !onPace.some(matchesOverride) &&
+    !matchingUnits.some((unit) => unit.id === profile.orderChange?.deferredId);
+  const mappedOverride = matchingUnits[0];
+  const overrideUnit = hasCurrentTopic
+    ? (mappedOverride ?? {
+        id: "/current-topic/",
+        title: override,
+        detail: "",
+        quarter: now.quarter,
+        startWeek: now.week,
+        endWeek: now.week,
+      })
+    : undefined;
+  if (overrideUnit && !mappedOverride) {
+    while (profile.units.some((unit) => unit.id === overrideUnit.id))
+      overrideUnit.id += "/";
+  }
+  const eligible = overrideUnit ? [...onPace, overrideUnit] : onPace;
   if (!eligible.length)
     return empty(
       "No topics are mapped to the weeks before this test. Edit your curriculum and map topics to weeks to build a forecast.",
@@ -205,7 +212,9 @@ export function nextTestForecast({
   const weakness = mistakeWeights(
     mistakes,
     subject,
-    hasCurrentTopic ? [...profile.units, overrideUnit] : profile.units,
+    overrideUnit && !mappedOverride
+      ? [...profile.units, overrideUnit]
+      : profile.units,
   );
   const topics = eligible
     .map((unit) => {
