@@ -13,6 +13,17 @@ type Stage =
 const THINK_MS = 8_000;
 const key = (text: string) => text.trim().toLowerCase();
 
+function resolveChoice({ options, answer }: Practice) {
+  if (!options?.length || !answer?.trim()) return;
+  const text = answer.trim();
+  const letter = /^\(?([a-z])\)?\.?$/i.exec(text);
+  return (
+    options.find((choice) => choice.trim() === text) ??
+    options.find((choice) => key(choice) === key(text)) ??
+    (letter ? options[key(letter[1]).charCodeAt(0) - 97] : undefined)
+  );
+}
+
 export function handsFreeStages(
   plan: NonNullable<ReturnType<typeof lazyPlan>>,
   quizzes: readonly Quiz[],
@@ -74,20 +85,24 @@ export function handsFreeStages(
     ),
   ]
     .sort((a, b) => Number(b.matchesCoverage) - Number(a.matchesCoverage))
-    .map((item) => ({
-      ...item,
-      options: item.options?.some(
-        (choice) => choice.trim() === item.answer?.trim(),
-      )
-        ? item.options
-        : undefined,
-    }));
+    .map((item) => {
+      const choice = resolveChoice(item);
+      return {
+        ...item,
+        savedAnswer: item.answer,
+        answer: choice ?? item.answer,
+        options: choice === undefined ? undefined : item.options,
+      };
+    });
   const concept = ({ prompt, answer }: Practice) =>
     JSON.stringify([key(prompt), answer.trim()]);
   const withChoices = new Set(
     candidates
       .filter(({ options, answer }) => options?.length && answer?.trim())
-      .map(concept),
+      .flatMap((item) => [
+        concept(item),
+        concept({ ...item, answer: item.savedAnswer }),
+      ]),
   );
   const seen = new Set<string>();
   const practice = candidates

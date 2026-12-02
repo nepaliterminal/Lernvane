@@ -277,6 +277,40 @@ test("reads imported misses as open questions when the choices omit the known an
   );
 });
 
+test("resolves typed answer letters and case differences before reading imported choices", () => {
+  for (const correctAnswer of ["B", "(b)", "nucleus"]) {
+    const mistakes = gradedMistakes(
+      [
+        {
+          prompt: cells.prompt,
+          options: ["Membrane", "Nucleus"],
+          studentAnswer: "Membrane",
+          correctAnswer,
+        },
+      ],
+      "bio",
+      "Cells quiz",
+      () => "wrong",
+    );
+    const cards = mistakeCards(mistakes, today, () => "card");
+    const plan = lazyPlan(
+      { ...workspace, reviewPackets: [], mistakes, cards },
+      today,
+    );
+    const stages = handsFreeStages(plan, []);
+    assert.deepEqual(
+      stages.filter(({ kind }) => kind === "question" || kind === "answer"),
+      [
+        {
+          kind: "question",
+          text: "What controls most cell activities? A: Membrane. B: Nucleus",
+        },
+        { kind: "answer", text: "The answer is: Nucleus" },
+      ],
+    );
+  }
+});
+
 test("leaves time for generic recall before closing when there are no topics or questions", () => {
   const plan = lazyPlan({ ...workspace, reviewPackets: [] }, today);
   const stages = handsFreeStages(plan, []);
