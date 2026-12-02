@@ -1,9 +1,10 @@
 import {
+  packetLimit,
   packetTitleLimit,
   packetTopicLimit,
   validReviewPacket,
 } from "./review-packet-schema.js";
-import type { Subject } from "./model.ts";
+import type { State, Subject } from "./model.ts";
 
 export type ReviewPacket = {
   id: string;
@@ -29,6 +30,34 @@ export function matchingPacket(
   testDate: string,
 ) {
   return packets.find((p) => p.subject === subject && p.testDate === testDate);
+}
+
+export function upsertReviewPacket(
+  state: State,
+  packet: ReviewPacket,
+): { state: State } | { error: string } {
+  if (!state.subjects.some((subject) => subject.id === packet.subject))
+    return {
+      error:
+        "This subject was removed. Choose another subject to save your packet.",
+    };
+  if (!validReviewPacket(packet))
+    return { error: "Check the packet’s title, date, text and topics." };
+
+  const packets = workspacePackets(state.reviewPackets, state.subjects).filter(
+    (saved) => saved.id !== packet.id,
+  );
+  if (matchingPacket(packets, packet.subject, packet.testDate))
+    return {
+      error:
+        "There’s already a packet for this subject and date. Edit it or choose another date.",
+    };
+  if (packets.length >= packetLimit)
+    return {
+      error:
+        "You’ve reached the review packet limit. Remove an old packet before adding another.",
+    };
+  return { state: { ...state, reviewPackets: [...packets, packet] } };
 }
 
 export function packetTopics(text: string) {

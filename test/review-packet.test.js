@@ -12,6 +12,7 @@ import { lazyPlan } from "../src/lazyMode.ts";
 import {
   packetCoachContext,
   suggestPacketTopics,
+  upsertReviewPacket,
 } from "../src/reviewPacket.ts";
 import { tutoringPrompt } from "../server/ai-prompts.js";
 
@@ -34,6 +35,31 @@ const miss = {
   explanation: "",
   resolved: false,
 };
+
+test("packet saves reject a deleted subject or a full workspace without discarding the draft", () => {
+  const state = { ...initialState(), subjects: [math] };
+  assert.match(
+    upsertReviewPacket({ ...state, subjects: [] }, packet).error,
+    /subject was removed/,
+  );
+  const full = {
+    ...state,
+    reviewPackets: Array.from({ length: 20 }, (_, i) => ({
+      ...packet,
+      id: "saved-" + i,
+      testDate: `2026-12-${String(i + 1).padStart(2, "0")}`,
+    })),
+  };
+  assert.match(upsertReviewPacket(full, packet).error, /packet limit/);
+  const edit = { ...full.reviewPackets[0], title: "Updated review packet" };
+  const updated = upsertReviewPacket(full, edit).state;
+  assert.equal(updated.reviewPackets.length, 20);
+  assert.equal(
+    updated.reviewPackets.find((p) => p.id === edit.id).title,
+    edit.title,
+  );
+  assert.equal(invalidBackupSection(updated), undefined);
+});
 
 test("review packet candidates are bounded editable labels, and snapshots retain only study data", () => {
   assert.deepEqual(suggestPacketTopics(packet.text), packet.topics);

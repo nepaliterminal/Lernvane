@@ -10,11 +10,7 @@ import {
   packetTopicLimit,
   validReviewPacket,
 } from "./review-packet-schema.js";
-import {
-  matchingPacket,
-  packetTopics,
-  suggestPacketTopics,
-} from "./reviewPacket";
+import { packetTopics, suggestPacketTopics } from "./reviewPacket";
 import type { ReviewPacket } from "./reviewPacket";
 import "./review-packets.css";
 
@@ -23,8 +19,8 @@ type PacketProps = {
   subjects: Subject[];
   defaultSubject?: string | null;
   today: string;
-  save: (packet: ReviewPacket) => void;
-  remove: (id: string) => void;
+  save: (packet: ReviewPacket) => string | undefined;
+  remove: (id: string) => string | undefined;
   openSubjects: () => void;
 };
 
@@ -93,14 +89,15 @@ export default function ReviewPackets({
         <PacketEditor
           key={draft.id}
           draft={draft}
-          packets={packets}
           subjects={subjects}
           save={(packet) => {
-            save(packet);
+            const issue = save(packet);
+            if (issue) return issue;
             setSaved(
               `Saved “${packet.title}”. Use it in the forecast or select it in the coach.`,
             );
             setDraft(undefined);
+            return undefined;
           }}
           cancel={() => setDraft(undefined)}
         />
@@ -123,7 +120,11 @@ export default function ReviewPackets({
                     <button
                       type="button"
                       onClick={() => {
-                        remove(packet.id);
+                        const issue = remove(packet.id);
+                        if (issue) {
+                          setSaved(issue);
+                          return;
+                        }
                         setRemoving("");
                         setSaved(`Removed “${packet.title}”.`);
                       }}
@@ -167,11 +168,10 @@ export default function ReviewPackets({
 
 function PacketEditor({
   draft,
-  packets,
   subjects,
   save,
   cancel,
-}: Pick<PacketProps, "packets" | "subjects" | "save"> & {
+}: Pick<PacketProps, "subjects" | "save"> & {
   draft: ReviewPacket;
   cancel: () => void;
 }) {
@@ -259,14 +259,13 @@ function PacketEditor({
           );
           return;
         }
-        const existing = matchingPacket(packets, subject, testDate);
-        if (existing && existing.id !== packet.id) {
+        if (!subjects.some((item) => item.id === subject)) {
           setError(
-            "There’s already a packet for this subject and date. Edit it or choose another date.",
+            "This subject was removed. Choose another subject to save your packet.",
           );
           return;
         }
-        save(packet);
+        setError(save(packet) ?? "");
       }}
     >
       <div className="review-packet-fields">
@@ -282,10 +281,13 @@ function PacketEditor({
         <label className="field">
           Subject
           <select
-            value={subject}
+            value={subjects.some((item) => item.id === subject) ? subject : ""}
             required
             onChange={(e) => setSubject(e.target.value)}
           >
+            <option value="" disabled>
+              Choose a subject
+            </option>
             {subjects.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -353,11 +355,7 @@ function PacketEditor({
         </ol>
       )}
       <div className="row">
-        <button
-          type="button"
-          disabled={!files.length || onScan}
-          onClick={read}
-        >
+        <button type="button" disabled={!files.length || onScan} onClick={read}>
           <Upload size={16} aria-hidden="true" />{" "}
           {text.trim() ? "Read files and replace text" : "Read packet"}
         </button>

@@ -43,8 +43,8 @@ import "./curriculum-coach.css";
 type Props = {
   profile?: CurriculumProfile;
   packets: ReviewPacket[];
-  savePacket: (p: ReviewPacket) => void;
-  removePacket: (id: string) => void;
+  savePacket: (p: ReviewPacket) => string | undefined;
+  removePacket: (id: string) => string | undefined;
   openSubjects: () => void;
   save: (p: CurriculumProfile) => void;
   runAI: (kind: string, context: string, message: string) => Promise<string>;
@@ -260,10 +260,12 @@ export default function CurriculumCoach({
         today={day}
         defaultSubject={courseSubject}
         save={(packet) => {
-          savePacket(packet);
+          const issue = savePacket(packet);
+          if (issue) return issue;
           setPacketId(packet.id);
           setMode("chat");
           setError("");
+          return undefined;
         }}
         remove={removePacket}
         openSubjects={openSubjects}
