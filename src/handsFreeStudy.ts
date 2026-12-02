@@ -36,14 +36,11 @@ export function handsFreeStages(
   const questions = quizzes
     .filter(({ subject }) => subject === test.subject)
     .flatMap(({ questions }) => questions)
-    .sort(
-      (a, b) =>
-        Number(covered.has(key(b.topic))) - Number(covered.has(key(a.topic))),
-    )
-    .map(({ prompt, options, answer }) => ({
+    .map(({ prompt, options, answer, topic }) => ({
       prompt,
       options,
       answer: options[answer],
+      matchesCoverage: covered.has(key(topic)),
     }));
   const packetMistakes = packet
     ? mistakes
@@ -51,23 +48,22 @@ export function handsFreeStages(
           (mistake) => mistake.subject === test.subject && !mistake.resolved,
         )
         .reverse()
-        .sort(
-          (a, b) =>
-            Number(covered.has(key(b.unit ?? ""))) -
-            Number(covered.has(key(a.unit ?? ""))),
-        )
-        .map(({ question, options, answer }) => ({
+        .map(({ question, options, answer, unit }) => ({
           prompt: question,
           options,
           answer,
+          matchesCoverage: covered.has(key(unit ?? "")),
         }))
     : [];
   const seen = new Set<string>();
   const practice = [
     ...questions,
     ...packetMistakes,
-    ...steps.flatMap(({ items }) => items),
+    ...steps.flatMap(({ items }) =>
+      items.map((item) => ({ ...item, matchesCoverage: false })),
+    ),
   ]
+    .sort((a, b) => Number(b.matchesCoverage) - Number(a.matchesCoverage))
     .filter(({ prompt, options, answer }) => {
       if (!prompt.trim() || !answer?.trim()) return false;
       const identity = JSON.stringify([

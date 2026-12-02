@@ -134,6 +134,36 @@ test("uses open mistakes from the test subject even with a review packet", () =>
   );
 });
 
+test("packet-matching mistakes take priority over off-topic saved quizzes", () => {
+  const mistakes = [
+    {
+      subject: "bio",
+      unit: "Cells",
+      question: cells.prompt,
+      answer: cells.options[cells.answer],
+      options: cells.options,
+      resolved: false,
+    },
+  ];
+  const quizzes = [
+    {
+      subject: "bio",
+      questions: Array.from({ length: 5 }, (_, i) => ({
+        ...genetics,
+        prompt: `Genetics question ${i + 1}`,
+      })),
+    },
+  ];
+  const plan = lazyPlan({ ...workspace, mistakes, quizzes }, today);
+  const stages = handsFreeStages(plan, quizzes, { mistakes });
+  const questions = stages.filter(({ kind }) => kind === "question");
+  assert.equal(questions.length, 5);
+  assert.ok(questions[0].text.startsWith(cells.prompt));
+  assert.ok(
+    !questions.some(({ text }) => text.startsWith("Genetics question 5")),
+  );
+});
+
 test("reads a Study Library passage before a saved mistake that depends on it", () => {
   const reading = {
     prompt:
