@@ -16,11 +16,9 @@ const key = (text: string) => text.trim().toLowerCase();
 function resolveChoice({ options, answer }: Practice) {
   if (!options?.length || !answer?.trim()) return;
   const text = answer.trim();
-  const letter = /^\(?([a-z])\)?\.?$/i.exec(text);
   return (
     options.find((choice) => choice.trim() === text) ??
-    options.find((choice) => key(choice) === key(text)) ??
-    (letter ? options[key(letter[1]).charCodeAt(0) - 97] : undefined)
+    options.find((choice) => key(choice) === key(text))
   );
 }
 

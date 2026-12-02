@@ -220,7 +220,11 @@ export function gradedMistakes(
     id: createId(),
     subject,
     question: item.prompt.slice(0, 2000),
-    answer: item.correctAnswer.slice(0, 2000),
+    answer: (
+      item.options.includes(item.correctAnswer)
+        ? item.correctAnswer
+        : letterChoice(item.correctAnswer, item.options, item.labels ?? [])
+    ).slice(0, 2000),
     ...(item.options.length >= 2 ? { options: item.options.slice(0, 6) } : {}),
     explanation: item.studentAnswer
       ? `On ${test} I answered “${item.studentAnswer}”.`

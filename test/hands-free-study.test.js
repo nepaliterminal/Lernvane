@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gradedMistakes, mistakeCards } from "../src/gradedTest.ts";
+import {
+  gradedMistakes,
+  mistakeCards,
+  parseGradedTest,
+} from "../src/gradedTest.ts";
 import { handsFreeStages, startHandsFree } from "../src/handsFreeStudy.ts";
 import { lazyPlan } from "../src/lazyMode.ts";
 
@@ -284,6 +288,7 @@ test("resolves typed answer letters and case differences before reading imported
         {
           prompt: cells.prompt,
           options: ["Membrane", "Nucleus"],
+          labels: ["a", "b"],
           studentAnswer: "Membrane",
           correctAnswer,
         },
@@ -309,6 +314,38 @@ test("resolves typed answer letters and case differences before reading imported
       ],
     );
   }
+});
+
+test("uses printed labels when OCR misses a choice and does not guess for old unlabeled imports", () => {
+  const [item] = parseGradedTest(
+    `1. ${cells.prompt}\nA. Membrane\nC. Nucleus\nD. Ribosome`,
+  ).items;
+  const [mistake] = gradedMistakes(
+    [{ ...item, correctAnswer: "C" }],
+    "bio",
+    "Cells quiz",
+    () => "wrong",
+  );
+  function readPractice(mistake) {
+    const plan = lazyPlan(
+      { ...workspace, reviewPackets: [], mistakes: [mistake] },
+      today,
+    );
+    return handsFreeStages(plan, []).filter(
+      ({ kind }) => kind === "question" || kind === "answer",
+    );
+  }
+  assert.deepEqual(readPractice(mistake), [
+    {
+      kind: "question",
+      text: "What controls most cell activities? A: Membrane. B: Nucleus. C: Ribosome",
+    },
+    { kind: "answer", text: "The answer is: Nucleus" },
+  ]);
+  assert.deepEqual(readPractice({ ...mistake, answer: "C" }), [
+    { kind: "question", text: cells.prompt },
+    { kind: "answer", text: "The answer is: C" },
+  ]);
 });
 
 test("leaves time for generic recall before closing when there are no topics or questions", () => {
