@@ -1,3 +1,9 @@
+.lazy-packet-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 18rem;
+  overflow: auto;
+}
 .lazy-launch,
 .lazy-head {
   display: flex;

@@ -102,6 +102,18 @@ export function studySnapshot(value, { trustArchivedExpiry = false } = {}) {
       : {}),
     ...(s.libraryNotes ? { libraryNotes: { ...s.libraryNotes } } : {}),
     ...(s.libraryUnit ? { libraryUnit: s.libraryUnit } : {}),
+    ...(s.reviewPackets
+      ? {
+          reviewPackets: rows(s.reviewPackets, [
+            "id",
+            "subject",
+            "testDate",
+            "title",
+            "text",
+            "topics",
+          ]),
+        }
+      : {}),
     name: s.name,
     theme: s.theme,
     goal: s.goal,

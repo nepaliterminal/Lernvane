@@ -17,6 +17,11 @@ import {
 } from "lucide-react";
 import AnswerMarkdown from "./AnswerMarkdown";
 import NextTestForecast from "./NextTestForecast";
+import ReviewPackets from "./ReviewPackets";
+import { forecastSubject } from "./nextTestForecast";
+import { packetCoachContext } from "./reviewPacket";
+import type { ReviewPacket } from "./reviewPacket";
+import type { State } from "./model";
 import {
   curriculumContext,
   curriculumPeriod,
@@ -37,6 +42,10 @@ import "./curriculum-coach.css";
 
 type Props = {
   profile?: CurriculumProfile;
+  packets: ReviewPacket[];
+  savePacket: (p: ReviewPacket) => void;
+  removePacket: (id: string) => void;
+  openSubjects: () => void;
   save: (p: CurriculumProfile) => void;
   runAI: (kind: string, context: string, message: string) => Promise<string>;
   allowance: number | null | undefined;
@@ -45,7 +54,7 @@ type Props = {
   addSession: (title: string) => void;
   sessionTitles: string[];
   openPlanner: () => void;
-};
+} & Pick<State, "subjects" | "mistakes">;
 const example = (day: string): CurriculumProfile => ({
   ...emptyCurriculum(day),
   school: "Example High School (fictional)",
@@ -73,6 +82,12 @@ const example = (day: string): CurriculumProfile => ({
 
 export default function CurriculumCoach({
   profile,
+  packets,
+  subjects,
+  mistakes,
+  savePacket,
+  removePacket,
+  openSubjects,
   save,
   runAI,
   allowance,
@@ -84,12 +99,15 @@ export default function CurriculumCoach({
 }: Props) {
   const day = today();
   const safe = profile && validCurriculum(profile) ? profile : undefined;
-  const [editing, setEditing] = useState(!safe);
+  const [editing, setEditing] = useState(false);
   const [changingOrder, setChangingOrder] = useState(false);
   const [draft, setDraft] = useState(() => safe ?? emptyCurriculum(day));
-  const [chat, setChat] = useState<
-    { role: "You" | "Lernvane AI"; text: string }[]
-  >([]);
+  type Message = { role: "You" | "Lernvane AI"; text: string };
+  const [conversation, setConversation] = useState<{
+    packet?: ReviewPacket;
+    messages: Message[];
+  }>({ messages: [] });
+  const [packetId, setPacketId] = useState<string>();
   const [question, setQuestion] = useState("");
   const [mode, setMode] = useState<"chat" | "teach">("chat");
   const [busy, setBusy] = useState(false);
@@ -99,6 +117,17 @@ export default function CurriculumCoach({
   const [importLabel, setImportLabel] = useState("");
   const questionInput = useRef<HTMLTextAreaElement>(null);
   const p = safe;
+  const courseSubject = p ? forecastSubject(p.course, subjects) : null;
+  const defaultPacket = packets
+    .filter((packet) => packet.testDate >= day && (!p || packet.subject === courseSubject))
+    .sort((a, b) => a.testDate.localeCompare(b.testDate))[0];
+  const coachPacket = packetId === undefined
+    ? defaultPacket ?? (p ? undefined : packets[0])
+    : packets.find((packet) => packet.id === packetId) ?? (p ? undefined : defaultPacket ?? packets[0]);
+  const chat = conversation.packet === coachPacket ? conversation.messages : [];
+  const setChat = (messages: Message[]) => setConversation({ packet: coachPacket, messages });
+  const showEditor = editing || (!p && !coachPacket);
+  const teachMode = !!p && mode === "teach";
   const period = p ? curriculumPeriod(p, day) : null;
   const units = p ? currentCurriculumUnits(p, day) : [];
   const topic = p ? curriculumTopic(p, day) : "";
@@ -111,20 +140,34 @@ export default function CurriculumCoach({
     value: CurriculumProfile[K],
   ) => setDraft((old) => ({ ...old, [key]: value }));
   async function ask(message = question) {
-    if (!p || busy || !message.trim()) return;
+    if ((!p && !coachPacket) || busy || !message.trim()) return;
     setBusy(true);
     setError("");
     try {
+      const packetContext = coachPacket
+        ? packetCoachContext(coachPacket, subjects.find((s) => s.id === coachPacket.subject)?.name ?? "")
+        : "";
+      let pacingContext = "";
+      if (p && (!coachPacket || coachPacket.subject === courseSubject)) {
+        try {
+          pacingContext = curriculumContext(p, day);
+        } catch (e) {
+          if (!coachPacket) throw e;
+        }
+      }
       const context =
-        curriculumContext(p, day) +
+        packetContext +
+        (pacingContext && packetContext.length + pacingContext.length <= 55000
+          ? `\n${pacingContext}`
+          : "") +
         "\nRecent conversation (not curriculum evidence):\n" +
         chat
           .slice(-4)
           .map((c) => c.role + ": " + c.text.slice(0, 1000))
           .join("\n");
       const answer = await runAI("curriculum-coach", context, message);
-      setChat((old) => [
-        ...old,
+      setChat([
+        ...chat,
         { role: "You", text: message },
         { role: "Lernvane AI", text: answer },
       ]);
@@ -167,15 +210,23 @@ export default function CurriculumCoach({
             Make this week’s learning a little clearer.
           </p>
           {!p ? (
-            <button
-              onClick={() => {
-                setDraft(example(day));
-                setError("");
-                setEditing(true);
-              }}
-            >
-              <BookOpen size={16} /> Try an example
-            </button>
+            <div className="row">
+              {coachPacket && !showEditor && (
+                <button onClick={() => setEditing(true)} disabled={busy}>
+                  <Settings2 size={16} /> Set up curriculum
+                </button>
+              )}
+              <button
+                disabled={busy}
+                onClick={() => {
+                  setDraft(example(day));
+                  setError("");
+                  setEditing(true);
+                }}
+              >
+                <BookOpen size={16} /> Try an example
+              </button>
+            </div>
           ) : (
             <button onClick={edit} disabled={busy || editing || changingOrder}>
               <Settings2 size={16} /> Edit curriculum & pacing
@@ -203,11 +254,26 @@ export default function CurriculumCoach({
         </div>
       </section>
 
-      {p && !editing && !changingOrder && (
-        <NextTestForecast profile={p} today={day} />
+      <ReviewPackets
+        packets={packets}
+        subjects={subjects}
+        today={day}
+        defaultSubject={courseSubject}
+        save={(packet) => {
+          savePacket(packet);
+          setPacketId(packet.id);
+          setMode("chat");
+          setError("");
+        }}
+        remove={removePacket}
+        openSubjects={openSubjects}
+      />
+
+      {(p || !!packets.length) && !showEditor && !changingOrder && (
+        <NextTestForecast profile={p} today={day} subjects={subjects} mistakes={mistakes} packets={packets} preferredPacket={coachPacket} />
       )}
 
-      {editing && (
+      {showEditor && (
         <form
           className="panel curriculum-editor"
           onSubmit={(e) => {
@@ -624,7 +690,7 @@ export default function CurriculumCoach({
             >
               <Check size={16} /> Save curriculum
             </button>
-            {p && (
+            {(p || coachPacket) && (
               <button
                 type="button"
                 onClick={() => {
@@ -653,9 +719,9 @@ export default function CurriculumCoach({
         />
       )}
 
-      {p && (
-        <div className="curriculum-layout" hidden={editing || changingOrder}>
-          <aside className="curriculum-brief">
+      {(p || coachPacket) && (
+        <div className={p ? "curriculum-layout" : "curriculum-layout packet-only"} hidden={showEditor || changingOrder}>
+          {p && <aside className="curriculum-brief">
             <section className="panel">
               <p className="eyebrow">
                 <MapPin size={14} /> Your classroom
@@ -780,7 +846,7 @@ export default function CurriculumCoach({
                 </>
               )}
             </section>
-          </aside>
+          </aside>}
           <section
             className="panel curriculum-chat"
             aria-labelledby="curriculum-chat-title"
@@ -800,7 +866,9 @@ export default function CurriculumCoach({
               .{" "}
               {offline
                 ? offlineHint
-                : "Answers use your saved curriculum and pacing."}
+                : coachPacket
+                  ? "Test-prep answers use the selected review packet."
+                  : "Answers use your saved curriculum and pacing."}
             </p>
             {import.meta.env.DEV && (
               <p className="curriculum-dev-note">
@@ -809,7 +877,7 @@ export default function CurriculumCoach({
                 it.
               </p>
             )}
-            <div className="curriculum-mode" role="group" aria-label="Coach mode">
+            {p && <div className="curriculum-mode" role="group" aria-label="Coach mode">
               <button
                 type="button"
                 aria-pressed={mode === "chat"}
@@ -824,8 +892,26 @@ export default function CurriculumCoach({
               >
                 <BookOpen size={16} /> Teach it back
               </button>
-            </div>
-            <div hidden={mode !== "teach"}>
+            </div>}
+            {!teachMode && !!packets.length && (
+              <label className="field">
+                Review packet for the coach
+                <select value={coachPacket?.id ?? ""} disabled={busy} onChange={(e) => {
+                  setPacketId(e.target.value);
+                  setConversation({ messages: [] });
+                  setQuestion("");
+                  setError("");
+                }}>
+                  {p && <option value="">No packet · use curriculum</option>}
+                  {packets.map((packet) => (
+                    <option key={packet.id} value={packet.id}>
+                      {packet.title} · {subjects.find((s) => s.id === packet.subject)?.name} · {packet.testDate}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {p && <div hidden={!teachMode}>
               <TeachItBack
                 key={JSON.stringify([p.course, period?.quarter, period?.week, topic])}
                 topic={topic}
@@ -836,30 +922,34 @@ export default function CurriculumCoach({
                 unavailable={offline || allowance === 0}
                 editCurriculum={edit}
               />
-            </div>
+            </div>}
             <div
               className="curriculum-conversation"
               role="log"
               aria-label="Curriculum coach conversation"
               aria-busy={busy}
-              hidden={mode !== "chat"}
+              hidden={teachMode}
             >
               {!chat.length && (
                 <div className="curriculum-chat-welcome">
                   <span>
                     <GraduationCap size={32} />
                   </span>
-                  <h3>What are we learning this week?</h3>
-                  <p>
+                  <h3>{coachPacket ? "Ready to practice for your test?" : "What are we learning this week?"}</h3>
+                  {coachPacket ? <p>Study the topics in “{coachPacket.title}” with your coach.</p> : <p>
                     I’ll use your course, quarter and shared curriculum to help
                     you understand what’s next.
-                  </p>
+                  </p>}
                   <div className="curriculum-prompts">
-                    {[
+                    {(coachPacket ? [
+                      "Make a study plan from this packet",
+                      "Explain the main concepts in this packet",
+                      "Quiz me on the review packet",
+                    ] : [
                       "Make a study plan for this week",
                       "Explain my current topic step by step",
                       "Quiz me on this week’s learning",
-                    ].map((prompt) => (
+                    ]).map((prompt) => (
                       <button
                         key={prompt}
                         disabled={busy || offline || allowance === 0}
@@ -886,18 +976,18 @@ export default function CurriculumCoach({
               ))}
               {busy && (
                 <p role="status">
-                  Reading your curriculum and building an answer…
+                  {coachPacket ? "Reading your packet and building an answer…" : "Reading your curriculum and building an answer…"}
                 </p>
               )}
             </div>
-            {mode === "chat" && error && (
+            {!teachMode && error && (
               <p className="curriculum-error" role="alert">
-                {error} Your curriculum is still saved; you can retry.
+                {error} Your study materials are still saved; you can retry.
               </p>
             )}
             <form
               className="curriculum-composer"
-              hidden={mode !== "chat"}
+              hidden={teachMode}
               onSubmit={(e) => {
                 e.preventDefault();
                 void ask();
@@ -913,12 +1003,12 @@ export default function CurriculumCoach({
                 onChange={(e) => setQuestion(e.target.value)}
                 maxLength={12000}
                 rows={3}
-                placeholder="We’re in quarter 2, week 3. Help me understand slope…"
+                placeholder={coachPacket ? "Help me practice the topics in this packet…" : "We’re in quarter 2, week 3. Help me understand slope…"}
                 disabled={busy}
               />
               <div>
                 <span className="small muted">
-                  For a lasting pacing change, edit your curriculum above.
+                  {coachPacket ? "The reviewed text is sent to Lernvane AI when you ask." : "For a lasting pacing change, edit your curriculum above."}
                 </span>
                 <button
                   className="primary"

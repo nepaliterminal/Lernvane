@@ -110,6 +110,12 @@ export default function LazyMode({
         {close}
       </header>
 
+      {!plan?.packet && (
+        <button className="text-link" onClick={() => go("Curriculum coach")}>
+          Add a review packet <ArrowRight size={14} aria-hidden="true" />
+        </button>
+      )}
+
       {!plan &&
         (s.subjects.length ? (
           <form
@@ -170,8 +176,9 @@ export default function LazyMode({
         <div className="lazy-body">
           <section aria-label="What’s on the test">
             <h3>
-              <Target size={16} aria-hidden="true" /> Probably on the test
+              <Target size={16} aria-hidden="true" /> {plan.packet ? "From your review packet" : "Probably on the test"}
             </h3>
+            {plan.packet && <p className="small muted">{plan.packet.title}</p>}
             {plan.topics.length ? (
               <ol className="lazy-topics">
                 {plan.topics.map((topic) => (
@@ -200,6 +207,12 @@ export default function LazyMode({
                   <span className="tag sage">{step.minutes} min</span>
                   <div>
                     <strong>{step.title}</strong>
+                    {step.kind === "packet" && plan.packet && (
+                      <details>
+                        <summary>Show review packet text</summary>
+                        <p className="lazy-packet-text">{plan.packet.text}</p>
+                      </details>
+                    )}
                     {step.items.length > 0 && (
                       <ul>
                         {step.items.map((item, i) => (

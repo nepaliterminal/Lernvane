@@ -11,7 +11,7 @@ import React, {
 import { createRoot } from "react-dom/client";
 import AnswerMarkdown from "./AnswerMarkdown";
 import BrandMark from "./BrandMark";
-import { NextTestData } from "./NextTestForecast";
+import { workspacePackets } from "./reviewPacket";
 import {
   ArrowUpRight,
   ArrowRight,
@@ -1004,6 +1004,13 @@ function App() {
     "AI studio": <Studio />,
     "Class pacing": <ClassPacing user={billingUser} signIn={signIn} authBusy={authBusy} quizzes={s.quizzes} demoBattle={demo ? demoBattle() : undefined} />,
     "Curriculum coach": <CurriculumCoach key={key} profile={s.curriculum}
+      packets={workspacePackets(s.reviewPackets, s.subjects)} subjects={s.subjects} mistakes={s.mistakes}
+      savePacket={packet => set(old => ({
+        ...old,
+        reviewPackets: [...workspacePackets(old.reviewPackets, old.subjects).filter(p => p.id !== packet.id), packet],
+      }))}
+      removePacket={id => set(old => ({ ...old, reviewPackets: old.reviewPackets?.filter(p => p.id !== id) }))}
+      openSubjects={() => go("Subjects")}
       save={curriculum => { set(old => ({ ...old, curriculum })); notify("Curriculum saved. Your coach will use this context."); }}
       runAI={runAI} allowance={remainingAI("curriculum-coach")} offline={settings.provider === "offline"}
       offlineHint={demo ? "Create a free account to chat with the coach." : undefined}
@@ -1454,13 +1461,7 @@ function App() {
                 </span>
               </div>
             )}
-            {page === "Curriculum coach" ? (
-              <NextTestData.Provider value={s}>
-                {views[page]}
-              </NextTestData.Provider>
-            ) : (
-              page !== "Focus" && (views[page] || views.Overview)
-            )}
+            {page !== "Focus" && (views[page] || views.Overview)}
             <div hidden={page !== "Focus"}>
               <Focus key={key} />
             </div>
@@ -2171,12 +2172,13 @@ function Subjects() {
                     confirm(
                       "Delete " +
                         x.name +
-                        " and its notes, cards, quizzes, grades, assignments and progress?",
+                        " and its notes, cards, quizzes, grades, assignments, review packets and progress?",
                     )
                   )
                     set((old) => ({
                       ...old,
                       subjects: old.subjects.filter((a) => a.id !== x.id),
+                      reviewPackets: old.reviewPackets?.filter((p) => p.subject !== x.id),
                       notes: old.notes.filter((a) => a.subject !== x.id),
                       cards: old.cards.filter((a) => a.subject !== x.id),
                       quizzes: old.quizzes.filter((a) => a.subject !== x.id),

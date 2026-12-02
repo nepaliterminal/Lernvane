@@ -1,0 +1,419 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { ArrowRight, FileText, Plus, Upload } from "lucide-react";
+import type { Subject } from "./model";
+import { uid } from "./model";
+import { chapterError, maxPages } from "./max/chapter-scan/limits";
+import {
+  packetLimit,
+  packetTextLimit,
+  packetTitleLimit,
+  packetTopicLimit,
+  validReviewPacket,
+} from "./review-packet-schema.js";
+import {
+  matchingPacket,
+  packetTopics,
+  suggestPacketTopics,
+} from "./reviewPacket";
+import type { ReviewPacket } from "./reviewPacket";
+import "./review-packets.css";
+
+type PacketProps = {
+  packets: ReviewPacket[];
+  subjects: Subject[];
+  defaultSubject?: string | null;
+  today: string;
+  save: (packet: ReviewPacket) => void;
+  remove: (id: string) => void;
+  openSubjects: () => void;
+};
+
+export default function ReviewPackets({
+  packets,
+  subjects,
+  defaultSubject,
+  today,
+  save,
+  remove,
+  openSubjects,
+}: PacketProps) {
+  const heading = useId();
+  const [draft, setDraft] = useState<ReviewPacket>();
+  const [saved, setSaved] = useState("");
+  const [removing, setRemoving] = useState("");
+  const sorted = [...packets].sort(
+    (a, b) =>
+      Number(a.testDate < today) - Number(b.testDate < today) ||
+      a.testDate.localeCompare(b.testDate),
+  );
+
+  return (
+    <section className="panel review-packets" aria-labelledby={heading}>
+      <div className="section-head">
+        <h2 id={heading}>
+          <FileText size={19} aria-hidden="true" /> Review packets
+        </h2>
+        {!draft && !!subjects.length && (
+          <button
+            type="button"
+            disabled={packets.length >= packetLimit}
+            onClick={() => {
+              const subject =
+                subjects.find((s) => s.id === defaultSubject) ?? subjects[0];
+              setSaved("");
+              setRemoving("");
+              setDraft({
+                id: uid(),
+                subject: subject.id,
+                testDate: subject.exam >= today ? subject.exam : "",
+                title: "",
+                text: "",
+                topics: [],
+              });
+            }}
+          >
+            <Plus size={16} aria-hidden="true" /> Add review packet
+          </button>
+        )}
+      </div>
+      <p className="muted">
+        Add your teacher’s review packet to ground the coach, next-test forecast
+        and Lazy mode.
+      </p>
+      {!subjects.length && (
+        <button type="button" onClick={openSubjects}>
+          Add a subject first <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      )}
+      {packets.length >= packetLimit && (
+        <p className="small muted">Remove an old packet to add another.</p>
+      )}
+      {saved && <p role="status">{saved}</p>}
+      {draft && (
+        <PacketEditor
+          key={draft.id}
+          draft={draft}
+          packets={packets}
+          subjects={subjects}
+          save={(packet) => {
+            save(packet);
+            setSaved(
+              `Saved “${packet.title}”. Use it in the forecast or select it in the coach.`,
+            );
+            setDraft(undefined);
+          }}
+          cancel={() => setDraft(undefined)}
+        />
+      )}
+      {!!sorted.length && !draft && (
+        <ul className="review-packet-list">
+          {sorted.map((packet) => (
+            <li key={packet.id}>
+              <div>
+                <strong>{packet.title}</strong>
+                <p className="small muted">
+                  {subjects.find((s) => s.id === packet.subject)?.name} ·{" "}
+                  <time dateTime={packet.testDate}>{packet.testDate}</time>
+                  {packet.testDate < today ? " · Past test" : ""}
+                </p>
+              </div>
+              <div className="row">
+                {removing === packet.id ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        remove(packet.id);
+                        setRemoving("");
+                        setSaved(`Removed “${packet.title}”.`);
+                      }}
+                    >
+                      Confirm removal
+                    </button>
+                    <button type="button" onClick={() => setRemoving("")}>
+                      Keep packet
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      aria-label={`Edit ${packet.title}`}
+                      onClick={() => {
+                        setSaved("");
+                        setRemoving("");
+                        setDraft(packet);
+                      }}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${packet.title}`}
+                      onClick={() => setRemoving(packet.id)}
+                    >
+                      Remove
+                    </button>
+                  </>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function PacketEditor({
+  draft,
+  packets,
+  subjects,
+  save,
+  cancel,
+}: Pick<PacketProps, "packets" | "subjects" | "save"> & {
+  draft: ReviewPacket;
+  cancel: () => void;
+}) {
+  const [title, setTitle] = useState(draft.title);
+  const [subject, setSubject] = useState(draft.subject);
+  const [testDate, setTestDate] = useState(draft.testDate);
+  const [text, setText] = useState(draft.text);
+  const [topics, setTopics] = useState(draft.topics.join("\n"));
+  const [files, setFiles] = useState<File[]>([]);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const active = useRef<AbortController>();
+  useEffect(() => () => active.current?.abort(), []);
+
+  async function read() {
+    if (active.current || !files.length) return;
+    const ctl = new AbortController();
+    active.current = ctl;
+    setError("");
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const stop = () => {
+      clearTimeout(timeout);
+      if (active.current === ctl) active.current = undefined;
+    };
+    ctl.signal.addEventListener("abort", stop, { once: true });
+    const progress = (message: string) => {
+      if (ctl.signal.aborted) return;
+      setStatus(message);
+      clearTimeout(timeout);
+      timeout = setTimeout(() => {
+        ctl.abort();
+        setStatus("");
+        setError("A page took too long. Try a clearer scan or a smaller PDF.");
+      }, 120000);
+    };
+    progress("Opening review packet…");
+    try {
+      const { scanChapter } = await import("./max/chapter-scan/scan");
+      const result = await scanChapter(
+        files,
+        ctl.signal,
+        progress,
+        packetTextLimit,
+      );
+      if (ctl.signal.aborted) return;
+      setText(result);
+      setTopics(suggestPacketTopics(result).join("\n"));
+      if (!title.trim())
+        setTitle(
+          files[0].name.replace(/\.[^.]+$/, "").slice(0, packetTitleLimit),
+        );
+      setStatus("Text read. Check the text and topics before saving.");
+    } catch (e) {
+      if (!ctl.signal.aborted) {
+        setError(
+          e instanceof Error ? e.message : "Could not read this packet.",
+        );
+        setStatus("");
+      }
+    } finally {
+      ctl.signal.removeEventListener("abort", stop);
+      stop();
+    }
+  }
+
+  const onScan = !!active.current;
+  const cleanedTopics = packetTopics(topics);
+  return (
+    <form
+      className="review-packet-editor"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (active.current) return;
+        const packet = {
+          ...draft,
+          title: title.trim(),
+          subject,
+          testDate,
+          text: text.trim(),
+          topics: cleanedTopics,
+        };
+        if (!validReviewPacket(packet)) {
+          setError(
+            `Enter a title, test date, packet text and 1–${packetTopicLimit} topics (${packetTitleLimit} characters each).`,
+          );
+          return;
+        }
+        const existing = matchingPacket(packets, subject, testDate);
+        if (existing && existing.id !== packet.id) {
+          setError(
+            "There’s already a packet for this subject and date. Edit it or choose another date.",
+          );
+          return;
+        }
+        save(packet);
+      }}
+    >
+      <div className="review-packet-fields">
+        <label className="field">
+          Packet title
+          <input
+            required
+            value={title}
+            maxLength={packetTitleLimit}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          Subject
+          <select
+            value={subject}
+            required
+            onChange={(e) => setSubject(e.target.value)}
+          >
+            {subjects.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          Test date
+          <input
+            type="date"
+            required
+            value={testDate}
+            onChange={(e) => setTestDate(e.target.value)}
+          />
+        </label>
+      </div>
+      <p className="small muted">
+        Choose one PDF or up to {maxPages} JPEG, PNG or WebP page photos, or
+        paste text below. Printed English reads best. Files stay on this device;
+        saved text is shared when you ask the coach to use it and is included in
+        workspace backups.
+      </p>
+      <label className="field">
+        Packet files
+        <input
+          type="file"
+          multiple
+          accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
+          disabled={onScan}
+          onChange={(e) => {
+            const chosen = Array.from(e.currentTarget.files ?? []);
+            const issue = chosen.length ? chapterError(chosen) : "";
+            e.currentTarget.value = "";
+            setFiles(issue ? [] : chosen);
+            setError(issue);
+            setStatus("");
+          }}
+        />
+      </label>
+      {!!files.length && (
+        <ol
+          className="review-packet-pages"
+          aria-label="Selected files in reading order"
+        >
+          {files.map((file, i) => (
+            <li key={i}>
+              {file.name}
+              {i > 0 && (
+                <button
+                  type="button"
+                  disabled={onScan}
+                  aria-label={`Move page ${i + 1} earlier`}
+                  onClick={() => {
+                    const next = [...files];
+                    [next[i - 1], next[i]] = [next[i], next[i - 1]];
+                    setFiles(next);
+                  }}
+                >
+                  Move up
+                </button>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="row">
+        <button
+          type="button"
+          disabled={!files.length || onScan}
+          onClick={read}
+        >
+          <Upload size={16} aria-hidden="true" />{" "}
+          {text.trim() ? "Read files and replace text" : "Read packet"}
+        </button>
+        {onScan && (
+          <button
+            type="button"
+            onClick={() => {
+              active.current?.abort();
+              setStatus("Reading canceled.");
+            }}
+          >
+            Cancel reading
+          </button>
+        )}
+      </div>
+      <div role="status">{status}</div>
+      <label className="field">
+        Packet text
+        <textarea
+          required
+          rows={8}
+          maxLength={packetTextLimit}
+          value={text}
+          disabled={onScan}
+          placeholder="Review the extracted text or paste the packet here."
+          onChange={(e) => setText(e.target.value)}
+        />
+      </label>
+      <label className="field">
+        Test topics (one per line, up to {packetTopicLimit})
+        <textarea
+          required
+          rows={4}
+          value={topics}
+          disabled={onScan}
+          maxLength={packetTopicLimit * (packetTitleLimit + 1)}
+          onChange={(e) => setTopics(e.target.value)}
+        />
+        <span className="small muted">
+          Check the suggestions or enter short topics of your own. These drive
+          the offline study plans.
+        </span>
+      </label>
+      {error && (
+        <p className="curriculum-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="row">
+        <button className="primary" type="submit" disabled={onScan}>
+          Save review packet
+        </button>
+        <button type="button" onClick={cancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
