@@ -16,10 +16,26 @@ const key = (text: string) => text.trim().toLowerCase();
 function resolveChoice({ options, answer }: Practice) {
   if (!options?.length || !answer?.trim()) return;
   const text = answer.trim();
-  return (
-    options.find((choice) => choice.trim() === text) ??
-    options.find((choice) => key(choice) === key(text))
+  const labels = options.map((choice) =>
+    /^\(?([a-z])[.):](?:\s+(.*))?$/i.exec(choice.trim()),
   );
+  if (labels.every((label) => label !== null)) {
+    options = labels.map((label) => label[2]?.trim() ?? "");
+    const letter = /^\(?([a-z])\)?\.?$/i.exec(text);
+    if (letter) {
+      const matches = options.filter(
+        (_, i) => key(labels[i][1]) === key(letter[1]),
+      );
+      if (matches.length)
+        return matches.length === 1 && matches[0]
+          ? { answer: matches[0], options }
+          : undefined;
+    }
+  }
+  const exact = options.find((choice) => choice.trim() === text);
+  if (exact !== undefined) return { answer: exact, options };
+  const matches = options.filter((choice) => key(choice) === key(text));
+  if (matches.length === 1) return { answer: matches[0], options };
 }
 
 export function handsFreeStages(
@@ -88,8 +104,8 @@ export function handsFreeStages(
       return {
         ...item,
         savedAnswer: item.answer,
-        answer: choice ?? item.answer,
-        options: choice === undefined ? undefined : item.options,
+        answer: choice?.answer ?? item.answer,
+        options: choice?.options,
       };
     });
   const concept = ({ prompt, answer }: Practice) =>
