@@ -13,7 +13,7 @@ import {
 const origin = "https://study.example";
 const env = {
   VITE_FIREBASE_PROJECT_ID: "test-project",
-  CRAMLY_SITE_PASSWORD: "test-only-visitor-password",
+  CRAMLY_ADMIN_PASSWORD: "test-only-owner-password",
   CRAMLY_SESSION_SECRET: "test-only-signing-key-not-for-deployment-12345",
 };
 const post = (path, token, headers = {}, body) =>
