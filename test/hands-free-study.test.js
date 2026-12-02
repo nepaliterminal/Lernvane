@@ -318,6 +318,33 @@ test("resolves typed answer letters and case differences before reading imported
   }
 });
 
+test("keeps options when a saved quiz answer includes the full printed choice", () => {
+  const quizzes = [
+    {
+      subject: "bio",
+      questions: [
+        {
+          prompt: "What is the final electron acceptor?",
+          options: ["A) Water", "B) Oxygen"],
+          answer: 1,
+          topic: "Respiration",
+        },
+      ],
+    },
+  ];
+  const stages = handsFreeStages(lazyPlan(workspace, today), quizzes);
+  assert.deepEqual(
+    stages.filter(({ kind }) => kind === "question" || kind === "answer"),
+    [
+      {
+        kind: "question",
+        text: "What is the final electron acceptor? A: Water. B: Oxygen",
+      },
+      { kind: "answer", text: "The answer is: Oxygen" },
+    ],
+  );
+});
+
 test("uses stored printed labels when OCR misses a choice and does not guess for unlabeled imports", () => {
   const [item] = parseGradedTest(
     `1. ${cells.prompt}\nA. Membrane\nC. Nucleus\nD. Ribosome`,

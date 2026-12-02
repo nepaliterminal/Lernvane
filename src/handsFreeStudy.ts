@@ -16,15 +16,23 @@ const key = (text: string) => text.trim().toLowerCase();
 function resolveChoice({ options, answer }: Practice) {
   if (!options?.length || !answer?.trim()) return;
   const text = answer.trim();
+  const fullMatch = options.findIndex((choice) => choice.trim() === text);
   const labels = options.map((choice) =>
     /^\(?([a-z])[.):](?:\s+(.*))?$/i.exec(choice.trim()),
   );
-  if (labels.every((label) => label !== null)) {
-    options = labels.map((label) => label[2]?.trim() ?? "");
+  const labeledOptions = labels.every((label) => label !== null)
+    ? labels
+    : null;
+  options = labeledOptions?.map((label) => label[2]?.trim() ?? "") ?? options;
+  if (fullMatch !== -1)
+    return options[fullMatch]
+      ? { answer: options[fullMatch], options }
+      : undefined;
+  if (labeledOptions) {
     const letter = /^\(?([a-z])\)?\.?$/i.exec(text);
     if (letter) {
       const matches = options.filter(
-        (_, i) => key(labels[i][1]) === key(letter[1]),
+        (_, i) => key(labeledOptions[i][1]) === key(letter[1]),
       );
       if (matches.length)
         return matches.length === 1 && matches[0]
