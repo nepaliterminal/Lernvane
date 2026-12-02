@@ -214,4 +214,5 @@ async function open() {
 }
 
 render();
+window.addEventListener("hashchange", () => location.reload());
 void open();
