@@ -1,6 +1,7 @@
 import { validCurriculum } from "./curriculum-schema.js";
 import { isCardDue } from "./learning.js";
 import { forecastSubject, nextTestForecast } from "./nextTestForecast.ts";
+import { matchingPacket, workspacePackets } from "./reviewPacket.ts";
 import type { State } from "./model.ts";
 
 export const LAZY_MINUTES = 10;
@@ -8,6 +9,7 @@ export const LAZY_MINUTES = 10;
 type LazyState = Pick<
   State,
   | "curriculum"
+  | "reviewPackets"
   | "subjects"
   | "assignments"
   | "mistakes"
@@ -25,7 +27,7 @@ export type LazyTest = {
 };
 export type LazyTopic = { title: string; why: string };
 export type LazyStep = {
-  kind: "mistakes" | "cards" | "topic";
+  kind: "mistakes" | "cards" | "topic" | "packet";
   title: string;
   minutes: number;
   items: { prompt: string; answer: string; options?: string[] }[];
@@ -66,6 +68,13 @@ export function nextLazyTest(state: LazyState, today: string): LazyTest | null {
       subjectName: subject.name,
       title: `${subject.name} test`,
       date: subject.exam,
+      exact: false,
+    })),
+    ...workspacePackets(state.reviewPackets, state.subjects).map((packet) => ({
+      subject: packet.subject,
+      subjectName: name(packet.subject),
+      title: `${name(packet.subject)} test`,
+      date: packet.testDate,
       exact: false,
     })),
   ]
@@ -146,6 +155,31 @@ function likelyTopics(state: LazyState, test: LazyTest, today: string) {
 export function lazyPlan(state: LazyState, today: string) {
   const test = nextLazyTest(state, today);
   if (!test) return null;
+  const packet = matchingPacket(
+    workspacePackets(state.reviewPackets, state.subjects),
+    test.subject,
+    test.date,
+  );
+  if (packet) {
+    const coverage = nextTestForecast({
+      packet,
+      subject: test.subject,
+      today,
+      testDate: test.date,
+      mistakes: state.mistakes,
+    }).topics;
+    const topics = coverage.slice(0, 3).map(({ title, mistakeCount }) => ({
+      title,
+      why: mistakeCount
+        ? `In your review packet · ${mistakeCount} open mistake${mistakeCount === 1 ? "" : "s"}`
+        : "In your review packet",
+    }));
+    const steps: LazyStep[] = [
+      { kind: "topic", title: `Recall the key ideas for “${topics[0].title}” without looking`, minutes: 3, items: [] },
+      { kind: "packet", title: "Try a matching packet question, then check your work", minutes: LAZY_MINUTES - 3, items: [] },
+    ];
+    return { test, topics, steps, packet };
+  }
   const topics = likelyTopics(state, test, today);
   const mistakes = state.mistakes
     .filter((mistake) => !mistake.resolved && mistake.subject === test.subject)
@@ -201,5 +235,5 @@ export function lazyPlan(state: LazyState, today: string) {
     items: [],
     noteId: note?.id,
   });
-  return { test, topics, steps };
+  return { test, topics, steps, packet };
 }

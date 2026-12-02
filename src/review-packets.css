@@ -1,0 +1,51 @@
+.review-packets h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.review-packet-editor,
+.review-packet-list {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 1rem;
+}
+
+.review-packet-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+}
+
+.review-packet-list {
+  list-style: none;
+  padding: 0;
+}
+
+.review-packet-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+
+.review-packet-list p,
+.review-packet-editor p {
+  margin: 0;
+}
+
+.review-packet-list li,
+.review-packet-pages li {
+  overflow-wrap: anywhere;
+}
+
+.review-packet-pages {
+  margin: 0;
+}
+
+.review-packet-pages button {
+  margin: 0.2rem 0.5rem;
+}

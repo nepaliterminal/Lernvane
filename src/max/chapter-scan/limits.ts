@@ -26,6 +26,7 @@ export async function collectPages(
   count: number,
   read: (page: number) => Promise<string>,
   signal: AbortSignal,
+  characters = photoLimit,
 ) {
   if (count < 1 || count > maxPages)
     throw Error("Split this chapter into batches of up to 50 pages.");
@@ -41,9 +42,9 @@ export async function collectPages(
           ". Remove a blank page or retry with a clearer scan.",
       );
     body += (body ? "\n\n" : "") + text;
-    if (body.length > photoLimit)
+    if (body.length > characters)
       throw Error(
-        "This chapter exceeds 60,000 characters. Split it into smaller batches.",
+        `This scan exceeds ${characters.toLocaleString("en-US")} characters. Split it into smaller batches.`,
       );
   }
   return body;

@@ -1,6 +1,7 @@
 import { curriculumPeriod, unitPeriodLabel } from "./curriculum.ts";
 import type { CurriculumProfile, CurriculumUnit } from "./curriculum.ts";
 import type { Mistake, Subject } from "./model.ts";
+import type { ReviewPacket } from "./reviewPacket.ts";
 
 // Bank entries are stored in the order they were added, without timestamps.
 type BankEntry = Pick<
@@ -81,7 +82,7 @@ export function forecastSubject(
 function mistakeWeights(
   mistakes: readonly BankEntry[],
   subject: string | null,
-  units: CurriculumUnit[],
+  units: Pick<CurriculumUnit, "id" | "title" | "detail">[],
 ) {
   const candidates = units.map((unit) => ({
     id: unit.id,
@@ -142,12 +143,14 @@ export function nextTestForecast({
   subject = null,
   today,
   testDate,
+  packet,
 }: {
-  profile: CurriculumProfile;
+  profile?: CurriculumProfile;
   mistakes: readonly BankEntry[];
   subject?: string | null;
   today: string;
   testDate: string;
+  packet?: ReviewPacket;
 }) {
   const start = calendarDay(today);
   const test = calendarDay(testDate);
@@ -161,6 +164,28 @@ export function nextTestForecast({
     return empty("Choose a test date of today or later.");
 
   const leadDays = (test - start) / DAY;
+  if (packet && packet.testDate === testDate && packet.subject === subject && packet.topics.length) {
+    const coverage = packet.topics.map((title, index) => ({
+      id: `${packet.id}/${index}`,
+      title,
+      detail: "",
+    }));
+    const weakness = mistakeWeights(mistakes, subject, coverage);
+    const topics = coverage.map(({ id, title }) => {
+      const bank = weakness.get(id);
+      return {
+        id,
+        title,
+        pacing: "In your review packet",
+        mistakeCount: bank?.count ?? 0,
+        weight: 4 * (bank?.count ?? 0) + (bank?.recency ?? 0),
+      };
+    }).sort((a, b) => b.weight - a.weight);
+    return forecastPlan(start, leadDays, topics);
+  }
+  if (!profile)
+    return empty("No review packet matches this subject and date. Add one or set up your curriculum to build a forecast.");
+
   const zeroBasedWeek = (period: { quarter: number; week: number }) =>
     (period.quarter - 1) * profile.weeksPerQuarter + period.week - 1;
   const now = curriculumPeriod(profile, today);
@@ -240,6 +265,10 @@ export function nextTestForecast({
     })
     .sort((a, b) => b.weight - a.weight);
 
+  return forecastPlan(start, leadDays, topics);
+}
+
+function forecastPlan(start: number, leadDays: number, topics: Topic[]) {
   const visits = new Map<string, number>();
   const sessionCount = Math.max(1, Math.min(leadDays, PREP_DAYS));
   const days = Array.from({ length: sessionCount }, (_, i) => {

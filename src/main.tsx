@@ -11,7 +11,7 @@ import React, {
 import { createRoot } from "react-dom/client";
 import AnswerMarkdown from "./AnswerMarkdown";
 import BrandMark from "./BrandMark";
-import { NextTestData } from "./NextTestForecast";
+import { upsertReviewPacket, workspacePackets } from "./reviewPacket";
 import {
   ArrowUpRight,
   ArrowRight,
@@ -982,6 +982,22 @@ function App() {
     setDestination(undefined);
     notify("Backup restored.");
   }
+  function updateReviewPackets(update: (current: State) => { state: State } | { error: string }) {
+    if (workspace.current !== identity) return "This workspace changed. Reopen the packet to continue.";
+    const saved = "unsavedBase" in identity ? null : readJSON(key, null);
+    const current = validState(saved) ? saved : s;
+    const result = update(current);
+    if ("error" in result) {
+      if (current !== s) rawSet(current);
+      return result.error;
+    }
+    const outcome = saveWorkspace({ ...identity }, result.state);
+    if (outcome !== "saved")
+      return "Could not save this change to the workspace. Check your storage and try again.";
+    delete identity.unsavedBase;
+    rawSet(result.state);
+    return undefined;
+  }
   const maxProps = max && billingUser ? {s, set, restoreBackup, subject, settings, runAI, makeSet, notify, go, toolExit, user: billingUser} : null;
   const views: Record<string, React.ReactNode> = {
     "Max desk": maxProps ? <MaxDesk {...maxProps} /> : <button onClick={() => go("Plans")}>Explore Lernvane Max</button>,
@@ -1004,6 +1020,10 @@ function App() {
     "AI studio": <Studio />,
     "Class pacing": <ClassPacing user={billingUser} signIn={signIn} authBusy={authBusy} quizzes={s.quizzes} demoBattle={demo ? demoBattle() : undefined} />,
     "Curriculum coach": <CurriculumCoach key={key} profile={s.curriculum}
+      packets={workspacePackets(s.reviewPackets, s.subjects)} subjects={s.subjects} mistakes={s.mistakes}
+      savePacket={packet => updateReviewPackets(old => upsertReviewPacket(old, packet))}
+      removePacket={id => updateReviewPackets(old => ({ state: { ...old, reviewPackets: old.reviewPackets?.filter(p => p.id !== id) } }))}
+      openSubjects={() => go("Subjects")}
       save={curriculum => { set(old => ({ ...old, curriculum })); notify("Curriculum saved. Your coach will use this context."); }}
       runAI={runAI} allowance={remainingAI("curriculum-coach")} offline={settings.provider === "offline"}
       offlineHint={demo ? "Create a free account to chat with the coach." : undefined}
@@ -1454,13 +1474,7 @@ function App() {
                 </span>
               </div>
             )}
-            {page === "Curriculum coach" ? (
-              <NextTestData.Provider value={s}>
-                {views[page]}
-              </NextTestData.Provider>
-            ) : (
-              page !== "Focus" && (views[page] || views.Overview)
-            )}
+            {page !== "Focus" && (views[page] || views.Overview)}
             <div hidden={page !== "Focus"}>
               <Focus key={key} />
             </div>
@@ -2171,12 +2185,13 @@ function Subjects() {
                     confirm(
                       "Delete " +
                         x.name +
-                        " and its notes, cards, quizzes, grades, assignments and progress?",
+                        " and its notes, cards, quizzes, grades, assignments, review packets and progress?",
                     )
                   )
                     set((old) => ({
                       ...old,
                       subjects: old.subjects.filter((a) => a.id !== x.id),
+                      reviewPackets: old.reviewPackets?.filter((p) => p.subject !== x.id),
                       notes: old.notes.filter((a) => a.subject !== x.id),
                       cards: old.cards.filter((a) => a.subject !== x.id),
                       quizzes: old.quizzes.filter((a) => a.subject !== x.id),

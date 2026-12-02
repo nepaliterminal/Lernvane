@@ -19,7 +19,8 @@ const button = (app, text) =>
 async function loadCoach(t) {
   const vite = await createServer({
     appType: "custom",
-    server: { middlewareMode: true, hmr: false, watch: null },
+    server: { middlewareMode: true, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
   });
   t.after(() => vite.close());
   const { default: CurriculumCoach } = await vite.ssrLoadModule(
@@ -42,6 +43,9 @@ test("teach-it-back reviews the current topic and keeps the draft when revising 
   const requests = [];
   const props = {
     profile,
+    subjects: [],
+    mistakes: [],
+    packets: [],
     allowance: 2,
     offline: false,
     runAI: async (...args) => {
@@ -137,6 +141,9 @@ test("canceling curriculum edits preserves teach-it-back work, while a new topic
   const render = (currentTopic) =>
     React.createElement(CurriculumCoach, {
       profile: { ...profile, currentTopic },
+      subjects: [],
+      mistakes: [],
+      packets: [],
       allowance: 2,
       offline: false,
       runAI: async () => feedback,

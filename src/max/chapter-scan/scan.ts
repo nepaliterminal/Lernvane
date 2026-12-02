@@ -8,6 +8,7 @@ export async function scanChapter(
   files: File[],
   signal: AbortSignal,
   progress: (text: string) => void,
+  characters?: number,
 ) {
   const error = chapterError(files);
   if (error) throw Error(error);
@@ -58,6 +59,7 @@ export async function scanChapter(
           );
         },
         signal,
+        characters,
       );
     }
 
@@ -94,6 +96,7 @@ export async function scanChapter(
         }
       },
       signal,
+      characters,
     );
   } finally {
     signal.removeEventListener("abort", dispose);
