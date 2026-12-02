@@ -63,6 +63,27 @@ test("reads the next test and packet topics before matching quiz questions and t
   assert.equal(stages.at(-1).kind, "done");
 });
 
+test("keeps shared question stems with different choices but drops reordered duplicates", () => {
+  const quizzes = [
+    {
+      subject: "bio",
+      questions: [
+        cells,
+        { ...cells, options: ["Membrane", "Nucleus"], answer: 1 },
+        { ...cells, options: ["Nucleus", "Ribosome"] },
+      ],
+    },
+  ];
+  const stages = handsFreeStages(lazyPlan(workspace, today), quizzes);
+  assert.deepEqual(
+    stages.filter(({ kind }) => kind === "question").map(({ text }) => text),
+    [
+      "What controls most cell activities? A: Nucleus. B: Membrane",
+      "What controls most cell activities? A: Nucleus. B: Ribosome",
+    ],
+  );
+});
+
 test("uses known Lazy mode answers, or gives a recall prompt for a topics-only packet", () => {
   const state = {
     ...workspace,

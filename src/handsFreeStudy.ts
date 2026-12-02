@@ -68,10 +68,15 @@ export function handsFreeStages(
     ...packetMistakes,
     ...steps.flatMap(({ items }) => items),
   ]
-    .filter(({ prompt, answer }) => {
-      if (!prompt.trim() || !answer?.trim() || seen.has(key(prompt)))
-        return false;
-      seen.add(key(prompt));
+    .filter(({ prompt, options, answer }) => {
+      if (!prompt.trim() || !answer?.trim()) return false;
+      const identity = JSON.stringify([
+        key(prompt),
+        answer.trim(),
+        (options ?? []).map((choice) => choice.trim()).sort(),
+      ]);
+      if (seen.has(identity)) return false;
+      seen.add(identity);
       return true;
     })
     .slice(0, 5);
