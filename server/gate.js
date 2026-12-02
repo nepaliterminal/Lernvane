@@ -1,5 +1,6 @@
 import { accountEntry, adminEntry } from "./account-entry.js";
 import { homePage } from "./home-page.js";
+import { packetUploadPage } from "./packet-upload-page.js";
 import { randomBytes } from "node:crypto";
 import {
   configuration,
@@ -124,6 +125,15 @@ export async function protect(request, env = process.env) {
       },
     );
   }
+  // A phone gets only the upload UI and a write-only, expiring capability API.
+  if (request.method === "GET" && url.pathname === "/packet-upload")
+    return packetUploadPage();
+  if (
+    (request.method === "GET" && url.pathname === "/workspace/packet-phone.js") ||
+    (request.method === "POST" && url.pathname === "/api/packet-upload")
+  )
+    return null;
+
   // A cross-site return from Stripe does not send the Strict website cookie.
   // This public page exposes no session data; the next navigation is same-site.
   if (url.pathname === "/crams/return" && request.method === "GET") {

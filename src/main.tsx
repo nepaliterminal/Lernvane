@@ -1021,6 +1021,7 @@ function App() {
     "Class pacing": <ClassPacing user={billingUser} signIn={signIn} authBusy={authBusy} quizzes={s.quizzes} demoBattle={demo ? demoBattle() : undefined} />,
     "Curriculum coach": <CurriculumCoach key={key} profile={s.curriculum}
       packets={workspacePackets(s.reviewPackets, s.subjects)} subjects={s.subjects} mistakes={s.mistakes}
+      phoneUser={billingUser ?? undefined}
       savePacket={packet => updateReviewPackets(old => upsertReviewPacket(old, packet))}
       removePacket={id => updateReviewPackets(old => ({ state: { ...old, reviewPackets: old.reviewPackets?.filter(p => p.id !== id) } }))}
       openSubjects={() => go("Subjects")}

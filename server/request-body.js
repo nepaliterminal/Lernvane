@@ -3,6 +3,7 @@ import { BACKUP_REQUEST_BYTES } from "../src/max/cloud-history/snapshot.js";
 import { groupBodyLimit } from "./study-groups.js";
 import { pacingBodyLimit } from "./class-pacing.js";
 import { battleBodyLimit } from "./quiz-battle.js";
+import { packetPageBytes } from "./packet-transfer.js";
 
 const limits = new Map([
   ["/api/ai", aiBodyLimit],
@@ -10,6 +11,7 @@ const limits = new Map([
   ["/api/study-groups", groupBodyLimit],
   ["/api/class-pacing", pacingBodyLimit],
   ["/api/quiz-battle", battleBodyLimit],
+  ["/api/packet-upload", packetPageBytes],
   ["/api/cloud-history", BACKUP_REQUEST_BYTES],
 ]);
 
