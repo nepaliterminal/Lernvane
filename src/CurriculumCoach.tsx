@@ -19,7 +19,7 @@ import AnswerMarkdown from "./AnswerMarkdown";
 import NextTestForecast from "./NextTestForecast";
 import ReviewPackets from "./ReviewPackets";
 import { forecastSubject } from "./nextTestForecast";
-import { packetCoachContext } from "./reviewPacket";
+import { packetCoachContext, sameReviewPacket } from "./reviewPacket";
 import type { ReviewPacket } from "./reviewPacket";
 import type { State } from "./model";
 import {
@@ -124,7 +124,7 @@ export default function CurriculumCoach({
   const coachPacket = packetId === undefined
     ? defaultPacket ?? (p ? undefined : packets[0])
     : packets.find((packet) => packet.id === packetId) ?? (p ? undefined : defaultPacket ?? packets[0]);
-  const chat = conversation.packet === coachPacket ? conversation.messages : [];
+  const chat = sameReviewPacket(conversation.packet, coachPacket) ? conversation.messages : [];
   const setChat = (messages: Message[]) => setConversation({ packet: coachPacket, messages });
   const showEditor = editing || (!p && !coachPacket);
   const teachMode = !!p && mode === "teach";

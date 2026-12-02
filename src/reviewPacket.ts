@@ -15,6 +15,21 @@ export type ReviewPacket = {
   topics: string[];
 };
 
+export function sameReviewPacket(a?: ReviewPacket, b?: ReviewPacket) {
+  return (
+    a === b ||
+    (!!a &&
+      !!b &&
+      a.id === b.id &&
+      a.subject === b.subject &&
+      a.testDate === b.testDate &&
+      a.title === b.title &&
+      a.text === b.text &&
+      a.topics.length === b.topics.length &&
+      a.topics.every((topic, i) => topic === b.topics[i]))
+  );
+}
+
 export function workspacePackets(
   packets: readonly ReviewPacket[] | undefined,
   subjects: readonly Pick<Subject, "id">[],

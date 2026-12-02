@@ -269,17 +269,24 @@ test("PDF and ordered photo selections reach the packet editor; confirmed text g
   );
   const requests = [];
   let saved;
+  const other = {
+    ...packet,
+    id: "other",
+    subject: science.id,
+    title: "Unrelated packet",
+  };
   function App() {
-    const [packets, setPackets] = useState([]);
+    const [packets, setPackets] = useState([other]);
     return React.createElement(CurriculumCoach, {
-      subjects: [math],
+      subjects: [math, science],
       mistakes: [],
       packets,
       savePacket(value) {
         saved = value;
-        setPackets([value]);
+        setPackets([other, value]);
       },
-      removePacket: () => setPackets([]),
+      removePacket: (id) =>
+        setPackets((old) => structuredClone(old.filter((p) => p.id !== id))),
       allowance: 2,
       offline: false,
       sessionTitles: [],
@@ -383,7 +390,14 @@ test("PDF and ordered photo selections reach the packet editor; confirmed text g
     packet.text,
   );
   assert.equal(requests[0][2], "Quiz me");
-  act(() => button("Remove").props.onClick());
+  const chooseRemoval = (title) =>
+    act(() =>
+      app.root.findByProps({ "aria-label": `Remove ${title}` }).props.onClick(),
+    );
+  chooseRemoval(other.title);
+  act(() => button("Confirm removal").props.onClick());
+  assert.match(JSON.stringify(app.toJSON()), /Let’s review fractions/);
+  chooseRemoval(packet.title);
   act(() => button("Confirm removal").props.onClick());
   assert.equal(
     app.root
