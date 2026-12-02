@@ -8,6 +8,7 @@ import {
 import type { lazyPlan } from "./lazyMode";
 import type { Quiz } from "./model";
 import { readAloud } from "./max/tutors/speech";
+import { studyUnits } from "./study-library/units";
 import "./hands-free-study.css";
 
 export default function HandsFreeStudy({
@@ -31,7 +32,7 @@ export default function HandsFreeStudy({
   function start() {
     player.current?.stop();
     player.current = startHandsFree(
-      handsFreeStages(plan, quizzes),
+      handsFreeStages(plan, quizzes, { readingUnits: studyUnits }),
       (text, finish) =>
         readAloud(
           text,

@@ -84,6 +84,42 @@ test("uses known Lazy mode answers, or gives a recall prompt for a topics-only p
   );
 });
 
+test("reads a Study Library passage before a saved mistake that depends on it", () => {
+  const reading = {
+    prompt:
+      "Which revision preserves the most information both accounts allow?",
+    options: [
+      "Nine students switched because of sunshine.",
+      "After the racks opened, Friday’s count exceeded Monday’s by nine.",
+      "The same twelve students rode both days.",
+    ],
+    answer: 1,
+  };
+  const passage =
+    "On Monday, 12 students biked to school. New bike racks opened Tuesday. On Friday, 21 students biked.";
+  const state = {
+    ...workspace,
+    reviewPackets: [],
+    mistakes: [
+      {
+        subject: "bio",
+        resolved: false,
+        question: reading.prompt,
+        options: reading.options,
+        answer: reading.options[reading.answer],
+      },
+    ],
+  };
+  const stages = handsFreeStages(lazyPlan(state, today), [], {
+    readingUnits: [{ subject: "ELA", example: passage, questions: [reading] }],
+  });
+  assert.ok(
+    stages
+      .find(({ kind }) => kind === "question")
+      .text.startsWith(`Passage: ${passage} Question: ${reading.prompt}`),
+  );
+});
+
 function playback(stages) {
   const reads = [];
   const statuses = [];

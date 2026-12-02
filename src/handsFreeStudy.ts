@@ -1,5 +1,6 @@
 import type { lazyPlan } from "./lazyMode.ts";
 import type { Quiz } from "./model.ts";
+import type { StudyUnit } from "./study-library/units.ts";
 
 type Practice = { prompt: string; options?: string[]; answer: string };
 type Stage =
@@ -15,6 +16,7 @@ const key = (text: string) => text.trim().toLowerCase();
 export function handsFreeStages(
   plan: NonNullable<ReturnType<typeof lazyPlan>>,
   quizzes: readonly Quiz[],
+  { readingUnits = [] }: { readingUnits?: readonly StudyUnit[] } = {},
 ): Stage[] {
   const { test, topics, steps, packet } = plan;
   const when =
@@ -57,6 +59,21 @@ export function handsFreeStages(
     },
   ];
   function addQuestion({ prompt, options, answer }: Practice) {
+    const passage =
+      options &&
+      readingUnits.find(
+        (unit) =>
+          unit.subject === "ELA" &&
+          unit.questions.some(
+            (question) =>
+              question.prompt === prompt &&
+              question.options[question.answer] === answer &&
+              question.options.length === options.length &&
+              question.options.every(
+                (choice, index) => choice === options[index],
+              ),
+          ),
+      )?.example;
     const choices = options?.length
       ? " " +
         options
@@ -64,7 +81,12 @@ export function handsFreeStages(
           .join(". ")
       : "";
     stages.push(
-      { kind: "question", text: prompt + choices },
+      {
+        kind: "question",
+        text: passage
+          ? `Passage: ${passage} Question: ${prompt}${choices}`
+          : prompt + choices,
+      },
       { kind: "think", duration: THINK_MS },
       { kind: "answer", text: `The answer is: ${answer}` },
     );
