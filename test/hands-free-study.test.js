@@ -345,6 +345,33 @@ test("keeps options when a saved quiz answer includes the full printed choice", 
   );
 });
 
+test("keeps abbreviations when choices do not start with ordered labels", () => {
+  const quizzes = [
+    {
+      subject: "bio",
+      questions: [
+        {
+          prompt: "Which bacterium is shown?",
+          options: ["E. coli", "E. faecalis"],
+          answer: 0,
+          topic: "Bacteria",
+        },
+      ],
+    },
+  ];
+  const stages = handsFreeStages(lazyPlan(workspace, today), quizzes);
+  assert.deepEqual(
+    stages.filter(({ kind }) => kind === "question" || kind === "answer"),
+    [
+      {
+        kind: "question",
+        text: "Which bacterium is shown? A: E. coli. B: E. faecalis",
+      },
+      { kind: "answer", text: "The answer is: E. coli" },
+    ],
+  );
+});
+
 test("uses stored printed labels when OCR misses a choice and does not guess for unlabeled imports", () => {
   const [item] = parseGradedTest(
     `1. ${cells.prompt}\nA. Membrane\nC. Nucleus\nD. Ribosome`,

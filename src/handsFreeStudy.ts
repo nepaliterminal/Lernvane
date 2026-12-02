@@ -20,9 +20,13 @@ function resolveChoice({ options, answer }: Practice) {
   const labels = options.map((choice) =>
     /^\(?([a-z])[.):](?:\s+(.*))?$/i.exec(choice.trim()),
   );
-  const labeledOptions = labels.every((label) => label !== null)
-    ? labels
-    : null;
+  const labeledOptions =
+    labels.every((label) => label !== null) &&
+    labels.every((label, i) =>
+      i === 0 ? key(label[1]) === "a" : key(label[1]) > key(labels[i - 1][1]),
+    )
+      ? labels
+      : null;
   options = labeledOptions?.map((label) => label[2]?.trim() ?? "") ?? options;
   if (fullMatch !== -1)
     return options[fullMatch]
