@@ -1,0 +1,162 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { handsFreeStages, startHandsFree } from "../src/handsFreeStudy.ts";
+import { lazyPlan } from "../src/lazyMode.ts";
+
+const today = "2026-11-09";
+const subject = { id: "bio", name: "Biology", exam: "2026-11-10" };
+const workspace = {
+  subjects: [subject],
+  assignments: [],
+  mistakes: [],
+  cards: [],
+  attempts: [],
+  quizzes: [],
+  notes: [],
+  reviewPackets: [
+    {
+      id: "packet",
+      subject: "bio",
+      testDate: subject.exam,
+      title: "Friday’s review",
+      text: "Review cells for the test.",
+      topics: ["Cells"],
+    },
+  ],
+};
+const cells = {
+  prompt: "What controls most cell activities?",
+  options: ["Nucleus", "Membrane"],
+  answer: 0,
+  topic: "Cells",
+};
+const genetics = {
+  prompt: "What carries genetic information?",
+  options: ["Starch", "DNA"],
+  answer: 1,
+  topic: "Genetics",
+};
+
+test("reads the next test and packet topics before matching quiz questions and their answers", () => {
+  const quizzes = [
+    { subject: "math", questions: [{ ...cells, prompt: "Solve for x." }] },
+    { subject: "bio", questions: [genetics, cells, cells] },
+  ];
+  const plan = lazyPlan({ ...workspace, quizzes }, today);
+  const stages = handsFreeStages(plan, quizzes);
+  assert.match(stages[0].text, /Biology test, tomorrow.*review packet: Cells/);
+  assert.deepEqual(stages.slice(2, 5), [
+    {
+      kind: "question",
+      text: "What controls most cell activities? A: Nucleus. B: Membrane",
+    },
+    { kind: "think", duration: 8000 },
+    { kind: "answer", text: "The answer is: Nucleus" },
+  ]);
+  assert.deepEqual(
+    stages.filter(({ kind }) => kind === "question").map(({ text }) => text),
+    [
+      "What controls most cell activities? A: Nucleus. B: Membrane",
+      "What carries genetic information? A: Starch. B: DNA",
+    ],
+  );
+  assert.equal(stages.at(-1).kind, "done");
+});
+
+test("uses known Lazy mode answers, or gives a recall prompt for a topics-only packet", () => {
+  const state = {
+    ...workspace,
+    reviewPackets: [],
+    cards: [{ subject: "bio", front: "What makes ATP?", back: "Mitochondria" }],
+  };
+  const cardStages = handsFreeStages(lazyPlan(state, today), []);
+  assert.ok(
+    cardStages.some(({ text }) => text === "The answer is: Mitochondria"),
+  );
+  const packetStages = handsFreeStages(lazyPlan(workspace, today), []);
+  assert.ok(
+    packetStages.some(({ text }) =>
+      text?.includes("remember three things about Cells"),
+    ),
+  );
+  assert.ok(
+    !packetStages.some(({ kind }) => kind === "question" || kind === "answer"),
+  );
+});
+
+function playback(stages) {
+  const reads = [];
+  const statuses = [];
+  const controls = startHandsFree(
+    stages,
+    (text, finish) => {
+      const read = { text, finish, canceled: false };
+      reads.push(read);
+      return () => {
+        read.canceled = true;
+      };
+    },
+    (status) => statuses.push(status),
+  );
+  return { controls, reads, latest: () => statuses.at(-1) };
+}
+
+const stages = [
+  { kind: "question", text: "Question 1" },
+  { kind: "think", duration: 8000 },
+  { kind: "answer", text: "Answer 1" },
+  { kind: "question", text: "Question 2" },
+];
+
+test("pauses the answer countdown and auto-advances when the remaining time elapses", (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  const { controls, reads, latest } = playback(stages);
+  reads[0].finish();
+  assert.equal(latest().stage.kind, "think");
+  t.mock.timers.tick(3000);
+  controls.togglePause();
+  assert.equal(latest().state, "paused");
+  t.mock.timers.tick(10000);
+  assert.equal(reads.length, 1);
+  controls.togglePause();
+  t.mock.timers.tick(4999);
+  assert.equal(reads.length, 1);
+  t.mock.timers.tick(1);
+  assert.equal(reads[1].text, "Answer 1");
+  reads[1].finish();
+  assert.equal(reads[2].text, "Question 2");
+  reads[2].finish();
+  assert.equal(latest().state, "finished");
+});
+
+test("pause, skip and stop cancel speech and ignore stale callbacks", () => {
+  const { controls, reads, latest } = playback(stages);
+  controls.togglePause();
+  assert.ok(reads[0].canceled);
+  reads[0].finish();
+  assert.equal(latest().state, "paused");
+  controls.togglePause();
+  assert.equal(reads[1].text, "Question 1");
+  controls.skip();
+  assert.ok(reads[1].canceled);
+  assert.equal(reads[2].text, "Question 2");
+  controls.stop();
+  assert.ok(reads[2].canceled);
+  reads[2].finish();
+  assert.equal(reads.length, 3);
+  assert.equal(latest().stage.text, "Question 2");
+});
+
+test("skip during thinking clears the countdown; speech errors stop playback", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const { controls, reads, latest } = playback(stages);
+  reads[0].finish();
+  controls.skip();
+  assert.equal(reads[1].text, "Question 2");
+  t.mock.timers.tick(8000);
+  assert.equal(reads.length, 2);
+  reads[1].finish("Speech unavailable");
+  assert.deepEqual(latest(), { state: "error", message: "Speech unavailable" });
+  controls.skip();
+  assert.equal(reads.length, 2);
+});

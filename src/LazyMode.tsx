@@ -3,10 +3,12 @@ import {
   ArrowRight,
   CalendarDays,
   Coffee,
+  Headphones,
   Target,
   Timer,
   X,
 } from "lucide-react";
+import HandsFreeStudy from "./HandsFreeStudy";
 import { idleTimer } from "./focus-timer.js";
 import { LAZY_MINUTES, lazyPlan } from "./lazyMode";
 import type { State } from "./model";
@@ -36,11 +38,11 @@ export default function LazyMode({
   today: string;
 }) {
   const heading = useId();
-  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"closed" | "plan" | "listen">("closed");
   const [subject, setSubject] = useState("");
   const [date, setDate] = useState("");
 
-  if (!open)
+  if (mode === "closed")
     return (
       <section className="lazy-launch" aria-label="Lazy mode">
         <span className="lazy-icon" aria-hidden="true">
@@ -49,12 +51,17 @@ export default function LazyMode({
         <div>
           <strong>Don’t feel like studying?</strong>
           <p>
-            See what’s on your next test and get a {LAZY_MINUTES}-minute plan.
+            Listen while you get ready, or get a {LAZY_MINUTES}-minute plan.
           </p>
         </div>
-        <button className="primary" onClick={() => setOpen(true)}>
-          <Coffee size={16} aria-hidden="true" /> Lazy mode
-        </button>
+        <div className="lazy-launch-actions">
+          <button className="primary" onClick={() => setMode("listen")}>
+            <Headphones size={16} aria-hidden="true" /> Hands-free
+          </button>
+          <button onClick={() => setMode("plan")}>
+            <Coffee size={16} aria-hidden="true" /> Lazy mode
+          </button>
+        </div>
       </section>
     );
 
@@ -63,7 +70,7 @@ export default function LazyMode({
     <button
       className="icon-button"
       aria-label="Close lazy mode"
-      onClick={() => setOpen(false)}
+      onClick={() => setMode("closed")}
     >
       <X size={18} />
     </button>
@@ -171,6 +178,18 @@ export default function LazyMode({
             </button>
           </div>
         ))}
+
+      {plan && (mode === "listen" ? (
+        <HandsFreeStudy
+          key={JSON.stringify([plan.test.subject, plan.test.title, plan.test.date])}
+          plan={plan}
+          quizzes={s.quizzes}
+        />
+      ) : (
+        <button className="lazy-listen" onClick={() => setMode("listen")}>
+          <Headphones size={16} aria-hidden="true" /> Hands-free study
+        </button>
+      ))}
 
       {plan && (
         <div className="lazy-body">
