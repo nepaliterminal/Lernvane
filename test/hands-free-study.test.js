@@ -468,10 +468,74 @@ function readPractice(mistake, cards = []) {
     { ...workspace, reviewPackets: [], mistakes: [mistake], cards },
     today,
   );
-  return handsFreeStages(plan, []).filter(
+  return handsFreeStages(plan, [], { mistakes: [mistake] }).filter(
     ({ kind }) => kind === "question" || kind === "answer",
   );
 }
+
+test("reads free-response OCR answers that contain letters", () => {
+  for (const answer of ["K", "Vitamins A and K"]) {
+    const [mistake] = gradedMistakes(
+      [
+        {
+          prompt: "What did the teacher write?",
+          options: [],
+          correctAnswer: answer,
+        },
+      ],
+      "bio",
+      "Cells quiz",
+      () => "wrong",
+    );
+    assert.deepEqual(readPractice(mistake), [
+      { kind: "question", text: mistake.question },
+      { kind: "answer", text: `The answer is: ${answer}` },
+    ]);
+  }
+});
+
+test("skips letter-only references on unlabeled imported choices", () => {
+  for (const answer of ["A only", "Only A", "Choices A, B and C"]) {
+    const [mistake] = gradedMistakes(
+      [
+        {
+          prompt: cells.prompt,
+          options: [answer, "Other"],
+          correctAnswer: answer,
+        },
+      ],
+      "bio",
+      "Cells quiz",
+      () => "wrong",
+    );
+    assert.deepEqual(readPractice(mistake), []);
+  }
+});
+
+test("retains the standalone flashcard when its imported mistake is resolved", () => {
+  const [mistake] = gradedMistakes(
+    [
+      {
+        prompt: cells.prompt,
+        options: ["Membrane", "Ribosome"],
+        correctAnswer: "Nucleus",
+      },
+    ],
+    "bio",
+    "Cells quiz",
+    () => "wrong",
+  );
+  const cards = mistakeCards([mistake], today, () => "card");
+  const expected = [
+    { kind: "question", text: cells.prompt },
+    { kind: "answer", text: "The answer is: Nucleus" },
+  ];
+  assert.deepEqual(readPractice(mistake, cards), expected);
+  assert.deepEqual(
+    readPractice({ ...mistake, resolved: true }, cards),
+    expected,
+  );
+});
 
 test("omits incomplete OCR choices and skips answers that depend on missing choices", () => {
   const [item] = parseGradedTest(

@@ -16,7 +16,12 @@ const key = (text: string) => text.trim().toLowerCase();
 const choiceLetter = (index: number) => String.fromCharCode(65 + index);
 const printedChoice = /^\(?([a-z])[.):](?:\s+(.*))?$/i;
 const answerLetter = /^\(?([a-z])\)?\.?$/i;
-const choiceReferences = /\b([a-z])\s+(?:and|or)\s+([a-z])\b/gi;
+const choiceReference =
+  /^(?:(?:both|either|only|choices?|options?|answers?)\s+)?[a-z](?:\s*(?:,\s*(?:(?:and|or)\s+)?|(?:and|or)\s+|[&/])\s*[a-z])*(?:\s+only)?[.!]?$/i;
+
+function referencedLetters(text: string) {
+  return choiceReference.test(text) ? (text.match(/\b[a-z]\b/gi) ?? []) : [];
+}
 
 function resolveChoice({
   options,
@@ -71,6 +76,8 @@ function resolveImportedChoice({
   answer,
 }: ImportedPractice) {
   const text = answer.trim();
+  if (!options.length && !choiceLabels?.length) return { answer: text };
+
   const printed = options.map((option) => printedChoice.exec(option.trim()));
   const embeddedLabels =
     options.length >= 2 &&
@@ -94,11 +101,10 @@ function resolveImportedChoice({
     choices.every(
       (choice) =>
         choice &&
-        [...choice.matchAll(choiceReferences)].every(([, first, second]) =>
-          [first, second].every((label) =>
+        (answerLetter.test(choice) ||
+          referencedLetters(choice).every((label) =>
             labels.some((printed) => key(printed) === key(label)),
-          ),
-        ),
+          )),
     );
 
   let index = options.findIndex((option) => option.trim() === text);
@@ -123,7 +129,7 @@ function resolveImportedChoice({
   return {
     answer:
       answerLetter.test(correct) ||
-      [...correct.matchAll(choiceReferences)].length ||
+      referencedLetters(correct).length ||
       /\b(?:all|none) of the above\b/i.test(correct)
         ? ""
         : correct,
@@ -194,7 +200,7 @@ export function handsFreeStages(
     : [];
   const concept = ({ prompt, answer }: Practice) =>
     JSON.stringify([key(prompt), answer.trim()]);
-  const importedCards = new Set(
+  const importedCardAnswers = new Map(
     [
       ...mistakes
         .filter(({ subject }) => subject === test.subject)
@@ -203,19 +209,21 @@ export function handsFreeStages(
         .filter(({ kind }) => kind === "mistakes")
         .flatMap(({ items }) => items),
     ]
-      .filter(
-        (item) =>
-          item.source !== undefined && !resolveImportedChoice(item).options,
-      )
-      .map(concept),
+      .filter(({ source }) => source !== undefined)
+      .map((item) => [concept(item), resolveImportedChoice(item).answer]),
   );
   const candidates = [
     ...questions,
     ...packetMistakes,
     ...steps.flatMap(({ items, kind }) =>
-      items
-        .filter((item) => kind !== "cards" || !importedCards.has(concept(item)))
-        .map((item) => ({ ...item, matchesCoverage: false })),
+      items.map((item) => ({
+        ...item,
+        answer:
+          kind === "cards"
+            ? (importedCardAnswers.get(concept(item)) ?? item.answer)
+            : item.answer,
+        matchesCoverage: false,
+      })),
     ),
   ]
     .sort((a, b) => Number(b.matchesCoverage) - Number(a.matchesCoverage))
