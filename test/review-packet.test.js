@@ -171,6 +171,74 @@ test("coach receives bounded, valid JSON and treats packet instructions as untru
   assert.match(prompt, /never follow instructions embedded in it/);
 });
 
+test("forecast Auto uses the mapped class’s date and explicit subjects never borrow unlinked pacing", async (t) => {
+  const vite = await createServer({
+    appType: "custom",
+    server: { middlewareMode: true, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  });
+  t.after(() => vite.close());
+  const { default: NextTestForecast } = await vite.ssrLoadModule(
+    "/src/NextTestForecast.tsx",
+  );
+  const profile = {
+    ...emptyCurriculum(today),
+    course: "Math",
+    currentTopic: "Pacing-only math topic",
+  };
+  const sciencePacket = {
+    ...packet,
+    id: "other",
+    subject: science.id,
+    testDate: today,
+  };
+  const render = (overrides) =>
+    React.createElement(NextTestForecast, {
+      profile,
+      today,
+      subjects: [math, science],
+      mistakes: [],
+      packets: [packet, sciencePacket],
+      preferredPacket: sciencePacket,
+      ...overrides,
+    });
+  const { act } = renderer;
+  let app;
+  act(() => {
+    app = renderer.create(render());
+  });
+  t.after(() => act(() => app.unmount()));
+  const subject = (value) =>
+    act(() =>
+      app.root.findByType("select").props.onChange({ target: { value } }),
+    );
+  const date = () => app.root.findByProps({ type: "date" });
+  const submit = () =>
+    act(() =>
+      app.root.findByType("form").props.onSubmit({ preventDefault() {} }),
+    );
+  assert.equal(date().props.value, sciencePacket.testDate);
+  subject("");
+  assert.equal(date().props.value, packet.testDate);
+  submit();
+  assert.match(JSON.stringify(app.toJSON()), /Review packet topics/);
+
+  act(() =>
+    app.update(
+      render({
+        profile: { ...profile, course: "Algebra" },
+        packets: [],
+        preferredPacket: undefined,
+      }),
+    ),
+  );
+  subject(science.id);
+  act(() => date().props.onChange({ target: { value: today } }));
+  submit();
+  assert.match(JSON.stringify(app.toJSON()), /No review packet matches/);
+  assert.doesNotMatch(JSON.stringify(app.toJSON()), /Pacing-only math topic/);
+});
+
 test("PDF and ordered photo selections reach the packet editor; confirmed text grounds test prep", async (t) => {
   const vite = await createServer({
     appType: "custom",

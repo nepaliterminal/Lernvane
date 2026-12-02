@@ -33,12 +33,15 @@ export default function NextTestForecast({
   const [pickedSubject, setBankSubject] = useState<string>();
   const [test, setTest] = useState<{ date: string; bankSubject: string }>();
   const courseSubject = profile ? forecastSubject(profile.course, subjects) : null;
-  const defaultSubject = pickedSubject ?? preferredPacket?.subject ?? courseSubject;
+  const defaultSubject = pickedSubject || courseSubject;
   const defaultPacket =
     pickedSubject === undefined && preferredPacket && preferredPacket.testDate >= today
       ? preferredPacket
       : packets
-          .filter((p) => p.testDate >= today && (!defaultSubject || p.subject === defaultSubject))
+          .filter((p) =>
+            p.testDate >= today &&
+            (defaultSubject ? p.subject === defaultSubject : pickedSubject === undefined),
+          )
           .sort((a, b) => a.testDate.localeCompare(b.testDate))[0];
   const bankSubject = pickedSubject ?? (defaultPacket?.subject === courseSubject ? "" : defaultPacket?.subject ?? "");
   const date = pickedDate ?? defaultPacket?.testDate ?? "";
@@ -47,7 +50,7 @@ export default function NextTestForecast({
   const result =
     test &&
     nextTestForecast({
-      profile: !subject || !courseSubject || courseSubject === subject ? profile : undefined,
+      profile: !subject || courseSubject === subject ? profile : undefined,
       today,
       testDate: test.date,
       mistakes,
