@@ -170,6 +170,14 @@ test("reads a Study Library passage before a saved mistake that depends on it", 
   );
 });
 
+test("leaves time for generic recall before closing when there are no topics or questions", () => {
+  const plan = lazyPlan({ ...workspace, reviewPackets: [] }, today);
+  const stages = handsFreeStages(plan, []);
+  assert.match(stages[1].text, /one idea your teacher reviewed recently/);
+  assert.deepEqual(stages[2], { kind: "think", duration: 8000 });
+  assert.equal(stages[3].kind, "done");
+});
+
 function playback(stages) {
   const reads = [];
   const statuses = [];

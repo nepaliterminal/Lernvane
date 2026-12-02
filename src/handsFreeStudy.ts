@@ -129,19 +129,16 @@ export function handsFreeStages(
       text: "Answer each question in your head. You’ll have eight seconds before you hear the answer.",
     });
     practice.forEach(addQuestion);
-  } else if (coverage.length) {
+  } else {
     stages.push(
       {
         kind: "recall",
-        text: `There are no saved questions with answers for this test. Instead, try to remember three things about ${coverage[0]}.`,
+        text: coverage.length
+          ? `There are no saved questions with answers for this test. Instead, try to remember three things about ${coverage[0]}.`
+          : "There are no saved questions with answers for this test yet. Think of one idea your teacher reviewed recently.",
       },
       { kind: "think", duration: THINK_MS },
     );
-  } else {
-    stages.push({
-      kind: "recall",
-      text: "There are no saved questions with answers for this test yet. Think of one idea your teacher reviewed recently.",
-    });
   }
   stages.push({ kind: "done", text: "That’s it. Good luck on your test!" });
   return stages;
