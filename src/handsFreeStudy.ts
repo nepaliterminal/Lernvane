@@ -66,20 +66,28 @@ export function handsFreeStages(
           return { ...item, matchesCoverage: covered.has(key(topic)) };
         })
     : [];
-  const seen = new Set<string>();
-  const practice = [
+  const candidates = [
     ...questions,
     ...packetMistakes,
     ...steps.flatMap(({ items }) =>
       items.map((item) => ({ ...item, matchesCoverage: false })),
     ),
-  ]
-    .sort((a, b) => Number(b.matchesCoverage) - Number(a.matchesCoverage))
+  ].sort((a, b) => Number(b.matchesCoverage) - Number(a.matchesCoverage));
+  const concept = ({ prompt, answer }: Practice) =>
+    JSON.stringify([key(prompt), answer.trim()]);
+  const withChoices = new Set(
+    candidates
+      .filter(({ options, answer }) => options?.length && answer?.trim())
+      .map(concept),
+  );
+  const seen = new Set<string>();
+  const practice = candidates
     .filter(({ prompt, options, answer }) => {
       if (!prompt.trim() || !answer?.trim()) return false;
+      const pair = concept({ prompt, answer });
+      if (!options?.length && withChoices.has(pair)) return false;
       const identity = JSON.stringify([
-        key(prompt),
-        answer.trim(),
+        pair,
         (options ?? []).map((choice) => choice.trim()).sort(),
       ]);
       if (seen.has(identity)) return false;

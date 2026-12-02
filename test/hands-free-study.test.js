@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mistakeCards } from "../src/gradedTest.ts";
 import { handsFreeStages, startHandsFree } from "../src/handsFreeStudy.ts";
 import { lazyPlan } from "../src/lazyMode.ts";
 
@@ -224,6 +225,29 @@ test("uses the Study Library unit to rank untagged mistakes against packet topic
     stages
       .find(({ kind }) => kind === "question")
       .text.startsWith(cells.prompt),
+  );
+});
+
+test("does not read a flashcard generated from a mistake as a second question", () => {
+  const mistakes = [
+    {
+      id: "wrong",
+      subject: "bio",
+      question: cells.prompt,
+      answer: cells.options[cells.answer],
+      options: cells.options,
+      resolved: false,
+    },
+  ];
+  const cards = mistakeCards(mistakes, today, () => "card");
+  const plan = lazyPlan(
+    { ...workspace, reviewPackets: [], mistakes, cards },
+    today,
+  );
+  const stages = handsFreeStages(plan, []);
+  assert.deepEqual(
+    stages.filter(({ kind }) => kind === "question").map(({ text }) => text),
+    ["What controls most cell activities? A: Nucleus. B: Membrane"],
   );
 });
 
