@@ -72,7 +72,16 @@ export function handsFreeStages(
     ...steps.flatMap(({ items }) =>
       items.map((item) => ({ ...item, matchesCoverage: false })),
     ),
-  ].sort((a, b) => Number(b.matchesCoverage) - Number(a.matchesCoverage));
+  ]
+    .sort((a, b) => Number(b.matchesCoverage) - Number(a.matchesCoverage))
+    .map((item) => ({
+      ...item,
+      options: item.options?.some(
+        (choice) => choice.trim() === item.answer?.trim(),
+      )
+        ? item.options
+        : undefined,
+    }));
   const concept = ({ prompt, answer }: Practice) =>
     JSON.stringify([key(prompt), answer.trim()]);
   const withChoices = new Set(

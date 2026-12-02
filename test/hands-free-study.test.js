@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mistakeCards } from "../src/gradedTest.ts";
+import { gradedMistakes, mistakeCards } from "../src/gradedTest.ts";
 import { handsFreeStages, startHandsFree } from "../src/handsFreeStudy.ts";
 import { lazyPlan } from "../src/lazyMode.ts";
 
@@ -248,6 +248,32 @@ test("does not read a flashcard generated from a mistake as a second question", 
   assert.deepEqual(
     stages.filter(({ kind }) => kind === "question").map(({ text }) => text),
     ["What controls most cell activities? A: Nucleus. B: Membrane"],
+  );
+});
+
+test("reads imported misses as open questions when the choices omit the known answer", () => {
+  const mistakes = gradedMistakes(
+    [
+      {
+        prompt: cells.prompt,
+        options: ["Membrane", "Ribosome"],
+        studentAnswer: "Membrane",
+        correctAnswer: "Nucleus",
+      },
+    ],
+    "bio",
+    "Cells quiz",
+    () => "wrong",
+  );
+  const plan = lazyPlan({ ...workspace, reviewPackets: [], mistakes }, today);
+  const stages = handsFreeStages(plan, []);
+  assert.equal(
+    stages.find(({ kind }) => kind === "question").text,
+    cells.prompt,
+  );
+  assert.equal(
+    stages.find(({ kind }) => kind === "answer").text,
+    "The answer is: Nucleus",
   );
 });
 
