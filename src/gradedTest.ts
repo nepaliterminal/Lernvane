@@ -222,6 +222,7 @@ export function gradedMistakes(
     question: item.prompt.slice(0, 2000),
     answer: item.correctAnswer.slice(0, 2000),
     ...(item.options.length >= 2 ? { options: item.options.slice(0, 6) } : {}),
+    ...(item.labels?.length ? { choiceLabels: item.labels.slice(0, 7) } : {}),
     explanation: item.studentAnswer
       ? `On ${test} I answered “${item.studentAnswer}”.`
       : `Missed on ${test}.`,

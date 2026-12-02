@@ -64,6 +64,7 @@ export type Mistake = {
   question: string;
   answer: string;
   options?: string[];
+  choiceLabels?: string[];
   explanation: string;
   resolved: boolean;
   unit?: string;
