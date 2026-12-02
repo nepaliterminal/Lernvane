@@ -1,5 +1,5 @@
 import type { lazyPlan } from "./lazyMode.ts";
-import type { Quiz } from "./model.ts";
+import type { Mistake, Quiz } from "./model.ts";
 import type { StudyUnit } from "./study-library/units.ts";
 
 type Practice = { prompt: string; options?: string[]; answer: string };
@@ -16,7 +16,13 @@ const key = (text: string) => text.trim().toLowerCase();
 export function handsFreeStages(
   plan: NonNullable<ReturnType<typeof lazyPlan>>,
   quizzes: readonly Quiz[],
-  { readingUnits = [] }: { readingUnits?: readonly StudyUnit[] } = {},
+  {
+    readingUnits = [],
+    mistakes = [],
+  }: {
+    readingUnits?: readonly StudyUnit[];
+    mistakes?: readonly Mistake[];
+  } = {},
 ): Stage[] {
   const { test, topics, steps, packet } = plan;
   const when =
@@ -39,8 +45,29 @@ export function handsFreeStages(
       options,
       answer: options[answer],
     }));
+  const packetMistakes = packet
+    ? mistakes
+        .filter(
+          (mistake) => mistake.subject === test.subject && !mistake.resolved,
+        )
+        .reverse()
+        .sort(
+          (a, b) =>
+            Number(covered.has(key(b.unit ?? ""))) -
+            Number(covered.has(key(a.unit ?? ""))),
+        )
+        .map(({ question, options, answer }) => ({
+          prompt: question,
+          options,
+          answer,
+        }))
+    : [];
   const seen = new Set<string>();
-  const practice = [...questions, ...steps.flatMap(({ items }) => items)]
+  const practice = [
+    ...questions,
+    ...packetMistakes,
+    ...steps.flatMap(({ items }) => items),
+  ]
     .filter(({ prompt, answer }) => {
       if (!prompt.trim() || !answer?.trim() || seen.has(key(prompt)))
         return false;

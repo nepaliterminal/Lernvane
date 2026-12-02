@@ -6,7 +6,7 @@ import {
   type HandsFreeStatus,
 } from "./handsFreeStudy";
 import type { lazyPlan } from "./lazyMode";
-import type { Quiz } from "./model";
+import type { Mistake, Quiz } from "./model";
 import { readAloud } from "./max/tutors/speech";
 import { studyUnits } from "./study-library/units";
 import "./hands-free-study.css";
@@ -14,9 +14,11 @@ import "./hands-free-study.css";
 export default function HandsFreeStudy({
   plan,
   quizzes,
+  mistakes,
 }: {
   plan: NonNullable<ReturnType<typeof lazyPlan>>;
   quizzes: readonly Quiz[];
+  mistakes: readonly Mistake[];
 }) {
   const heading = useId();
   const [speed, setSpeed] = useState(1);
@@ -32,7 +34,7 @@ export default function HandsFreeStudy({
   function start() {
     player.current?.stop();
     player.current = startHandsFree(
-      handsFreeStages(plan, quizzes, { readingUnits: studyUnits }),
+      handsFreeStages(plan, quizzes, { readingUnits: studyUnits, mistakes }),
       (text, finish) =>
         readAloud(
           text,

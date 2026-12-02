@@ -84,6 +84,35 @@ test("uses known Lazy mode answers, or gives a recall prompt for a topics-only p
   );
 });
 
+test("uses open mistakes from the test subject even with a review packet", () => {
+  const match = {
+    subject: "bio",
+    unit: "Cells",
+    question: cells.prompt,
+    answer: cells.options[cells.answer],
+    options: cells.options,
+    resolved: false,
+  };
+  const mistakes = [
+    match,
+    {
+      ...match,
+      unit: "Genetics",
+      question: genetics.prompt,
+      answer: "DNA",
+      options: genetics.options,
+    },
+    { ...match, subject: "math", question: "What is x?" },
+    { ...match, resolved: true, question: "An old mistake?" },
+  ];
+  const plan = lazyPlan({ ...workspace, mistakes }, today);
+  const stages = handsFreeStages(plan, [], { mistakes });
+  assert.deepEqual(
+    stages.filter(({ kind }) => kind === "answer").map(({ text }) => text),
+    ["The answer is: Nucleus", "The answer is: DNA"],
+  );
+});
+
 test("reads a Study Library passage before a saved mistake that depends on it", () => {
   const reading = {
     prompt:

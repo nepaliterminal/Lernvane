@@ -184,6 +184,7 @@ export default function LazyMode({
           key={JSON.stringify([plan.test.subject, plan.test.title, plan.test.date])}
           plan={plan}
           quizzes={s.quizzes}
+          mistakes={s.mistakes}
         />
       ) : (
         <button className="lazy-listen" onClick={() => setMode("listen")}>
