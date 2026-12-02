@@ -53,16 +53,16 @@ test("reads the next test and packet topics before matching quiz questions and t
   assert.deepEqual(stages.slice(2, 5), [
     {
       kind: "question",
-      text: "What controls most cell activities? Nucleus. Membrane",
+      text: "What controls most cell activities? A: Nucleus. B: Membrane",
     },
     { kind: "think", duration: 8000 },
-    { kind: "answer", text: "The answer is: Nucleus" },
+    { kind: "answer", text: "The answer is: A: Nucleus" },
   ]);
   assert.deepEqual(
     stages.filter(({ kind }) => kind === "question").map(({ text }) => text),
     [
-      "What controls most cell activities? Nucleus. Membrane",
-      "What carries genetic information? Starch. DNA",
+      "What controls most cell activities? A: Nucleus. B: Membrane",
+      "What carries genetic information? A: Starch. B: DNA",
     ],
   );
   assert.equal(stages.at(-1).kind, "done");
@@ -83,8 +83,8 @@ test("keeps shared question stems with different choices but drops reordered dup
   assert.deepEqual(
     stages.filter(({ kind }) => kind === "question").map(({ text }) => text),
     [
-      "What controls most cell activities? Nucleus. Membrane",
-      "What controls most cell activities? Nucleus. Ribosome",
+      "What controls most cell activities? A: Nucleus. B: Membrane",
+      "What controls most cell activities? A: Nucleus. B: Ribosome",
     ],
   );
 });
@@ -135,7 +135,7 @@ test("uses open mistakes from the test subject even with a review packet", () =>
   const stages = handsFreeStages(plan, [], { mistakes });
   assert.deepEqual(
     stages.filter(({ kind }) => kind === "answer").map(({ text }) => text),
-    ["The answer is: Nucleus", "The answer is: DNA"],
+    ["The answer is: A: Nucleus", "The answer is: B: DNA"],
   );
 });
 
@@ -251,7 +251,7 @@ test("does not read a flashcard generated from a mistake as a second question", 
   const stages = handsFreeStages(plan, []);
   assert.deepEqual(
     stages.filter(({ kind }) => kind === "question").map(({ text }) => text),
-    ["What controls most cell activities? Nucleus. Membrane"],
+    ["What controls most cell activities? A: Nucleus. B: Membrane"],
   );
 });
 
@@ -310,9 +310,9 @@ test("resolves typed answer letters and case differences before reading imported
       [
         {
           kind: "question",
-          text: "What controls most cell activities? Membrane. Nucleus",
+          text: "What controls most cell activities? A: Membrane. B: Nucleus",
         },
-        { kind: "answer", text: "The answer is: Nucleus" },
+        { kind: "answer", text: "The answer is: B: Nucleus" },
       ],
     );
   }
@@ -338,9 +338,36 @@ test("keeps options when a saved quiz answer includes the full printed choice", 
     [
       {
         kind: "question",
-        text: "What is the final electron acceptor? Water. Oxygen",
+        text: "What is the final electron acceptor? A: Water. B: Oxygen",
       },
-      { kind: "answer", text: "The answer is: Oxygen" },
+      { kind: "answer", text: "The answer is: B: Oxygen" },
+    ],
+  );
+});
+
+test("reads positional letters for choices that refer to other choices", () => {
+  const quizzes = [
+    {
+      subject: "bio",
+      questions: [
+        {
+          prompt: "Which are products of photosynthesis?",
+          options: ["Oxygen", "Nitrogen", "Glucose", "Both A and C"],
+          answer: 3,
+          topic: "Photosynthesis",
+        },
+      ],
+    },
+  ];
+  const stages = handsFreeStages(lazyPlan(workspace, today), quizzes);
+  assert.deepEqual(
+    stages.filter(({ kind }) => kind === "question" || kind === "answer"),
+    [
+      {
+        kind: "question",
+        text: "Which are products of photosynthesis? A: Oxygen. B: Nitrogen. C: Glucose. D: Both A and C",
+      },
+      { kind: "answer", text: "The answer is: D: Both A and C" },
     ],
   );
 });
@@ -417,9 +444,9 @@ test("uses stored printed labels when OCR misses a choice and does not guess for
     [
       {
         kind: "question",
-        text: "What controls most cell activities? Membrane. Nucleus. Ribosome",
+        text: "What controls most cell activities? A: Membrane. B: Nucleus. C: Ribosome",
       },
-      { kind: "answer", text: "The answer is: Nucleus" },
+      { kind: "answer", text: "The answer is: B: Nucleus" },
     ],
   );
   assert.deepEqual(readPractice(mistake), [
@@ -448,8 +475,8 @@ test("retains typed corrections and reads matching choice text without inferring
   );
   assert.equal(mistake.answer, "b");
   assert.deepEqual(readPractice(mistake), [
-    { kind: "question", text: `${cells.prompt} B. Other` },
-    { kind: "answer", text: "The answer is: B" },
+    { kind: "question", text: `${cells.prompt} A: B. B: Other` },
+    { kind: "answer", text: "The answer is: A: B" },
   ]);
 });
 

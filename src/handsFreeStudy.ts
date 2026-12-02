@@ -12,42 +12,55 @@ type Stage =
 
 const THINK_MS = 8_000;
 const key = (text: string) => text.trim().toLowerCase();
+const choiceLetter = (index: number) => String.fromCharCode(65 + index);
 
-function resolveChoice({ options, answer }: Practice) {
+function resolveChoice({
+  options,
+  answer,
+  answerIndex,
+}: Practice & { answerIndex?: number }) {
   if (!options?.length || !answer?.trim()) return;
   const text = answer.trim();
-  const fullMatch = options.findIndex((choice) => choice.trim() === text);
+  const fullMatch =
+    answerIndex ?? options.findIndex((choice) => choice.trim() === text);
   const labels = options.map((choice) =>
     /^\(?([a-z])[.):](?:\s+(.*))?$/i.exec(choice.trim()),
   );
+  const hasPrintedPrefixes = labels.every((label) => label !== null);
   const labeledOptions =
-    labels.every((label) => label !== null) &&
+    hasPrintedPrefixes &&
     labels.every((label, i) =>
       i === 0 ? key(label[1]) === "a" : key(label[1]) > key(labels[i - 1][1]),
     )
       ? labels
       : null;
-  options = labeledOptions?.map((label) => label[2]?.trim() ?? "") ?? options;
-  if (fullMatch !== -1)
-    return options[fullMatch]
-      ? { answer: options[fullMatch], options }
-      : undefined;
+  const choices =
+    labeledOptions?.map((label) => label[2]?.trim() ?? "") ?? options;
+  function resolved(index: number) {
+    const choice = choices[index];
+    if (choice?.trim())
+      return {
+        answer: choice,
+        options: choices,
+        spokenIndex: !hasPrintedPrefixes || labeledOptions ? index : undefined,
+      };
+  }
+  if (fullMatch !== -1) return resolved(fullMatch);
   if (labeledOptions) {
     const letter = /^\(?([a-z])\)?\.?$/i.exec(text);
     if (letter) {
-      const matches = options.filter(
-        (_, i) => key(labeledOptions[i][1]) === key(letter[1]),
+      const index = labeledOptions.findIndex(
+        (label) => key(label[1]) === key(letter[1]),
       );
-      if (matches.length)
-        return matches.length === 1 && matches[0]
-          ? { answer: matches[0], options }
-          : undefined;
+      if (index !== -1) return resolved(index);
     }
   }
-  const exact = options.find((choice) => choice.trim() === text);
-  if (exact !== undefined) return { answer: exact, options };
-  const matches = options.filter((choice) => key(choice) === key(text));
-  if (matches.length === 1) return { answer: matches[0], options };
+  const exact = choices.findIndex((choice) => choice.trim() === text);
+  if (exact !== -1) return resolved(exact);
+  const matches = choices.flatMap((choice, i) =>
+    key(choice) === key(text) ? [i] : [],
+  );
+  if (matches.length === 1) return resolved(matches[0]);
 }
 
 export function handsFreeStages(
@@ -89,6 +102,7 @@ export function handsFreeStages(
       prompt,
       options,
       answer: options[answer],
+      answerIndex: answer,
       matchesCoverage: covered.has(key(topic)),
     }));
   const packetMistakes = packet
@@ -118,6 +132,7 @@ export function handsFreeStages(
         savedAnswer: item.answer,
         answer: choice?.answer ?? item.answer,
         options: choice?.options,
+        spokenIndex: choice?.spokenIndex,
       };
     });
   const concept = ({ prompt, answer }: Practice) =>
@@ -155,10 +170,26 @@ export function handsFreeStages(
       text: `Up next: ${test.title}, ${when}. ${coverage.length ? `${topicIntro}: ${coverage.join("; ")}.` : "There aren’t any likely topics saved yet."}`,
     },
   ];
-  function addQuestion({ prompt, options, answer }: Practice) {
+  function addQuestion({
+    prompt,
+    options,
+    answer,
+    spokenIndex,
+  }: Practice & { spokenIndex?: number }) {
     const unit = libraryUnitFor({ prompt, options, answer });
     const passage = unit?.subject === "ELA" ? unit.example : undefined;
-    const choices = options?.length ? " " + options.join(". ") : "";
+    const choices = options?.length
+      ? " " +
+        options
+          .map((text, i) =>
+            spokenIndex === undefined ? text : `${choiceLetter(i)}: ${text}`,
+          )
+          .join(". ")
+      : "";
+    const spokenAnswer =
+      spokenIndex === undefined
+        ? answer
+        : `${choiceLetter(spokenIndex)}: ${answer}`;
     stages.push(
       {
         kind: "question",
@@ -167,7 +198,7 @@ export function handsFreeStages(
           : prompt + choices,
       },
       { kind: "think", duration: THINK_MS },
-      { kind: "answer", text: `The answer is: ${answer}` },
+      { kind: "answer", text: `The answer is: ${spokenAnswer}` },
     );
   }
   if (practice.length) {
