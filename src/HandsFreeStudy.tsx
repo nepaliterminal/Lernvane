@@ -34,7 +34,7 @@ export default function HandsFreeStudy({
   function start() {
     player.current?.stop();
     player.current = startHandsFree(
-      handsFreeStages(plan, quizzes, { readingUnits: studyUnits, mistakes }),
+      handsFreeStages(plan, quizzes, { libraryUnits: studyUnits, mistakes }),
       (text, finish) =>
         readAloud(
           text,

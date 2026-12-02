@@ -191,12 +191,39 @@ test("reads a Study Library passage before a saved mistake that depends on it", 
     ],
   };
   const stages = handsFreeStages(lazyPlan(state, today), [], {
-    readingUnits: [{ subject: "ELA", example: passage, questions: [reading] }],
+    libraryUnits: [{ subject: "ELA", example: passage, questions: [reading] }],
   });
   assert.ok(
     stages
       .find(({ kind }) => kind === "question")
       .text.startsWith(`Passage: ${passage} Question: ${reading.prompt}`),
+  );
+});
+
+test("uses the Study Library unit to rank untagged mistakes against packet topics", () => {
+  const matching = {
+    subject: "bio",
+    question: cells.prompt,
+    answer: cells.options[cells.answer],
+    options: cells.options,
+    resolved: false,
+  };
+  const mistakes = [
+    matching,
+    ...Array.from({ length: 5 }, (_, i) => ({
+      ...matching,
+      question: `Unrelated mistake ${i + 1}`,
+    })),
+  ];
+  const plan = lazyPlan({ ...workspace, mistakes }, today);
+  const stages = handsFreeStages(plan, [], {
+    mistakes,
+    libraryUnits: [{ subject: "Science", title: "Cells", questions: [cells] }],
+  });
+  assert.ok(
+    stages
+      .find(({ kind }) => kind === "question")
+      .text.startsWith(cells.prompt),
   );
 });
 

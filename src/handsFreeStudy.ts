@@ -17,10 +17,10 @@ export function handsFreeStages(
   plan: NonNullable<ReturnType<typeof lazyPlan>>,
   quizzes: readonly Quiz[],
   {
-    readingUnits = [],
+    libraryUnits = [],
     mistakes = [],
   }: {
-    readingUnits?: readonly StudyUnit[];
+    libraryUnits?: readonly StudyUnit[];
     mistakes?: readonly Mistake[];
   } = {},
 ): Stage[] {
@@ -33,6 +33,18 @@ export function handsFreeStages(
         : `in ${test.days} days`;
   const coverage = topics.map(({ title }) => title);
   const covered = new Set((packet?.topics ?? coverage).map(key));
+  function libraryUnitFor({ prompt, options, answer }: Practice) {
+    if (!options?.length) return;
+    return libraryUnits.find((unit) =>
+      unit.questions.some(
+        (question) =>
+          question.prompt === prompt &&
+          question.options[question.answer] === answer &&
+          question.options.length === options.length &&
+          question.options.every((choice, index) => choice === options[index]),
+      ),
+    );
+  }
   const questions = quizzes
     .filter(({ subject }) => subject === test.subject)
     .flatMap(({ questions }) => questions)
@@ -48,12 +60,11 @@ export function handsFreeStages(
           (mistake) => mistake.subject === test.subject && !mistake.resolved,
         )
         .reverse()
-        .map(({ question, options, answer, unit }) => ({
-          prompt: question,
-          options,
-          answer,
-          matchesCoverage: covered.has(key(unit ?? "")),
-        }))
+        .map(({ question, options, answer, unit }) => {
+          const item = { prompt: question, options, answer };
+          const topic = unit || libraryUnitFor(item)?.title || "";
+          return { ...item, matchesCoverage: covered.has(key(topic)) };
+        })
     : [];
   const seen = new Set<string>();
   const practice = [
@@ -87,21 +98,8 @@ export function handsFreeStages(
     },
   ];
   function addQuestion({ prompt, options, answer }: Practice) {
-    const passage =
-      options &&
-      readingUnits.find(
-        (unit) =>
-          unit.subject === "ELA" &&
-          unit.questions.some(
-            (question) =>
-              question.prompt === prompt &&
-              question.options[question.answer] === answer &&
-              question.options.length === options.length &&
-              question.options.every(
-                (choice, index) => choice === options[index],
-              ),
-          ),
-      )?.example;
+    const unit = libraryUnitFor({ prompt, options, answer });
+    const passage = unit?.subject === "ELA" ? unit.example : undefined;
     const choices = options?.length
       ? " " +
         options
