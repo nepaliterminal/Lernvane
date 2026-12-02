@@ -291,6 +291,7 @@ test("resolves typed answer letters and case differences before reading imported
             correctAnswer === "nucleus"
               ? ["Membrane", "Nucleus"]
               : ["A. Membrane", "B. Nucleus"],
+          ...(correctAnswer === "nucleus" ? { labels: ["a", "b"] } : {}),
           studentAnswer: "Membrane",
           correctAnswer,
         },
@@ -426,7 +427,7 @@ test("keeps abbreviations when choices do not start with ordered labels", () => 
   );
 });
 
-test("uses stored printed labels when OCR misses a choice and does not guess for unlabeled imports", () => {
+test("reads only the correct answer text when OCR drops a printed label", () => {
   const [item] = parseGradedTest(
     `1. ${cells.prompt}\nA. Membrane\nC. Nucleus\nD. Ribosome`,
   ).items;
@@ -436,34 +437,74 @@ test("uses stored printed labels when OCR misses a choice and does not guess for
     "Cells quiz",
     () => "wrong",
   );
+  assert.deepEqual(readPractice(mistake), [
+    { kind: "question", text: cells.prompt },
+    { kind: "answer", text: "The answer is: Nucleus" },
+  ]);
   assert.deepEqual(
     readPractice({
       ...mistake,
+      choiceLabels: undefined,
       options: item.options.map((option, i) => `${item.labels[i]}. ${option}`),
     }),
     [
-      {
-        kind: "question",
-        text: "What controls most cell activities? A: Membrane. B: Nucleus. C: Ribosome",
-      },
-      { kind: "answer", text: "The answer is: B: Nucleus" },
+      { kind: "question", text: cells.prompt },
+      { kind: "answer", text: "The answer is: Nucleus" },
     ],
   );
-  assert.deepEqual(readPractice(mistake), [
-    { kind: "question", text: cells.prompt },
-    { kind: "answer", text: "The answer is: C" },
-  ]);
+  assert.deepEqual(readPractice({ ...mistake, choiceLabels: undefined }), []);
+
+  const packetPlan = lazyPlan({ ...workspace, mistakes: [mistake] }, today);
+  assert.deepEqual(
+    handsFreeStages(packetPlan, [], { mistakes: [mistake] }).filter(
+      ({ kind }) => kind === "question" || kind === "answer",
+    ),
+    readPractice(mistake),
+  );
 });
 
-function readPractice(mistake) {
+function readPractice(mistake, cards = []) {
   const plan = lazyPlan(
-    { ...workspace, reviewPackets: [], mistakes: [mistake] },
+    { ...workspace, reviewPackets: [], mistakes: [mistake], cards },
     today,
   );
   return handsFreeStages(plan, []).filter(
     ({ kind }) => kind === "question" || kind === "answer",
   );
 }
+
+test("omits incomplete OCR choices and skips answers that depend on missing choices", () => {
+  const [item] = parseGradedTest(
+    `1. ${cells.prompt}\nA. Membrane\nB. Both A and C\nC. Nucleus`,
+  ).items;
+  const [mistake] = gradedMistakes(
+    [{ ...item, options: item.options.slice(0, 2), correctAnswer: "Membrane" }],
+    "bio",
+    "Cells quiz",
+    () => "wrong",
+  );
+  const expected = [
+    { kind: "question", text: cells.prompt },
+    { kind: "answer", text: "The answer is: Membrane" },
+  ];
+  assert.deepEqual(readPractice(mistake), expected);
+  assert.deepEqual(
+    readPractice({ ...mistake, choiceLabels: ["a", "b"] }),
+    expected,
+  );
+  assert.deepEqual(
+    readPractice({ ...mistake, choiceLabels: undefined }),
+    expected,
+  );
+  const unclear = { ...mistake, answer: "Both A and C" };
+  assert.deepEqual(
+    readPractice(
+      unclear,
+      mistakeCards([unclear], today, () => "card"),
+    ),
+    [],
+  );
+});
 
 test("retains typed corrections and reads matching choice text without inferring labels", () => {
   const [item] = parseGradedTest(`1. ${cells.prompt}\nA. B\nB. Other`).items;
@@ -480,7 +521,7 @@ test("retains typed corrections and reads matching choice text without inferring
   ]);
 });
 
-test("falls back to the typed answer when the labeled choice is blank or text is ambiguous", () => {
+test("skips imported answers when the labeled choice is blank or text is ambiguous", () => {
   const [item] = parseGradedTest(
     `1. ${cells.prompt}\nA. Nucleus\nB. X\nC. Ribosome`,
   ).items;
@@ -494,14 +535,11 @@ test("falls back to the typed answer when the labeled choice is blank or text is
   for (const sample of [
     {
       ...mistake,
-      options: item.options.map((option, i) => `${item.labels[i]}. ${option}`),
     },
+    { ...mistake, answer: "" },
     { ...mistake, answer: "cO", options: ["CO", "Co"] },
   ]) {
-    assert.deepEqual(readPractice(sample), [
-      { kind: "question", text: cells.prompt },
-      { kind: "answer", text: `The answer is: ${sample.answer}` },
-    ]);
+    assert.deepEqual(readPractice(sample), []);
   }
 });
 

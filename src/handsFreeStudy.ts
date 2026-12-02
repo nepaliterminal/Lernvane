@@ -3,6 +3,7 @@ import type { Mistake, Quiz } from "./model.ts";
 import type { StudyUnit } from "./study-library/units.ts";
 
 type Practice = { prompt: string; options?: string[]; answer: string };
+type ImportedPractice = Practice & Pick<Mistake, "choiceLabels" | "source">;
 type Stage =
   | {
       kind: "topics" | "question" | "answer" | "recall" | "done";
@@ -13,6 +14,9 @@ type Stage =
 const THINK_MS = 8_000;
 const key = (text: string) => text.trim().toLowerCase();
 const choiceLetter = (index: number) => String.fromCharCode(65 + index);
+const printedChoice = /^\(?([a-z])[.):](?:\s+(.*))?$/i;
+const answerLetter = /^\(?([a-z])\)?\.?$/i;
+const choiceReferences = /\b([a-z])\s+(?:and|or)\s+([a-z])\b/gi;
 
 function resolveChoice({
   options,
@@ -23,9 +27,7 @@ function resolveChoice({
   const text = answer.trim();
   const fullMatch =
     answerIndex ?? options.findIndex((choice) => choice.trim() === text);
-  const labels = options.map((choice) =>
-    /^\(?([a-z])[.):](?:\s+(.*))?$/i.exec(choice.trim()),
-  );
+  const labels = options.map((choice) => printedChoice.exec(choice.trim()));
   const hasPrintedPrefixes = labels.every((label) => label !== null);
   const labeledOptions =
     hasPrintedPrefixes &&
@@ -47,7 +49,7 @@ function resolveChoice({
   }
   if (fullMatch !== -1) return resolved(fullMatch);
   if (labeledOptions) {
-    const letter = /^\(?([a-z])\)?\.?$/i.exec(text);
+    const letter = answerLetter.exec(text);
     if (letter) {
       const index = labeledOptions.findIndex(
         (label) => key(label[1]) === key(letter[1]),
@@ -61,6 +63,73 @@ function resolveChoice({
     key(choice) === key(text) ? [i] : [],
   );
   if (matches.length === 1) return resolved(matches[0]);
+}
+
+function resolveImportedChoice({
+  options = [],
+  choiceLabels,
+  answer,
+}: ImportedPractice) {
+  const text = answer.trim();
+  const printed = options.map((option) => printedChoice.exec(option.trim()));
+  const embeddedLabels =
+    options.length >= 2 &&
+    printed.every((match) => match !== null) &&
+    printed.some(
+      (match) => key(match[1]) === "a" || /[):]/.test(match[0].slice(0, 3)),
+    ) &&
+    new Set(printed.map((match) => key(match[1]))).size === options.length
+      ? printed
+      : undefined;
+  const labels = choiceLabels ?? embeddedLabels?.map((match) => match[1]);
+  const choices = (
+    choiceLabels
+      ? options
+      : (embeddedLabels?.map((match) => match[2] ?? "") ?? options)
+  ).map((option) => option.trim());
+  const complete =
+    choices.length >= 2 &&
+    labels?.length === choices.length &&
+    labels.every((label, i) => key(label) === key(choiceLetter(i))) &&
+    choices.every(
+      (choice) =>
+        choice &&
+        [...choice.matchAll(choiceReferences)].every(([, first, second]) =>
+          [first, second].every((label) =>
+            labels.some((printed) => key(printed) === key(label)),
+          ),
+        ),
+    );
+
+  let index = options.findIndex((option) => option.trim() === text);
+  if (index === -1) index = choices.indexOf(text);
+  if (index === -1) {
+    const matches = choices.flatMap((choice, i) =>
+      key(choice) === key(text) ? [i] : [],
+    );
+    if (matches.length > 1) return { answer: "" };
+    if (matches.length === 1) index = matches[0];
+  }
+  const letter = answerLetter.exec(text);
+  if (index === -1 && letter && labels?.length === choices.length) {
+    const matches = labels.flatMap((label, i) =>
+      key(label) === key(letter[1]) ? [i] : [],
+    );
+    if (matches.length === 1) index = matches[0];
+  }
+  const correct = choices[index] || (letter ? "" : text);
+  if (complete && choices[index])
+    return { answer: correct, options: choices, spokenIndex: index };
+  return {
+    answer:
+      answerLetter.test(correct) ||
+      [...correct.matchAll(choiceReferences)].length ||
+      /\b(?:all|none) of the above\b/i.test(correct)
+        ? ""
+        : correct,
+    options: undefined,
+    spokenIndex: undefined,
+  };
 }
 
 export function handsFreeStages(
@@ -111,22 +180,50 @@ export function handsFreeStages(
           (mistake) => mistake.subject === test.subject && !mistake.resolved,
         )
         .reverse()
-        .map(({ question, options, answer, unit }) => {
-          const item = { prompt: question, options, answer };
+        .map(({ question, options, answer, unit, source, choiceLabels }) => {
+          const item = {
+            prompt: question,
+            options,
+            answer,
+            source,
+            choiceLabels,
+          };
           const topic = unit || libraryUnitFor(item)?.title || "";
           return { ...item, matchesCoverage: covered.has(key(topic)) };
         })
     : [];
+  const concept = ({ prompt, answer }: Practice) =>
+    JSON.stringify([key(prompt), answer.trim()]);
+  const importedCards = new Set(
+    [
+      ...mistakes
+        .filter(({ subject }) => subject === test.subject)
+        .map(({ question, ...item }) => ({ ...item, prompt: question })),
+      ...steps
+        .filter(({ kind }) => kind === "mistakes")
+        .flatMap(({ items }) => items),
+    ]
+      .filter(
+        (item) =>
+          item.source !== undefined && !resolveImportedChoice(item).options,
+      )
+      .map(concept),
+  );
   const candidates = [
     ...questions,
     ...packetMistakes,
-    ...steps.flatMap(({ items }) =>
-      items.map((item) => ({ ...item, matchesCoverage: false })),
+    ...steps.flatMap(({ items, kind }) =>
+      items
+        .filter((item) => kind !== "cards" || !importedCards.has(concept(item)))
+        .map((item) => ({ ...item, matchesCoverage: false })),
     ),
   ]
     .sort((a, b) => Number(b.matchesCoverage) - Number(a.matchesCoverage))
     .map((item) => {
-      const choice = resolveChoice(item);
+      const choice =
+        "source" in item && item.source !== undefined
+          ? resolveImportedChoice(item)
+          : resolveChoice(item);
       return {
         ...item,
         savedAnswer: item.answer,
@@ -135,8 +232,6 @@ export function handsFreeStages(
         spokenIndex: choice?.spokenIndex,
       };
     });
-  const concept = ({ prompt, answer }: Practice) =>
-    JSON.stringify([key(prompt), answer.trim()]);
   const withChoices = new Set(
     candidates
       .filter(({ options, answer }) => options?.length && answer?.trim())

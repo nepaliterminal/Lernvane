@@ -127,6 +127,7 @@ const collections = {
     explanation: optional(string),
     resolved: bool,
     options: optional(strings),
+    choiceLabels: optional(strings),
     unit: optional(string),
     studentAnswer: optional(string),
     source: optional(string),
