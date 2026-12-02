@@ -494,8 +494,15 @@ test("reads free-response OCR answers that contain letters", () => {
   }
 });
 
-test("skips letter-only references on unlabeled imported choices", () => {
-  for (const answer of ["A only", "Only A", "Choices A, B and C"]) {
+test("skips references to unlabeled imported choices even when followed by prose", () => {
+  for (const answer of [
+    "A only",
+    "Only A",
+    "Choices A, B and C",
+    "A and C are both correct",
+    "A, B and C are all correct",
+    "A only is correct",
+  ]) {
     const [mistake] = gradedMistakes(
       [
         {
@@ -504,6 +511,43 @@ test("skips letter-only references on unlabeled imported choices", () => {
           correctAnswer: answer,
         },
       ],
+      "bio",
+      "Cells quiz",
+      () => "wrong",
+    );
+    assert.deepEqual(readPractice(mistake), []);
+  }
+});
+
+test("reads letter fractions from unlabeled imported choices as answer text", () => {
+  for (const answer of ["x/y", "X/Y"]) {
+    const [mistake] = gradedMistakes(
+      [
+        {
+          prompt: "What is the ratio?",
+          options: [answer, "No ratio"],
+          correctAnswer: answer,
+        },
+      ],
+      "bio",
+      "Cells quiz",
+      () => "wrong",
+    );
+    assert.deepEqual(readPractice(mistake), [
+      { kind: "question", text: mistake.question },
+      { kind: "answer", text: `The answer is: ${answer}` },
+    ]);
+  }
+});
+
+test("skips answers that refer to choices when OCR captured none", () => {
+  for (const answer of [
+    "All of the above",
+    "None of the above",
+    "Both of the above",
+  ]) {
+    const [mistake] = gradedMistakes(
+      [{ prompt: cells.prompt, options: [], correctAnswer: answer }],
       "bio",
       "Cells quiz",
       () => "wrong",

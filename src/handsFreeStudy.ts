@@ -17,10 +17,13 @@ const choiceLetter = (index: number) => String.fromCharCode(65 + index);
 const printedChoice = /^\(?([a-z])[.):](?:\s+(.*))?$/i;
 const answerLetter = /^\(?([a-z])\)?\.?$/i;
 const choiceReference =
-  /^(?:(?:both|either|only|choices?|options?|answers?)\s+)?[a-z](?:\s*(?:,\s*(?:(?:and|or)\s+)?|(?:and|or)\s+|[&/])\s*[a-z])*(?:\s+only)?[.!]?$/i;
+  /\b[A-Z]\b(?:(?:,\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+|\s*&\s*)[A-Z]\b)+|\b[A-Z]\s+only\b|\b[Oo]nly\s+[A-Z]\b/g;
+const aboveReference = /\b(?:all(?:\s*\/\s*none)?|none|both) of the above\b/i;
 
 function referencedLetters(text: string) {
-  return choiceReference.test(text) ? (text.match(/\b[a-z]\b/gi) ?? []) : [];
+  return (text.match(choiceReference) ?? []).flatMap(
+    (match) => match.match(/\b[A-Z]\b/g) ?? [],
+  );
 }
 
 function resolveChoice({
@@ -76,7 +79,8 @@ function resolveImportedChoice({
   answer,
 }: ImportedPractice) {
   const text = answer.trim();
-  if (!options.length && !choiceLabels?.length) return { answer: text };
+  if (!options.length && !choiceLabels?.length)
+    return { answer: aboveReference.test(text) ? "" : text };
 
   const printed = options.map((option) => printedChoice.exec(option.trim()));
   const embeddedLabels =
@@ -130,7 +134,7 @@ function resolveImportedChoice({
     answer:
       answerLetter.test(correct) ||
       referencedLetters(correct).length ||
-      /\b(?:all|none) of the above\b/i.test(correct)
+      aboveReference.test(correct)
         ? ""
         : correct,
     options: undefined,
