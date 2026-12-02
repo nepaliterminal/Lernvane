@@ -13,6 +13,7 @@ import { handleQuizBattle } from "./quiz-battle.js";
 import { handleSupport } from "./max-support.js";
 import { handleAI } from "./ai.js";
 import { handleUsage } from "./usage.js";
+import { handlePacketTransfer, handlePacketUpload } from "./packet-transfer.js";
 
 const api = new Map([
   ["/api/trial-campaign", handleTrialCampaign],
@@ -25,6 +26,8 @@ const api = new Map([
   ["/api/class-pacing", handleClassPacing],
   ["/api/quiz-battle", handleQuizBattle],
   ["/api/usage", handleUsage],
+  ["/api/packet-transfer", handlePacketTransfer],
+  ["/api/packet-upload", handlePacketUpload],
 ]);
 const types = {
   ".html": "text/html; charset=utf-8",

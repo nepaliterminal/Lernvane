@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, FileText, Plus, Upload } from "lucide-react";
 import type { Subject } from "./model";
 import { uid } from "./model";
@@ -12,6 +12,7 @@ import {
 } from "./review-packet-schema.js";
 import { packetTopics, suggestPacketTopics } from "./reviewPacket";
 import type { ReviewPacket } from "./reviewPacket";
+import PacketPhoneTransfer, { type PacketPhoneUser } from "./PacketPhoneTransfer";
 import "./review-packets.css";
 
 type PacketProps = {
@@ -22,6 +23,7 @@ type PacketProps = {
   save: (packet: ReviewPacket) => string | undefined;
   remove: (id: string) => string | undefined;
   openSubjects: () => void;
+  phoneUser?: PacketPhoneUser;
 };
 
 export default function ReviewPackets({
@@ -32,6 +34,7 @@ export default function ReviewPackets({
   save,
   remove,
   openSubjects,
+  phoneUser,
 }: PacketProps) {
   const heading = useId();
   const [draft, setDraft] = useState<ReviewPacket>();
@@ -90,6 +93,7 @@ export default function ReviewPackets({
           key={draft.id}
           draft={draft}
           subjects={subjects}
+          phoneUser={phoneUser}
           save={(packet) => {
             const issue = save(packet);
             if (issue) return issue;
@@ -171,7 +175,8 @@ function PacketEditor({
   subjects,
   save,
   cancel,
-}: Pick<PacketProps, "subjects" | "save"> & {
+  phoneUser,
+}: Pick<PacketProps, "subjects" | "save" | "phoneUser"> & {
   draft: ReviewPacket;
   cancel: () => void;
 }) {
@@ -181,10 +186,16 @@ function PacketEditor({
   const [text, setText] = useState(draft.text);
   const [topics, setTopics] = useState(draft.topics.join("\n"));
   const [files, setFiles] = useState<File[]>([]);
+  const [phoneActive, setPhoneActive] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const active = useRef<AbortController>();
   useEffect(() => () => active.current?.abort(), []);
+  const receivePhotos = useCallback((photos: File[]) => {
+    setFiles(photos);
+    setError("");
+    setStatus("");
+  }, []);
 
   async function read() {
     if (active.current || !files.length) return;
@@ -244,7 +255,7 @@ function PacketEditor({
       className="review-packet-editor"
       onSubmit={(event) => {
         event.preventDefault();
-        if (active.current) return;
+        if (active.current || phoneActive) return;
         const packet = {
           ...draft,
           title: title.trim(),
@@ -307,9 +318,9 @@ function PacketEditor({
       </div>
       <p className="small muted">
         Choose one PDF or up to {maxPages} JPEG, PNG or WebP page photos, or
-        paste text below. Printed English reads best. Files stay on this device;
-        saved text is shared when you ask the coach to use it and is included in
-        workspace backups.
+        paste text below. Printed English reads best. Files chosen here stay on
+        this device; phone photos use a temporary encrypted transfer. Saved text
+        is included in workspace backups and shared with the coach only when you ask.
       </p>
       <label className="field">
         Packet files
@@ -317,7 +328,7 @@ function PacketEditor({
           type="file"
           multiple
           accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
-          disabled={onScan}
+          disabled={onScan || phoneActive}
           onChange={(e) => {
             const chosen = Array.from(e.currentTarget.files ?? []);
             const issue = chosen.length ? chapterError(chosen) : "";
@@ -328,6 +339,14 @@ function PacketEditor({
           }}
         />
       </label>
+      {phoneUser && (
+        <PacketPhoneTransfer
+          user={phoneUser}
+          disabled={onScan || !!files.length}
+          onPhotos={receivePhotos}
+          setActive={setPhoneActive}
+        />
+      )}
       {!!files.length && (
         <ol
           className="review-packet-pages"
@@ -359,6 +378,11 @@ function PacketEditor({
           <Upload size={16} aria-hidden="true" />{" "}
           {text.trim() ? "Read files and replace text" : "Read packet"}
         </button>
+        {!!files.length && !onScan && (
+          <button type="button" onClick={() => { setFiles([]); setStatus(""); setError(""); }}>
+            Clear files
+          </button>
+        )}
         {onScan && (
           <button
             type="button"
@@ -405,7 +429,7 @@ function PacketEditor({
         </p>
       )}
       <div className="row">
-        <button className="primary" type="submit" disabled={onScan}>
+        <button className="primary" type="submit" disabled={onScan || phoneActive}>
           Save review packet
         </button>
         <button type="button" onClick={cancel}>

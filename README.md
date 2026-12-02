@@ -108,6 +108,14 @@ To enable class pacing, apply `scripts/class-pacing.sql` to the existing private
 
 In **Quiz Battle**, the class owner picks an existing quiz for the current topic. Joined classmates get one 90-second attempt each, on their own time. Most correct answers wins, with faster finishes breaking ties. Only the class sees the nickname, score, and time. Apply `scripts/class-pacing.sql` again on existing installations to add the battle tables. The **Try Quiz Battle** button in the demo lets visitors race simulated classmates without an account.
 
+### Review packet photos from a phone
+
+Before deploying the QR handoff, apply `scripts/packet-transfer.sql` to the existing private `CRAMLY_DATABASE_URL` database. Use HTTPS (or localhost in development) and the existing website protection and Firebase settings. No new environment variables are required. Without the tables, local PDF/photo upload and pasted text still work.
+
+On the computer, open a review packet draft and choose **Use phone camera**. Scan the code, take or select up to 12 photos on the phone, and send them back. The phone gets only a write-only upload link, not workspace access. The computer decrypts the photos and reads them locally after the student clicks **Read packet**.
+
+The 15-minute transfer keeps encrypted pages temporarily in PostgreSQL. The computer requests deletion after receiving or canceling, and new transfers sweep expired rows. For installations that need cleanup even with no new transfers, schedule `DELETE FROM packet_transfers WHERE expires_at <= now();` in the database; it also removes the associated pages.
+
 Reapply `scripts/class-pacing.sql` before deploying the owner-only **Usage** report on `/admin`, even if class pacing is already enabled. Usage stores weekly counters, not account identifiers. Weeks start Monday UTC. Active students are estimated from one report per signed-in browser per week, so shared browsers and multiple devices can affect the count. Sign-ups and new class memberships are counted from rollout onward; current memberships include older rows that still exist. There is no historical backfill.
 
 Keep the existing public `VITE_FIREBASE_API_KEY` and `VITE_FIREBASE_PROJECT_ID` available at server runtime so the signup counter can verify recent account creation with Firebase. If verification is unavailable, sign-in still works but that signup is not counted.

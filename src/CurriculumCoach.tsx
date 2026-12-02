@@ -18,6 +18,7 @@ import {
 import AnswerMarkdown from "./AnswerMarkdown";
 import NextTestForecast from "./NextTestForecast";
 import ReviewPackets from "./ReviewPackets";
+import type { PacketPhoneUser } from "./PacketPhoneTransfer";
 import { forecastSubject } from "./nextTestForecast";
 import { packetCoachContext, sameReviewPacket } from "./reviewPacket";
 import type { ReviewPacket } from "./reviewPacket";
@@ -46,6 +47,7 @@ type Props = {
   savePacket: (p: ReviewPacket) => string | undefined;
   removePacket: (id: string) => string | undefined;
   openSubjects: () => void;
+  phoneUser?: PacketPhoneUser;
   save: (p: CurriculumProfile) => void;
   runAI: (kind: string, context: string, message: string) => Promise<string>;
   allowance: number | null | undefined;
@@ -88,6 +90,7 @@ export default function CurriculumCoach({
   savePacket,
   removePacket,
   openSubjects,
+  phoneUser,
   save,
   runAI,
   allowance,
@@ -269,6 +272,7 @@ export default function CurriculumCoach({
         }}
         remove={removePacket}
         openSubjects={openSubjects}
+        phoneUser={phoneUser}
       />
 
       {(p || !!packets.length) && !showEditor && !changingOrder && (
