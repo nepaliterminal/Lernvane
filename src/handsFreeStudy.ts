@@ -158,12 +158,7 @@ export function handsFreeStages(
   function addQuestion({ prompt, options, answer }: Practice) {
     const unit = libraryUnitFor({ prompt, options, answer });
     const passage = unit?.subject === "ELA" ? unit.example : undefined;
-    const choices = options?.length
-      ? " " +
-        options
-          .map((option, i) => `${String.fromCharCode(65 + i)}: ${option}`)
-          .join(". ")
-      : "";
+    const choices = options?.length ? " " + options.join(". ") : "";
     stages.push(
       {
         kind: "question",

@@ -53,7 +53,7 @@ test("reads the next test and packet topics before matching quiz questions and t
   assert.deepEqual(stages.slice(2, 5), [
     {
       kind: "question",
-      text: "What controls most cell activities? A: Nucleus. B: Membrane",
+      text: "What controls most cell activities? Nucleus. Membrane",
     },
     { kind: "think", duration: 8000 },
     { kind: "answer", text: "The answer is: Nucleus" },
@@ -61,8 +61,8 @@ test("reads the next test and packet topics before matching quiz questions and t
   assert.deepEqual(
     stages.filter(({ kind }) => kind === "question").map(({ text }) => text),
     [
-      "What controls most cell activities? A: Nucleus. B: Membrane",
-      "What carries genetic information? A: Starch. B: DNA",
+      "What controls most cell activities? Nucleus. Membrane",
+      "What carries genetic information? Starch. DNA",
     ],
   );
   assert.equal(stages.at(-1).kind, "done");
@@ -83,8 +83,8 @@ test("keeps shared question stems with different choices but drops reordered dup
   assert.deepEqual(
     stages.filter(({ kind }) => kind === "question").map(({ text }) => text),
     [
-      "What controls most cell activities? A: Nucleus. B: Membrane",
-      "What controls most cell activities? A: Nucleus. B: Ribosome",
+      "What controls most cell activities? Nucleus. Membrane",
+      "What controls most cell activities? Nucleus. Ribosome",
     ],
   );
 });
@@ -251,7 +251,7 @@ test("does not read a flashcard generated from a mistake as a second question", 
   const stages = handsFreeStages(plan, []);
   assert.deepEqual(
     stages.filter(({ kind }) => kind === "question").map(({ text }) => text),
-    ["What controls most cell activities? A: Nucleus. B: Membrane"],
+    ["What controls most cell activities? Nucleus. Membrane"],
   );
 });
 
@@ -310,7 +310,7 @@ test("resolves typed answer letters and case differences before reading imported
       [
         {
           kind: "question",
-          text: "What controls most cell activities? A: Membrane. B: Nucleus",
+          text: "What controls most cell activities? Membrane. Nucleus",
         },
         { kind: "answer", text: "The answer is: Nucleus" },
       ],
@@ -338,9 +338,36 @@ test("keeps options when a saved quiz answer includes the full printed choice", 
     [
       {
         kind: "question",
-        text: "What is the final electron acceptor? A: Water. B: Oxygen",
+        text: "What is the final electron acceptor? Water. Oxygen",
       },
       { kind: "answer", text: "The answer is: Oxygen" },
+    ],
+  );
+});
+
+test("does not assign new letters to choices with out-of-order printed prefixes", () => {
+  const quizzes = [
+    {
+      subject: "bio",
+      questions: [
+        {
+          prompt: "What is the final electron acceptor?",
+          options: ["B) Oxygen", "A) Water"],
+          answer: 0,
+          topic: "Respiration",
+        },
+      ],
+    },
+  ];
+  const stages = handsFreeStages(lazyPlan(workspace, today), quizzes);
+  assert.deepEqual(
+    stages.filter(({ kind }) => kind === "question" || kind === "answer"),
+    [
+      {
+        kind: "question",
+        text: "What is the final electron acceptor? B) Oxygen. A) Water",
+      },
+      { kind: "answer", text: "The answer is: B) Oxygen" },
     ],
   );
 });
@@ -365,7 +392,7 @@ test("keeps abbreviations when choices do not start with ordered labels", () => 
     [
       {
         kind: "question",
-        text: "Which bacterium is shown? A: E. coli. B: E. faecalis",
+        text: "Which bacterium is shown? E. coli. E. faecalis",
       },
       { kind: "answer", text: "The answer is: E. coli" },
     ],
@@ -390,7 +417,7 @@ test("uses stored printed labels when OCR misses a choice and does not guess for
     [
       {
         kind: "question",
-        text: "What controls most cell activities? A: Membrane. B: Nucleus. C: Ribosome",
+        text: "What controls most cell activities? Membrane. Nucleus. Ribosome",
       },
       { kind: "answer", text: "The answer is: Nucleus" },
     ],
@@ -421,7 +448,7 @@ test("retains typed corrections and reads matching choice text without inferring
   );
   assert.equal(mistake.answer, "b");
   assert.deepEqual(readPractice(mistake), [
-    { kind: "question", text: `${cells.prompt} A: B. B: Other` },
+    { kind: "question", text: `${cells.prompt} B. Other` },
     { kind: "answer", text: "The answer is: B" },
   ]);
 });
