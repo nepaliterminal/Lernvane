@@ -58,8 +58,15 @@ type Playlist = { uri: string; name: string };
 
 let tokens: SpotifyTokens | undefined;
 let tokensOwner = "";
+// Bumped on disconnect so a refresh already in flight can't sign back in.
+let session = 0;
+function clearTokens() {
+  tokens = undefined;
+  session++;
+}
 
 async function tokenRequest(params: Record<string, string>) {
+  const started = session;
   const res = await fetch("https://accounts.spotify.com/api/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -67,6 +74,7 @@ async function tokenRequest(params: Record<string, string>) {
   });
   const next = readTokens(await res.json().catch(() => ({})), tokens?.refresh);
   if (!res.ok || !next) throw new Error("Spotify sign-in failed.");
+  if (started !== session) throw new Error("Not connected to Spotify.");
   tokens = next;
   return next.access;
 }
@@ -200,7 +208,7 @@ export default function SpotifyPlayer({
   // A different Lernvane workspace in this tab never inherits the last
   // student's Spotify connection.
   if (tokensOwner !== owner) {
-    tokens = undefined;
+    clearTokens();
     tokensOwner = owner;
   }
   const [connected, setConnected] = useState(Boolean(tokens));
@@ -224,7 +232,7 @@ export default function SpotifyPlayer({
     player.current?.disconnect();
     player.current = undefined;
     deviceRef.current = "";
-    tokens = undefined;
+    clearTokens();
     setConnected(false);
     setDevice("");
     setState(null);
