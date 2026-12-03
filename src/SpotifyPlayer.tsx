@@ -275,7 +275,7 @@ export default function SpotifyPlayer({
       if (state) void p.resume();
       else playSelected();
     } else void p.pause();
-  }, [withTimer, running, mode, device]);
+  }, [withTimer, running, mode, device, selected]);
 
   useEffect(() => {
     void player.current?.setVolume(volume);
