@@ -268,14 +268,24 @@ export default function SpotifyPlayer({
     }).catch(fail);
   };
 
+  const startWhenSelected = useRef(false);
+
   useEffect(() => {
     const p = player.current;
+    startWhenSelected.current = false;
     if (!withTimer || !p || !device) return;
     if (running && mode === "focus") {
       if (state) void p.resume();
-      else playSelected();
+      else if (selected) playSelected();
+      else startWhenSelected.current = true;
     } else void p.pause();
-  }, [withTimer, running, mode, device, selected]);
+  }, [withTimer, running, mode, device]);
+
+  useEffect(() => {
+    if (!selected || !startWhenSelected.current) return;
+    startWhenSelected.current = false;
+    playSelected();
+  }, [selected]);
 
   useEffect(() => {
     void player.current?.setVolume(volume);
