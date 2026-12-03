@@ -145,6 +145,7 @@
 .room-spotify select {
   min-height: 44px;
   color: #182a3c;
+  background: #fffaf0;
 }
 .room-spotify .room-check {
   display: flex;
