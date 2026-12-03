@@ -13,6 +13,7 @@ import {
   type SpeechReader,
 } from "./kokoroSpeech";
 import { readAloud } from "./max/tutors/speech";
+import { beginStudyAudioPlayback } from "./studyAudioSession";
 import { studyUnits } from "./study-library/units";
 import { studySystemVoice } from "./studySystemVoice";
 import "./hands-free-study.css";
@@ -61,6 +62,7 @@ export default function HandsFreeStudy({
           type: "module",
         }),
       createAudio: () => new AudioContext(),
+      beginPlayback: () => beginStudyAudioPlayback(navigator),
       update: setKokoroStatus,
     }));
   }

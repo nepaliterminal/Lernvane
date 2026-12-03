@@ -20,6 +20,7 @@ const failure =
 export function createKokoroSpeech({
   createWorker,
   createAudio,
+  beginPlayback,
   update,
 }: {
   createWorker: () => Pick<
@@ -27,6 +28,7 @@ export function createKokoroSpeech({
     "postMessage" | "terminate" | "onmessage" | "onerror" | "onmessageerror"
   >;
   createAudio: () => AudioContext;
+  beginPlayback?: () => (() => void) | undefined;
   update: (status: KokoroStatus) => void;
 }) {
   let status: KokoroStatus = "idle";
@@ -112,6 +114,7 @@ export function createKokoroSpeech({
     const chunks = speechChunks(text);
     let chunk = chunks.next();
     let source: AudioBufferSourceNode | undefined;
+    let endPlayback: (() => void) | undefined;
     let stopFallback: (() => void) | undefined;
     let request: number | undefined;
     let synthesisTimer: ReturnType<typeof setTimeout> | undefined;
@@ -121,6 +124,8 @@ export function createKokoroSpeech({
       source.onended = null;
       source.disconnect();
       source = undefined;
+      endPlayback?.();
+      endPlayback = undefined;
     }
     function next() {
       if (chunk.done) {
@@ -173,6 +178,7 @@ export function createKokoroSpeech({
             chunk = chunks.next();
             next();
           };
+          endPlayback = beginPlayback?.();
           source.start();
         } catch {
           fail();

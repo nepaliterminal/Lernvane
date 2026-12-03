@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { startHandsFree } from "../src/handsFreeStudy.ts";
 import { createKokoroSpeech } from "../src/kokoroSpeech.ts";
+import { beginStudyAudioPlayback } from "../src/studyAudioSession.ts";
 import { studySystemVoice } from "../src/studySystemVoice.ts";
 
-function setup(t) {
+function setup(t, browser = {}) {
   const sent = [];
   const statuses = [];
   const audio = [];
@@ -34,6 +35,7 @@ function setup(t) {
         connect() {},
         disconnect() {},
         start() {
+          this.sessionTypeAtStart = browser.audioSession?.type;
           audio.push(this);
         },
         stop() {
@@ -41,6 +43,7 @@ function setup(t) {
         },
       }),
     }),
+    beginPlayback: () => beginStudyAudioPlayback(browser),
     update: (status) => statuses.push(status),
   });
   t.after(() => voice.dispose());
@@ -65,6 +68,23 @@ function setup(t) {
 }
 
 const samples = new Float32Array([0.1, -0.1]);
+
+test("routes Kokoro as playback before starting a source and restores the audio session", (t) => {
+  const audioSession = { type: "auto" };
+  const mock = setup(t, { audioSession });
+  mock.voice.prepare();
+  mock.reply({ kind: "ready" });
+  assert.equal(audioSession.type, "auto");
+  const stop = mock.voice.read("Question", 1, mock.fallback, mock.finish);
+  mock.reply({ kind: "audio", id: 1, samples, sampleRate: 24_000 });
+  assert.equal(mock.audio[0].sessionTypeAtStart, "playback");
+  stop();
+  assert.equal(audioSession.type, "auto");
+  mock.voice.read("Answer", 1, mock.fallback, mock.finish);
+  mock.reply({ kind: "audio", id: 2, samples, sampleRate: 24_000 });
+  mock.audio[1].onended();
+  assert.equal(audioSession.type, "auto");
+});
 
 test("starts Kokoro lazily and switches from system speech between stages", (t) => {
   const mock = setup(t);
