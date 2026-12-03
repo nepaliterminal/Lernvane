@@ -70,7 +70,9 @@ export function playFocusSound(
   source.start();
   extras.forEach((n) => n.start());
   return {
-    setVolume: (v) => gain.gain.setTargetAtTime(v, audio.currentTime, 0.05),
+    setVolume: (v) => {
+      gain.gain.setTargetAtTime(v, audio.currentTime, 0.05);
+    },
     stop: () => {
       [source, ...extras].forEach((n) => n.stop());
       gain.disconnect();

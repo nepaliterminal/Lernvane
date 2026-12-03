@@ -29,7 +29,9 @@ function StudySounds() {
     player.current = playFocusSound(audio.current, sound, volume);
     // Volume changes go through setVolume without restarting the sound.
   }, [sound]);
-  useEffect(() => player.current?.setVolume(volume), [volume]);
+  useEffect(() => {
+    player.current?.setVolume(volume);
+  }, [volume]);
   useEffect(
     () => () => {
       player.current?.stop();
