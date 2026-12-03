@@ -152,6 +152,42 @@
   align-items: center;
   gap: 8px;
 }
+.room-spotify-now {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.room-spotify-now img,
+.room-spotify-art {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: rgba(255, 250, 240, 0.12);
+}
+.room-spotify-now div {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.room-spotify-now strong,
+.room-spotify-now span,
+.room-spotify-now small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-spotify-now strong {
+  color: #fffaf0;
+  font-size: 15px;
+}
+.room-spotify-now span,
+.room-spotify-now small {
+  color: #d8e2e7;
+  font-size: 13px;
+}
 .room-spotify-controls {
   display: flex;
   flex-wrap: wrap;
