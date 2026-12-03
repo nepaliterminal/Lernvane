@@ -348,8 +348,14 @@ export default function SpotifyPlayer({
           device: { id: device, name: "Lernvane" },
         }
       : remote;
-  const target = () =>
-    device && !elsewhere ? "?device_id=" + encodeURIComponent(device) : "";
+  // With no active device, wake one the student has open (an idle app).
+  const target = async () => {
+    if (device && !elsewhere) return "?device_id=" + encodeURIComponent(device);
+    if (remote?.device) return "";
+    const list = (await api("/me/player/devices"))?.devices ?? [];
+    const id = list.find((d: any) => d?.id && !d.is_restricted)?.id;
+    return id ? "?device_id=" + encodeURIComponent(id) : "";
+  };
   const control = (path: string, method: string, body?: object) => {
     void player.current?.activateElement?.();
     setMessage("");
@@ -360,11 +366,16 @@ export default function SpotifyPlayer({
   };
   const playSelected = () => {
     if (!selected) return;
-    control("/me/player/play" + target(), "PUT", {
-      context_uri: selected,
-    }).catch(fail);
+    target()
+      .then((q) =>
+        control("/me/player/play" + q, "PUT", { context_uri: selected }),
+      )
+      .catch(fail);
   };
-  const resume = () => control("/me/player/play" + target(), "PUT").catch(fail);
+  const resume = () =>
+    target()
+      .then((q) => control("/me/player/play" + q, "PUT"))
+      .catch(fail);
   const pause = () => control("/me/player/pause", "PUT");
 
   const startWhenSelected = useRef(false);
