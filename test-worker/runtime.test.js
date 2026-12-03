@@ -35,6 +35,18 @@ test("Workers routes real assets through the gate and preserves signed webhook b
     });
   assert.match(await (await send("/")).text(), /Try the demo/);
   assert.match(await (await send("/workspace/")).text(), /Continue with Google/);
+  for (const path of ["/workspace", "/workspace/", "/admin", "/admin/"]) {
+    const page = await send(path);
+    assert.equal(page.status, 200, path);
+    assert.equal(page.headers.get("x-robots-tag"), "noindex", path);
+  }
+  const demo = await send("/demo");
+  assert.equal(demo.headers.get("x-robots-tag"), "noindex");
+  const demoPath = (await demo.text()).match(/href="([^"]+)"/)[1];
+  const demoCookie = demo.headers.getSetCookie()[0].split(";")[0];
+  const demoWorkspace = await send(demoPath, { headers: { cookie: demoCookie } });
+  assert.equal(demoWorkspace.status, 200);
+  assert.equal(demoWorkspace.headers.get("x-robots-tag"), "noindex");
   const robots = await send("/robots.txt");
   assert.equal(robots.status, 200);
   assert.match(robots.headers.get("content-type"), /^text\/plain\b/);
@@ -44,11 +56,9 @@ test("Workers routes real assets through the gate and preserves signed webhook b
     "User-agent: *",
     "Allow: /",
     "Allow: /signin",
-    "Disallow: /api/",
-    "Disallow: /admin",
-    "Disallow: /workspace/",
     "Sitemap: https://lernvane.krynolux.work/sitemap.xml",
   ]) assert.ok(rules.split("\n").includes(line));
+  assert.deepEqual(rules.match(/^Disallow:.*$/gm), ["Disallow: /api/"]);
   const sitemap = await send("/sitemap.xml");
   assert.equal(sitemap.status, 200);
   assert.match(sitemap.headers.get("content-type"), /\/xml\b/);

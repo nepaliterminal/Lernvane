@@ -1,10 +1,6 @@
 User-agent: *
 Allow: /
 Allow: /signin
-Allow: /workspace/icon.svg$
 Disallow: /api/
-Disallow: /admin
-Disallow: /workspace$
-Disallow: /workspace/
 
 Sitemap: https://lernvane.krynolux.work/sitemap.xml
