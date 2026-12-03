@@ -23,6 +23,15 @@ test("every focus sound fills a finite, clip-free loop", () => {
   }
 });
 
+test("each loop wraps around without a jump at the seam", () => {
+  for (const { id } of focusSounds) {
+    const data = fillNoise(id, new Float32Array(44_100), seeded(7));
+    const steps = data.slice(1).map((v, i) => Math.abs(v - data[i]));
+    const seam = Math.abs(data[0] - data[data.length - 1]);
+    assert.ok(seam <= Math.max(...steps), id);
+  }
+});
+
 test("brown noise drifts slowly while rain stays brighter", () => {
   const step = (data) =>
     data.slice(1).reduce((sum, v, i) => sum + Math.abs(v - data[i]), 0) /

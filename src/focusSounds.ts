@@ -7,26 +7,35 @@ export const focusSounds = [
 export type FocusSound = (typeof focusSounds)[number]["id"];
 
 // Fills a looping buffer with noise; rain is pink noise, the others brown.
+// The tail is crossfaded into the head so the loop seam doesn't click.
 export function fillNoise(
   sound: FocusSound,
   data: Float32Array,
   random = Math.random,
 ) {
+  const fade = Math.min(2048, Math.floor(data.length / 4));
+  const noise = new Float32Array(data.length + fade);
   let brown = 0;
   let b0 = 0;
   let b1 = 0;
   let b2 = 0;
-  for (let i = 0; i < data.length; i++) {
+  for (let i = 0; i < noise.length; i++) {
     const white = random() * 2 - 1;
     if (sound === "rain") {
       b0 = 0.99765 * b0 + white * 0.099046;
       b1 = 0.963 * b1 + white * 0.2965164;
       b2 = 0.57 * b2 + white * 1.0526913;
-      data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.11;
+      noise[i] = (b0 + b1 + b2 + white * 0.1848) * 0.11;
     } else {
       brown = (brown + 0.02 * white) / 1.02;
-      data[i] = brown * 3.5;
+      noise[i] = brown * 3.5;
     }
+  }
+  data.set(noise.subarray(0, data.length));
+  for (let i = 0; i < fade; i++) {
+    const t = i / fade;
+    data[i] =
+      noise[i] * Math.sqrt(t) + noise[data.length + i] * Math.sqrt(1 - t);
   }
   return data;
 }
