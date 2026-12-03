@@ -96,3 +96,36 @@
 .focus-room .room-hint {
   font-size: 13px;
 }
+.room-sounds {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 8px;
+}
+.room-sounds [role="group"] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.room-sounds button {
+  color: #fffaf0;
+  background: transparent;
+  border: 1px solid #97a8af;
+}
+.room-sounds button[aria-pressed="true"] {
+  background: #f2d599;
+  border-color: #f2d599;
+  color: #182a3c;
+}
+.room-sounds label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #d8e2e7;
+}
+.room-sounds input {
+  accent-color: #f2d599;
+}
