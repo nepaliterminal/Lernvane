@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { Mic, Square, Volume2 } from "lucide-react";
 import AnswerMarkdown from "../../AnswerMarkdown";
 import type { Note } from "../../model";
+import StudyVoiceControls from "../../StudyVoiceControls";
+import { useStudyNarration } from "../../useStudyNarration";
 import { askVoiceTutor, type Turn, type TutorAI } from "./requests";
-import { dictate, readAloud, recognitionAPI } from "./speech";
+import { dictate, recognitionAPI } from "./speech";
 
 export default function VoiceTutor({
   ai,
@@ -23,14 +25,15 @@ export default function VoiceTutor({
   const [listening, setListening] = useState(false);
   const [speakReplies, setSpeakReplies] = useState(false);
   const [error, setError] = useState("");
-  const reader = useRef<(() => void) | null>(null);
+  const reader = useRef<{ text: string; stop?: () => void } | null>(null);
   const mic = useRef<(() => void) | null>(null);
   const active = useRef(false);
   const onScreen = useRef(visible);
   useEffect(() => {
     onScreen.current = visible;
     if (!visible) {
-      reader.current?.();
+      reader.current?.stop?.();
+      reader.current = null;
       mic.current?.();
       setReading(false);
       setListening(false);
@@ -40,19 +43,19 @@ export default function VoiceTutor({
     active.current = true;
     return () => {
       active.current = false;
-      reader.current?.();
+      reader.current?.stop?.();
       mic.current?.();
     };
   }, []);
-  const canRead = Boolean(
-    window.speechSynthesis && window.SpeechSynthesisUtterance,
-  );
+  const narration = useStudyNarration();
+  const canRead = narration.canRead;
   const recognition = recognitionAPI(window);
   const material = noteId
     ? notes.find((n) => n.id === noteId)?.body || ""
     : passage;
   function stopReading() {
-    reader.current?.();
+    reader.current?.stop?.();
+    reader.current = null;
     setReading(false);
   }
   function speak(text: string) {
@@ -60,15 +63,15 @@ export default function VoiceTutor({
     stopReading();
     setReading(true);
     setError("");
-    reader.current = readAloud(
-      text,
-      window.speechSynthesis,
-      (chunk) => new SpeechSynthesisUtterance(chunk),
-      (msg) => {
-        setReading(false);
-        if (msg) setError(msg);
-      },
-    );
+    narration.prepare();
+    const request: NonNullable<typeof reader.current> = { text };
+    reader.current = request;
+    request.stop = narration.read(text, 1, (msg) => {
+      if (reader.current !== request) return;
+      reader.current = null;
+      setReading(false);
+      if (msg) setError(msg);
+    });
   }
   function toggleMic() {
     if (listening) {
@@ -102,6 +105,7 @@ export default function VoiceTutor({
     stopReading();
     setBusy(true);
     setError("");
+    if (speakReplies) narration.prepare();
     try {
       const answer = await askVoiceTutor(ai, question, material, turns);
       if (!active.current) return;
@@ -167,22 +171,33 @@ export default function VoiceTutor({
         </p>
       )}
       {canRead ? (
-        <div className="row wrap">
-          <button
-            type="button"
-            disabled={!material.trim() || listening || busy}
-            onClick={() => speak(material)}
-          >
-            <Volume2 size={16} />
-            Read passage aloud
-          </button>
-          {reading && (
-            <button type="button" onClick={stopReading}>
-              <Square size={14} />
-              Stop reading
+        <>
+          <StudyVoiceControls
+            narration={narration}
+            disabled={listening || busy}
+            onChange={(voice) => {
+              const text = reader.current?.text;
+              narration.select(voice);
+              if (text) speak(text);
+            }}
+          />
+          <div className="row wrap">
+            <button
+              type="button"
+              disabled={!material.trim() || listening || busy}
+              onClick={() => speak(material)}
+            >
+              <Volume2 size={16} />
+              Read passage aloud
             </button>
-          )}
-        </div>
+            {reading && (
+              <button type="button" onClick={stopReading}>
+                <Square size={14} />
+                Stop reading
+              </button>
+            )}
+          </div>
+        </>
       ) : (
         <p className="max-tutor-hint">
           Read aloud is unavailable in this browser. Tutor replies still appear
