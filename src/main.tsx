@@ -1,4 +1,5 @@
 import { demoBattle, demoState, demoWorkspaceKey, isDemoLink } from "./demo";
+import { demoEditsMaterial, demoReadOnlyMessage } from "./demoGuard";
 import { isTrialLink, recordTrialVisit } from "../docs/trial-link.js";
 import React, {
   createContext,
@@ -550,12 +551,13 @@ function App() {
       import.meta.env.VITE_ENABLE_PRO_PREVIEW === "true",
   );
   const [now, setNow] = useState(Date.now());
-  const max = billing?.plan === "max" && billing.expiresAt > now;
+  // The demo shows the Free plan so visitors cannot use paid tools without an account.
+  const max = !demo && billing?.plan === "max" && billing.expiresAt > now;
   const pro =
-    (isPro(access, now) && (!access?.remote || verifiedRemote)) ||
-    (billing?.expiresAt ?? 0) > now ||
-    preview ||
-    demo;
+    !demo &&
+    ((isPro(access, now) && (!access?.remote || verifiedRemote)) ||
+      (billing?.expiresAt ?? 0) > now ||
+      preview);
   const persist = useCallback(
     (next: State) => {
       const outcome = saveWorkspace(identity, next);
@@ -587,10 +589,14 @@ function App() {
         if (identity !== workspace.current) return old;
         const next = fn(old);
         if (next === old) return old;
+        if (demo && demoEditsMaterial(old, next)) {
+          queueMicrotask(() => notify(demoReadOnlyMessage));
+          return old;
+        }
         persist(next);
         return next;
       }),
-    [persist, identity],
+    [persist, identity, demo],
   );
   const onFocusElapsed = useCallback(
     (deadline: number, time: number) => {
@@ -929,6 +935,7 @@ function App() {
   const ctx = {
     quizExit,
     addNoteFile: (id: string, text: string) => {
+      if (demo) return notify(demoReadOnlyMessage);
       rawSet((current) => {
         if (workspace.current !== identity) return current;
         const result = appendNoteFile(
@@ -960,7 +967,7 @@ function App() {
     subject,
     setSubject,
     notify,
-    form: (f: FormSpec) => form(f),
+    form: (f: FormSpec) => (demo ? notify(demoReadOnlyMessage) : form(f)),
     settings,
     setSettings,
     remainingAI,
@@ -968,6 +975,7 @@ function App() {
     makeSet,
   };
   function restoreBackup(next: State) {
+    if (demo) return notify(demoReadOnlyMessage);
     if (workspace.current !== identity || !confirm("Replace this account’s workspace on this device with the backup?")) return;
     const outcome = replaceWorkspace(workspace, identity, next);
     if (outcome === "stale") return;
@@ -983,6 +991,7 @@ function App() {
     notify("Backup restored.");
   }
   function updateReviewPackets(update: (current: State) => { state: State } | { error: string }) {
+    if (demo) return demoReadOnlyMessage;
     if (workspace.current !== identity) return "This workspace changed. Reopen the packet to continue.";
     const saved = "unsavedBase" in identity ? null : readJSON(key, null);
     const current = validState(saved) ? saved : s;
@@ -1280,9 +1289,9 @@ function App() {
           {demo && (
             <div className="demo-banner" role="region" aria-label="Demo workspace">
               <p>
-                <strong>Demo workspace.</strong> Sample data for {s.name}, a tenth
-                grader, with Pro tools unlocked. Edits stay in this browser; Lernvane
-                AI and cloud tools need an account.
+                <strong>Demo workspace.</strong> View-only sample data for {s.name}, a tenth
+                grader, on the Free plan. Practice quizzes and flashcards here; create an
+                account to add your own material and use Pro, Lernvane AI and cloud tools.
               </p>
               <div className="demo-banner-actions">
                 <button onClick={() => go("Class pacing")}>Try Quiz Battle</button>
@@ -1360,7 +1369,7 @@ function App() {
               </button>
               <button className="plan-pill" onClick={() => go("Plans")}>
                 {pro && <Compass size={15} aria-hidden="true" />}
-                {max ? "Max" : demo ? "Demo · Pro tools" : preview ? "Pro preview" : pro ? "Pro" : "Free plan"}
+                {max ? "Max" : demo ? "Demo · Free plan" : preview ? "Pro preview" : pro ? "Pro" : "Free plan"}
               </button>
             </div>
           </header>
@@ -2114,9 +2123,17 @@ function MobileHome({
     </div>
   );
 }
+function confirmEdit(notify: (m: string) => void, message: string) {
+  if (isDemoLink()) {
+    notify(demoReadOnlyMessage);
+    return false;
+  }
+  return confirm(message);
+}
 function Subjects() {
-  const { s, set, pro, form, notify } = useApp();
+  const { s, set, pro, form, notify, demo } = useApp();
   function edit(sub?: Subject) {
+    if (demo) return notify(demoReadOnlyMessage);
     if (!sub && !pro && s.subjects.length >= 5) {
       notify(
         "Free includes up to 5 subjects. Explore Pro for unlimited subjects.",
@@ -2183,7 +2200,8 @@ function Subjects() {
                 aria-label={"Delete " + x.name}
                 onClick={() => {
                   if (
-                    confirm(
+                    confirmEdit(
+                      notify,
                       "Delete " +
                         x.name +
                         " and its notes, cards, quizzes, grades, assignments, review packets and progress?",
@@ -2327,7 +2345,7 @@ function Notes({ initialId }: { initialId: string }) {
   async function deleteNote() {
     if (
       !note ||
-      !confirm("Delete this note? You can undo your last deletion until you leave Notes.")
+      !confirmEdit(notify, "Delete this note? You can undo your last deletion until you leave Notes.")
     ) return;
     const deleted = await new Promise<RemovedNote | null>((resolve) => {
       set((current) => {
@@ -3500,7 +3518,8 @@ function Preferences({
           className="danger"
           onClick={() => {
             if (
-              confirm(
+              confirmEdit(
+                notify,
                 "Delete all local content for this workspace, including saved paid results? Your crams balance will not change.",
               )
             ) {
@@ -3788,7 +3807,7 @@ function Flashcards() {
             <button
               className="text-link danger"
               onClick={() => {
-                if (confirm("Delete this card?"))
+                if (confirmEdit(notify, "Delete this card?"))
                   set((old) => ({
                     ...old,
                     cards: old.cards.filter((x) => x.id !== card.id),
@@ -4201,7 +4220,7 @@ function Quizzes() {
                 aria-label={"Delete " + q.title}
                 onClick={() => {
                   if (
-                    confirm("Delete this quiz? Previous results will remain.")
+                    confirmEdit(notify, "Delete this quiz? Previous results will remain.")
                   )
                     set((old) => ({
                       ...old,
