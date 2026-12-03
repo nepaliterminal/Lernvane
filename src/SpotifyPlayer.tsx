@@ -8,11 +8,19 @@ import {
   type SpotifyTokens,
 } from "./spotifyAuth";
 
+type Track = {
+  name: string;
+  artists: { name: string }[];
+  album?: { name?: string; images?: { url: string }[] };
+};
 type SdkState = {
   paused: boolean;
-  track_window: {
-    current_track: { name: string; artists: { name: string }[] };
-  };
+  track_window: { current_track: Track | null };
+} | null;
+type NowPlaying = {
+  paused: boolean;
+  track: Track | null;
+  device: { id: string; name: string } | null;
 } | null;
 type SdkPlayer = {
   connect(): Promise<boolean>;
@@ -50,8 +58,15 @@ type Playlist = { uri: string; name: string };
 
 let tokens: SpotifyTokens | undefined;
 let tokensOwner = "";
+// Bumped on disconnect so a refresh already in flight can't sign back in.
+let session = 0;
+function clearTokens() {
+  tokens = undefined;
+  session++;
+}
 
 async function tokenRequest(params: Record<string, string>) {
+  const started = session;
   const res = await fetch("https://accounts.spotify.com/api/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -59,6 +74,7 @@ async function tokenRequest(params: Record<string, string>) {
   });
   const next = readTokens(await res.json().catch(() => ({})), tokens?.refresh);
   if (!res.ok || !next) throw new Error("Spotify sign-in failed.");
+  if (started !== session) throw new Error("Not connected to Spotify.");
   tokens = next;
   return next.access;
 }
@@ -82,10 +98,18 @@ async function api(path: string, init: RequestInit = {}) {
       "Content-Type": "application/json",
     },
   });
-  if (res.status === 403)
+  if (res.status === 404 && path.startsWith("/me/player"))
     throw new Error(
-      "Spotify didn’t allow this account. Ask for it to be added to Lernvane’s Spotify app.",
+      "No Spotify player is open. Wait for Lernvane’s player to start, or open Spotify on this computer or your phone.",
     );
+  if (res.status === 403) {
+    const reason = (await res.json().catch(() => null))?.error?.reason;
+    throw new Error(
+      reason === "PREMIUM_REQUIRED"
+        ? "Playing Spotify in Lernvane needs Spotify Premium."
+        : "Spotify didn’t allow this account. Ask for it to be added to Lernvane’s Spotify app.",
+    );
+  }
   if (!res.ok) throw new Error("Spotify couldn’t do that. Try again.");
   return res.status === 204 ? null : res.json().catch(() => null);
 }
@@ -154,6 +178,12 @@ function loadSdk() {
   sdk ??= new Promise<void>((resolve, reject) => {
     if (window.Spotify) return resolve();
     window.onSpotifyWebPlaybackSDKReady = resolve;
+    // The workspace sends no referrer, and Spotify's player frame then never
+    // starts. Sharing only the site's origin lets it connect.
+    const referrer = document.createElement("meta");
+    referrer.name = "referrer";
+    referrer.content = "strict-origin";
+    document.head.append(referrer);
     const script = document.createElement("script");
     script.src = "https://sdk.scdn.co/spotify-player.js";
     script.onerror = () => {
@@ -178,7 +208,7 @@ export default function SpotifyPlayer({
   // A different Lernvane workspace in this tab never inherits the last
   // student's Spotify connection.
   if (tokensOwner !== owner) {
-    tokens = undefined;
+    clearTokens();
     tokensOwner = owner;
   }
   const [connected, setConnected] = useState(Boolean(tokens));
@@ -189,9 +219,13 @@ export default function SpotifyPlayer({
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
   const [selected, setSelected] = useState("");
   const [state, setState] = useState<SdkState>(null);
+  const [remote, setRemote] = useState<NowPlaying>(null);
   const [withTimer, setWithTimer] = useState(false);
   const [volume, setVolume] = useState(0.5);
   const player = useRef<SdkPlayer>();
+  const deviceRef = useRef("");
+  const volumeFrom = useRef("");
+  const volumeWait = useRef<ReturnType<typeof setTimeout>>();
 
   const fail = (error: unknown) =>
     setMessage(error instanceof Error ? error.message : String(error));
@@ -199,14 +233,47 @@ export default function SpotifyPlayer({
   const disconnect = () => {
     player.current?.disconnect();
     player.current = undefined;
-    tokens = undefined;
+    deviceRef.current = "";
+    clearTokens();
     setConnected(false);
     setDevice("");
     setState(null);
+    setRemote(null);
     setPlaylists([]);
     setSelected("");
     setWithTimer(false);
   };
+
+  const refresh = () =>
+    api("/me/player").then(
+      (data) => {
+        if (!tokens) return;
+        const id = data?.device?.id;
+        const level = data?.device?.volume_percent;
+        // Start the slider at another device's own level, once per device.
+        if (
+          id &&
+          id !== deviceRef.current &&
+          id !== volumeFrom.current &&
+          typeof level === "number"
+        ) {
+          volumeFrom.current = id;
+          setVolume(level / 100);
+        }
+        setRemote(
+          data
+            ? {
+                paused: !data.is_playing,
+                track: data.item?.name ? data.item : null,
+                device: data.device?.id
+                  ? { id: data.device.id, name: data.device.name }
+                  : null,
+              }
+            : null,
+        );
+      },
+      () => {},
+    );
 
   useEffect(() => {
     if (!connected) return;
@@ -219,9 +286,22 @@ export default function SpotifyPlayer({
           volume,
           getOAuthToken: (cb) => void accessToken().then(cb, fail),
         });
-        p.addListener("ready", ({ device_id }) => setDevice(device_id));
-        p.addListener("not_ready", () => setDevice(""));
-        p.addListener("player_state_changed", (s: SdkState) => setState(s));
+        p.addListener("ready", ({ device_id }) => {
+          deviceRef.current = device_id;
+          setDevice(device_id);
+          setMessage("");
+        });
+        p.addListener("not_ready", () => {
+          deviceRef.current = "";
+          setDevice("");
+        });
+        p.addListener("player_state_changed", (s: SdkState) => {
+          setState(s);
+          void refresh();
+        });
+        p.addListener("autoplay_failed", () =>
+          setMessage("Your browser blocked autoplay. Press Play to start."),
+        );
         p.addListener("initialization_error", () =>
           setMessage(
             "This browser can’t play Spotify here. Try Chrome, Edge or Firefox on a computer.",
@@ -241,6 +321,16 @@ export default function SpotifyPlayer({
         void p.connect();
       })
       .catch(fail);
+    const slow = setTimeout(() => {
+      if (live && !deviceRef.current)
+        setMessage(
+          "Lernvane’s Spotify player didn’t start in this browser. Open Spotify on this computer or your phone, and these buttons will control it.",
+        );
+    }, 10_000);
+    void refresh();
+    const poll = setInterval(() => {
+      if (document.visibilityState === "visible") void refresh();
+    }, 5_000);
     allPlaylists()
       .then((items) => {
         if (!live) return;
@@ -254,31 +344,65 @@ export default function SpotifyPlayer({
       .catch(fail);
     return () => {
       live = false;
+      clearTimeout(slow);
+      clearInterval(poll);
       player.current?.disconnect();
       player.current = undefined;
     };
   }, [connected]);
 
-  const playSelected = () => {
-    if (!device || !selected) return;
-    void player.current?.activateElement?.();
-    api(`/me/player/play?device_id=${encodeURIComponent(device)}`, {
-      method: "PUT",
-      body: JSON.stringify({ context_uri: selected }),
-    }).catch(fail);
+  // Spotify on another of the student's devices keeps control there;
+  // otherwise music plays in Lernvane's own player.
+  const elsewhere = Boolean(remote?.device && remote.device.id !== device);
+  const now: NowPlaying =
+    state && !elsewhere
+      ? {
+          paused: state.paused,
+          track: state.track_window.current_track,
+          device: { id: device, name: "Lernvane" },
+        }
+      : remote;
+  // With no active device, wake one the student has open (an idle app).
+  const target = async () => {
+    if (device && !elsewhere) return "?device_id=" + encodeURIComponent(device);
+    if (remote?.device) return "";
+    const list = (await api("/me/player/devices"))?.devices ?? [];
+    const id = list.find((d: any) => d?.id && !d.is_restricted)?.id;
+    return id ? "?device_id=" + encodeURIComponent(id) : "";
   };
+  const control = (path: string, method: string, body?: object) => {
+    void player.current?.activateElement?.();
+    setMessage("");
+    return api(path, {
+      method,
+      body: body && JSON.stringify(body),
+    }).then(() => setTimeout(refresh, 400));
+  };
+  const playSelected = () => {
+    if (!selected) return;
+    target()
+      .then((q) =>
+        control("/me/player/play" + q, "PUT", { context_uri: selected }),
+      )
+      .catch(fail);
+  };
+  const resume = () =>
+    target()
+      .then((q) => control("/me/player/play" + q, "PUT"))
+      .catch(fail);
+  const pause = () => control("/me/player/pause", "PUT");
 
   const startWhenSelected = useRef(false);
 
   useEffect(() => {
-    const p = player.current;
     startWhenSelected.current = false;
-    if (!withTimer || !p || !device) return;
+    if (!withTimer || !connected) return;
     if (running && mode === "focus") {
-      if (state) void p.resume();
-      else if (selected) playSelected();
+      if (now?.track) {
+        if (now.paused) resume();
+      } else if (selected) playSelected();
       else startWhenSelected.current = true;
-    } else void p.pause();
+    } else if (now?.track && !now.paused) pause().catch(() => {});
   }, [withTimer, running, mode, device]);
 
   useEffect(() => {
@@ -288,8 +412,20 @@ export default function SpotifyPlayer({
   }, [selected]);
 
   useEffect(() => {
-    void player.current?.setVolume(volume);
-  }, [volume]);
+    if (!elsewhere) void player.current?.setVolume(volume);
+  }, [volume, elsewhere]);
+
+  const changeVolume = (v: number) => {
+    setVolume(v);
+    clearTimeout(volumeWait.current);
+    if (device && !elsewhere) return;
+    volumeWait.current = setTimeout(() => {
+      control(
+        "/me/player/volume?volume_percent=" + Math.round(v * 100),
+        "PUT",
+      ).catch(() => {});
+    }, 300);
+  };
 
   if (!clientId || typeof BroadcastChannel === "undefined") return null;
 
@@ -324,9 +460,29 @@ export default function SpotifyPlayer({
       </section>
     );
 
-  const track = state?.track_window.current_track;
+  const track = now?.track;
+  const art = track?.album?.images?.[0]?.url;
+  const playing = Boolean(track && !now?.paused);
   return (
     <section className="room-spotify" aria-label="Spotify music">
+      <div className="room-spotify-now" role="status">
+        {art ? (
+          <img src={art} alt={track?.album?.name || ""} />
+        ) : (
+          <span className="room-spotify-art" aria-hidden="true" />
+        )}
+        <div>
+          <strong>{track ? track.name : "Nothing playing"}</strong>
+          <span>
+            {track
+              ? track.artists.map((a) => a.name).join(", ")
+              : "Pick a playlist and press Play."}
+          </span>
+          {elsewhere && remote?.device && (
+            <small>Playing on {remote.device.name}</small>
+          )}
+        </div>
+      </div>
       <label>
         Playlist
         <select
@@ -348,45 +504,35 @@ export default function SpotifyPlayer({
       <div className="room-spotify-controls">
         <button
           aria-label="Previous track"
-          disabled={!state}
-          onClick={() => void player.current?.previousTrack()}
+          disabled={!track}
+          onClick={() => control("/me/player/previous", "POST").catch(fail)}
         >
           <SkipBack size={16} aria-hidden="true" />
         </button>
         <button
-          disabled={!device || (!state && !selected)}
-          onClick={() => {
-            void player.current?.activateElement?.();
-            if (state) void player.current?.togglePlay();
-            else playSelected();
-          }}
+          disabled={!track && !selected}
+          onClick={() =>
+            playing ? pause().catch(fail) : track ? resume() : playSelected()
+          }
         >
-          {state && !state.paused ? (
+          {playing ? (
             <Pause size={16} aria-hidden="true" />
           ) : (
             <Play size={16} aria-hidden="true" />
           )}{" "}
-          {!device ? "Starting…" : state && !state.paused ? "Pause" : "Play"}
+          {playing ? "Pause" : "Play"}
         </button>
         <button
           aria-label="Next track"
-          disabled={!state}
-          onClick={() => void player.current?.nextTrack()}
+          disabled={!track}
+          onClick={() => control("/me/player/next", "POST").catch(fail)}
         >
           <SkipForward size={16} aria-hidden="true" />
         </button>
-        <button
-          onClick={() => selected && playSelected()}
-          disabled={!device || !selected}
-        >
+        <button onClick={playSelected} disabled={!selected}>
           Play playlist
         </button>
       </div>
-      <p className="room-hint" role="status">
-        {track
-          ? `${track.name} · ${track.artists.map((a) => a.name).join(", ")}`
-          : "Pick a playlist and press Play."}
-      </p>
       <label className="room-check">
         <input
           type="checkbox"
@@ -406,7 +552,7 @@ export default function SpotifyPlayer({
           max={1}
           step={0.05}
           value={volume}
-          onChange={(e) => setVolume(Number(e.target.value))}
+          onChange={(e) => changeVolume(Number(e.target.value))}
         />
       </label>
       {message && (
