@@ -92,22 +92,8 @@ export function createKokoroSpeech({
     fallback: SpeechReader | undefined,
     finish: (error?: string) => void,
   ) {
-    if (status === "loading" && fallback) {
-      let stopNatural: (() => void) | undefined;
-      const stopSystem = fallback(text, (error) => {
-        if (error && status !== "unavailable") {
-          stopNatural = read(text, speed, undefined, finish);
-        } else {
-          finish(error);
-        }
-      });
-      return () => {
-        stopSystem();
-        stopNatural?.();
-      };
-    }
-    if (status !== "ready" && fallback) return fallback(text, finish);
     if (status === "unavailable" || status === "idle") {
+      if (fallback) return fallback(text, finish);
       finish(failure);
       return () => {};
     }

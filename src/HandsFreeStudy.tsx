@@ -7,15 +7,9 @@ import {
 } from "./handsFreeStudy";
 import type { lazyPlan } from "./lazyMode";
 import type { Mistake, Quiz } from "./model";
-import {
-  createKokoroSpeech,
-  type KokoroStatus,
-  type SpeechReader,
-} from "./kokoroSpeech";
-import { readAloud } from "./max/tutors/speech";
-import { beginStudyAudioPlayback } from "./studyAudioSession";
 import { studyUnits } from "./study-library/units";
-import { studySystemVoice } from "./studySystemVoice";
+import StudyVoiceControls from "./StudyVoiceControls";
+import { useStudyNarration } from "./useStudyNarration";
 import "./hands-free-study.css";
 
 export default function HandsFreeStudy({
@@ -29,77 +23,19 @@ export default function HandsFreeStudy({
 }) {
   const heading = useId();
   const [speed, setSpeed] = useState(1);
-  const [voice, setVoice] = useState<"kokoro" | "system">("kokoro");
   const [status, setStatus] = useState<HandsFreeStatus>({ state: "idle" });
-  const [kokoroStatus, setKokoroStatus] = useState<KokoroStatus>("idle");
   const player = useRef<ReturnType<typeof startHandsFree> | null>(null);
-  const kokoro = useRef<ReturnType<typeof createKokoroSpeech> | null>(null);
-  useEffect(() => {
-    window.speechSynthesis?.getVoices();
-    return () => {
-      player.current?.stop();
-      kokoro.current?.dispose();
-      player.current = null;
-      kokoro.current = null;
-    };
-  }, []);
-
-  const systemSupported = Boolean(
-    window.speechSynthesis && window.SpeechSynthesisUtterance,
-  );
-  const kokoroSupported =
-    Boolean(window.Worker && window.AudioContext && window.WebAssembly) &&
-    kokoroStatus !== "unavailable";
-  const useKokoro = kokoroSupported && voice === "kokoro";
-  const supported = systemSupported || kokoroSupported;
+  useEffect(() => () => player.current?.stop(), []);
+  const narration = useStudyNarration();
   const active = status.state === "playing" || status.state === "paused";
   const paused = status.state === "paused";
 
-  function prepareKokoro() {
-    return (kokoro.current ??= createKokoroSpeech({
-      createWorker: () =>
-        new Worker(new URL("./kokoroSpeech.worker.ts", import.meta.url), {
-          type: "module",
-        }),
-      createAudio: () => new AudioContext(),
-      beginPlayback: () => beginStudyAudioPlayback(navigator),
-      update: setKokoroStatus,
-    }));
-  }
   function start() {
     player.current?.stop();
-    const documentLanguage = document.documentElement.lang || "en";
-    const preferredLanguage = navigator.language;
-    const language =
-      preferredLanguage?.toLowerCase().split("-")[0] ===
-      documentLanguage.toLowerCase().split("-")[0]
-        ? preferredLanguage
-        : documentLanguage;
-    const system: SpeechReader | undefined = systemSupported
-      ? (text, finish) =>
-          readAloud(
-            text,
-            window.speechSynthesis,
-            (chunk) => {
-              const utterance = new SpeechSynthesisUtterance(chunk);
-              utterance.rate = speed;
-              utterance.lang = language;
-              const local = studySystemVoice(window.speechSynthesis.getVoices(), language);
-              if (local) utterance.voice = local;
-              return utterance;
-            },
-            finish,
-          )
-      : undefined;
-    const natural = useKokoro ? prepareKokoro() : undefined;
-    natural?.prepare();
-    const reader: SpeechReader | undefined = natural
-      ? (text, finish) => natural.read(text, speed, system, finish)
-      : system;
-    if (!reader) return;
+    narration.prepare();
     player.current = startHandsFree(
       handsFreeStages(plan, quizzes, { libraryUnits: studyUnits, mistakes }),
-      reader,
+      (text, finish) => narration.read(text, speed, finish),
       setStatus,
     );
   }
@@ -118,7 +54,7 @@ export default function HandsFreeStudy({
         Listen to likely test topics while you eat or get ready. Then answer
         practice questions in your head and hear the answers.
       </p>
-      {!supported ? (
+      {!narration.canRead ? (
         <p>
           This browser can’t read aloud. You can still use the study plan below.
         </p>
@@ -129,7 +65,7 @@ export default function HandsFreeStudy({
               className="primary"
               onClick={() => {
                 if (!active) return start();
-                if (paused && useKokoro) kokoro.current?.prepare();
+                if (paused) narration.prepare();
                 player.current?.togglePause();
               }}
             >
@@ -164,36 +100,18 @@ export default function HandsFreeStudy({
               </select>
             </label>
           </div>
-          {(kokoroSupported || kokoroStatus === "unavailable") && (
-            <div className="hands-free-voice">
-              {systemSupported && kokoroSupported && (
-                <label>
-                  Voice
-                  <select
-                    value={voice}
-                    disabled={active}
-                    onChange={(event) =>
-                      setVoice(event.target.value === "system" ? "system" : "kokoro")
-                    }
-                  >
-                    <option value="kokoro">Kokoro (natural)</option>
-                    <option value="system">System voice</option>
-                  </select>
-                </label>
-              )}
-              <p className="muted" role="status">
-                {kokoroStatus === "unavailable"
-                  ? "Kokoro is unavailable. Using the system voice."
-                  : !useKokoro ? "Using your device’s voice."
-                  : kokoroStatus === "ready" ? "Kokoro is ready."
-                  : kokoroStatus === "loading"
-                    ? systemSupported
-                      ? "Loading Kokoro. Using the system voice for now."
-                      : "Loading Kokoro…"
-                  : "Kokoro downloads the voice the first time you start."}
-              </p>
-            </div>
-          )}
+          <StudyVoiceControls
+            narration={narration}
+            onChange={(voice) => {
+              const resume = status.state === "playing";
+              if (resume) player.current?.togglePause();
+              narration.select(voice);
+              if (resume) {
+                narration.prepare();
+                player.current?.togglePause();
+              }
+            }}
+          />
           <div className="hands-free-caption">
             {status.state === "playing" || status.state === "paused" ? (
               <>

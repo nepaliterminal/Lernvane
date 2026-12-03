@@ -86,7 +86,7 @@ test("routes Kokoro as playback before starting a source and restores the audio 
   assert.equal(audioSession.type, "auto");
 });
 
-test("starts Kokoro lazily and switches from system speech between stages", (t) => {
+test("starts Kokoro lazily and waits before reading the first stage", (t) => {
   const mock = setup(t);
   assert.equal(mock.workerCreated(), 0);
   mock.voice.prepare();
@@ -94,21 +94,18 @@ test("starts Kokoro lazily and switches from system speech between stages", (t) 
   assert.equal(mock.workerCreated(), 1);
   assert.deepEqual(mock.sent, [{ kind: "load" }]);
   mock.voice.read("Topics", 1.25, mock.fallback, mock.finish);
-  assert.equal(mock.spoken[0].text, "Topics");
+  assert.deepEqual(mock.spoken, []);
   mock.reply({ kind: "ready" });
-  assert.deepEqual(mock.sent, [{ kind: "load" }]);
-  mock.spoken[0].finish();
-  mock.voice.read("Question", 1.25, mock.fallback, mock.finish);
   assert.deepEqual(mock.sent.at(-1), {
     kind: "speak",
     id: 1,
-    text: "Question",
+    text: "Topics",
     speed: 1.25,
   });
   mock.reply({ kind: "audio", id: 1, samples, sampleRate: 24_000 });
-  assert.equal(mock.finishes.length, 1);
+  assert.equal(mock.finishes.length, 0);
   mock.audio[0].onended();
-  assert.deepEqual(mock.finishes, [undefined, undefined]);
+  assert.deepEqual(mock.finishes, [undefined]);
   assert.deepEqual(mock.statuses, ["loading", "ready"]);
 });
 
@@ -125,14 +122,26 @@ test("uses the system voice after a Kokoro error and cancels that fallback on st
   assert.equal(mock.spoken[0].stopped, true);
 });
 
-test("waits for Kokoro if system speech fails during download", (t) => {
+test("uses system speech if the Kokoro download times out", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
   const mock = setup(t);
   mock.voice.prepare();
   mock.voice.read("Topics", 1, mock.fallback, mock.finish);
-  mock.spoken[0].finish("No system voice");
-  assert.deepEqual(mock.finishes, []);
+  t.mock.timers.tick(89_999);
+  assert.deepEqual(mock.spoken, []);
+  t.mock.timers.tick(1);
+  assert.equal(mock.statuses.at(-1), "unavailable");
+  assert.equal(mock.spoken[0].text, "Topics");
+});
+
+test("stopping before the download completes does not start narration", (t) => {
+  const mock = setup(t);
+  mock.voice.prepare();
+  const stop = mock.voice.read("Topics", 1, mock.fallback, mock.finish);
+  stop();
   mock.reply({ kind: "ready" });
-  assert.equal(mock.sent.at(-1).text, "Topics");
+  assert.deepEqual(mock.sent, [{ kind: "load" }]);
+  assert.deepEqual(mock.spoken, []);
 });
 
 test("pausing cancels stale synthesis; resumed narration still pauses eight seconds before the answer", (t) => {
