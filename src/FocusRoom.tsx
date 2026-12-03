@@ -9,6 +9,7 @@ import { Expand, Volume2, VolumeX, X } from "lucide-react";
 import {
   focusSounds,
   playFocusSound,
+  spotifyEmbedUrl,
   type FocusSound,
   type SoundPlayer,
 } from "./focusSounds";
@@ -66,6 +67,65 @@ function StudySounds() {
           onChange={(e) => setVolume(Number(e.target.value))}
         />
       </label>
+    </section>
+  );
+}
+
+const spotifyKey = "cramly:focus-spotify";
+
+function SpotifyPlayer() {
+  const [link, setLink] = useState(
+    () => localStorage.getItem(spotifyKey) ?? "",
+  );
+  const [embed, setEmbed] = useState<string | null>(null);
+  const [error, setError] = useState(false);
+  return (
+    <section className="room-spotify" aria-label="Spotify music">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const url = spotifyEmbedUrl(link);
+          setError(!url);
+          setEmbed(url);
+          if (url) localStorage.setItem(spotifyKey, link.trim());
+        }}
+      >
+        <label>
+          Spotify playlist link
+          <input
+            type="url"
+            inputMode="url"
+            placeholder="https://open.spotify.com/playlist/…"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+          />
+        </label>
+        <button type="submit">Load</button>
+        {embed && (
+          <button type="button" onClick={() => setEmbed(null)}>
+            Remove
+          </button>
+        )}
+      </form>
+      {error && (
+        <p className="room-hint" role="alert">
+          Paste a link from open.spotify.com (Share → Copy link).
+        </p>
+      )}
+      {embed ? (
+        <iframe
+          title="Spotify player"
+          src={embed}
+          height={152}
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          referrerPolicy="no-referrer"
+        />
+      ) : (
+        <p className="room-hint">
+          Nothing loads from Spotify until you press Load. Plays previews unless
+          you’re signed in to Spotify in this browser.
+        </p>
+      )}
     </section>
   );
 }
@@ -147,6 +207,7 @@ export default function FocusRoom({
               {saveLabel}
             </p>
             {open && <StudySounds />}
+            {open && <SpotifyPlayer />}
           </div>
         </div>
       </dialog>
