@@ -413,7 +413,7 @@ export default function SpotifyPlayer({
 
   useEffect(() => {
     if (!elsewhere) void player.current?.setVolume(volume);
-  }, [volume]);
+  }, [volume, elsewhere]);
 
   const changeVolume = (v: number) => {
     setVolume(v);
