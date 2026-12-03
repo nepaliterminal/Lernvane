@@ -1,5 +1,11 @@
 import { KokoroTTS } from "kokoro-js";
 import type { KokoroReply, KokoroRequest } from "./kokoroSpeech.ts";
+import {
+  checkKokoroVoiceDownload,
+  clearInvalidKokoroVoice,
+  kokoroModel,
+  kokoroVoice,
+} from "./kokoroVoiceAsset.ts";
 
 type Speak = Extract<KokoroRequest, { kind: "speak" }>;
 const port = self as unknown as {
@@ -9,6 +15,7 @@ const port = self as unknown as {
 let model: KokoroTTS;
 let queued: Speak | undefined;
 let generating = false;
+globalThis.fetch = checkKokoroVoiceDownload(globalThis.fetch.bind(globalThis));
 
 async function speak() {
   if (generating) return;
@@ -19,7 +26,7 @@ async function speak() {
       queued = undefined;
       const { audio, sampling_rate } = await model.generate(text, {
         speed,
-        voice: "af_heart",
+        voice: kokoroVoice,
       });
       port.postMessage(
         { kind: "audio", id, samples: audio, sampleRate: sampling_rate },
@@ -36,13 +43,11 @@ async function speak() {
 port.onmessage = async ({ data }) => {
   if (data.kind === "load") {
     try {
-      model = await KokoroTTS.from_pretrained(
-        "onnx-community/Kokoro-82M-v1.0-ONNX",
-        {
-          dtype: "q8",
-          device: "wasm",
-        },
-      );
+      await clearInvalidKokoroVoice(globalThis.caches);
+      model = await KokoroTTS.from_pretrained(kokoroModel, {
+        dtype: "q8",
+        device: "wasm",
+      });
       port.postMessage({ kind: "ready" });
     } catch {
       port.postMessage({ kind: "error" });
