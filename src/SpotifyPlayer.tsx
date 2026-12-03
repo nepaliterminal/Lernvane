@@ -224,6 +224,8 @@ export default function SpotifyPlayer({
   const [volume, setVolume] = useState(0.5);
   const player = useRef<SdkPlayer>();
   const deviceRef = useRef("");
+  const volumeFrom = useRef("");
+  const volumeWait = useRef<ReturnType<typeof setTimeout>>();
 
   const fail = (error: unknown) =>
     setMessage(error instanceof Error ? error.message : String(error));
@@ -246,6 +248,18 @@ export default function SpotifyPlayer({
     api("/me/player").then(
       (data) => {
         if (!tokens) return;
+        const id = data?.device?.id;
+        const level = data?.device?.volume_percent;
+        // Start the slider at another device's own level, once per device.
+        if (
+          id &&
+          id !== deviceRef.current &&
+          id !== volumeFrom.current &&
+          typeof level === "number"
+        ) {
+          volumeFrom.current = id;
+          setVolume(level / 100);
+        }
         setRemote(
           data
             ? {
@@ -398,19 +412,20 @@ export default function SpotifyPlayer({
   }, [selected]);
 
   useEffect(() => {
-    if (!connected) return;
-    if (!elsewhere && device) {
-      void player.current?.setVolume(volume);
-      return;
-    }
-    const wait = setTimeout(() => {
+    if (!elsewhere) void player.current?.setVolume(volume);
+  }, [volume]);
+
+  const changeVolume = (v: number) => {
+    setVolume(v);
+    clearTimeout(volumeWait.current);
+    if (device && !elsewhere) return;
+    volumeWait.current = setTimeout(() => {
       control(
-        "/me/player/volume?volume_percent=" + Math.round(volume * 100),
+        "/me/player/volume?volume_percent=" + Math.round(v * 100),
         "PUT",
       ).catch(() => {});
     }, 300);
-    return () => clearTimeout(wait);
-  }, [volume]);
+  };
 
   if (!clientId || typeof BroadcastChannel === "undefined") return null;
 
@@ -537,7 +552,7 @@ export default function SpotifyPlayer({
           max={1}
           step={0.05}
           value={volume}
-          onChange={(e) => setVolume(Number(e.target.value))}
+          onChange={(e) => changeVolume(Number(e.target.value))}
         />
       </label>
       {message && (
