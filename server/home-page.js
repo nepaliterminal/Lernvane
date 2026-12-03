@@ -1,5 +1,30 @@
 import { randomBytes } from "node:crypto";
-import { privateHeaders } from "./security.js";
+import { uncachedHeaders } from "./security.js";
+import { siteUrl } from "./seo.js";
+
+const title = "Lernvane — Study Planner and Test Prep for Grades 5–12";
+const description =
+  "Study for your next test with a short plan that follows what your class is learning. Lernvane is for grades 5–12. Try the free demo without an account.";
+const image = new URL("og-image.png", siteUrl).href;
+const imageAlt = "Lernvane — Get ready for your next test.";
+const structuredData = JSON.stringify({
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", name: "Lernvane", url: siteUrl, description },
+    {
+      "@type": "SoftwareApplication",
+      name: "Lernvane",
+      url: siteUrl,
+      description,
+      applicationCategory: "EducationalApplication",
+      audience: {
+        "@type": "EducationalAudience",
+        educationalRole: "student",
+        audienceType: "Students in grades 5–12",
+      },
+    },
+  ],
+});
 
 const features = [
   [
@@ -61,7 +86,21 @@ a:focus-visible{outline:3px solid #a65035;outline-offset:3px}
 export function homePage() {
   const nonce = randomBytes(18).toString("base64");
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f3eee3">
-<meta name="description" content="Lernvane is the least work it takes to not fail your next test. Built by a 6th grader. Try the demo with no account.">
+<title>${title}</title>
+<meta name="description" content="${description}">
+<link rel="canonical" href="${siteUrl}">
+<meta name="robots" content="index, follow">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lernvane">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${description}">
+<meta property="og:url" content="${siteUrl}">
+<meta property="og:image" content="${image}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${imageAlt}">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">${structuredData}</script>
 <meta name="application-name" content="Lernvane">
 <meta name="apple-mobile-web-app-title" content="Lernvane">
 <meta name="mobile-web-app-capable" content="yes">
@@ -70,7 +109,7 @@ export function homePage() {
 <link rel="manifest" href="/workspace/manifest.webmanifest" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="/workspace/apple-touch-icon.png">
 <link rel="icon" href="/workspace/icon.svg" type="image/svg+xml">
-<title>Lernvane · The least work to not fail your next test</title><style nonce="${nonce}">${styles}</style></head>
+<style nonce="${nonce}">${styles}</style></head>
 <body><div class="wrap">
 <header><a class="brand" href="/"><img src="/workspace/icon.svg" width="34" height="34" alt="">Lernvane.</a>
 <nav aria-label="Account"><a class="button quiet secondary" href="/signin">Log in</a><a class="button secondary" href="/signin?signup">Sign up</a></nav></header>
@@ -78,7 +117,7 @@ export function homePage() {
 <section class="hero" aria-labelledby="home-title">
 <div class="eyebrow">Built by a 6th grader, for classmates who’d rather not study</div>
 <h1 id="home-title">The least work it takes to not fail your next test.</h1>
-<p class="lede">Lernvane follows what your class is learning this week and knows when your next test is. Open it, do the short plan it gives you, and get back to your day.</p>
+<p class="lede">Lernvane helps students in grades 5–12 study for their next test. It follows what your class is learning this week and gives you a short plan so you can get back to your day.</p>
 <div class="actions"><a class="button primary" href="/demo">Try the demo</a><a class="button secondary" href="/signin?signup">Sign up free</a></div>
 <p class="note">The demo needs no account. It opens a sample workspace that stays on this device.</p>
 </section>
@@ -89,7 +128,7 @@ export function homePage() {
 <footer><span>© Lernvane</span><span><a href="/demo">Try the demo</a> · <a href="/signin">Log in</a></span></footer>
 </div></body></html>`;
   return new Response(html, {
-    headers: privateHeaders({
+    headers: uncachedHeaders({
       "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
     }),

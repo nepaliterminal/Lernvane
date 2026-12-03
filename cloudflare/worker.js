@@ -23,18 +23,10 @@ export default {
           env: scopedEnv,
           clientIp:
             request.headers.get("CF-Connecting-IP") || "unknown-worker-client",
-          async fetchAsset(path, method) {
+          fetchAsset(path, method) {
             url.pathname = path;
             url.search = "";
-            const asset = await env.ASSETS.fetch(new Request(url, { method }));
-            return new Response(method === "HEAD" ? null : asset.body, {
-              status: asset.status,
-              headers: privateHeaders({
-                "Content-Type":
-                  asset.headers.get("Content-Type") ||
-                  "application/octet-stream",
-              }),
-            });
+            return env.ASSETS.fetch(new Request(url, { method }));
           },
         }),
       openWorkerDatabase,

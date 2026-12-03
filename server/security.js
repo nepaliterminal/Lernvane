@@ -155,7 +155,7 @@ export function cookie(request, kind, token, maxAge) {
   );
 }
 
-export function privateHeaders(extra = {}) {
+export function uncachedHeaders(extra = {}) {
   return {
     "Cache-Control": "private, no-store, max-age=0",
     "X-Content-Type-Options": "nosniff",
@@ -163,6 +163,10 @@ export function privateHeaders(extra = {}) {
     "Referrer-Policy": "no-referrer",
     ...extra,
   };
+}
+
+export function privateHeaders(extra = {}) {
+  return uncachedHeaders({ "X-Robots-Tag": "noindex", ...extra });
 }
 
 function json(value, status = 200, extra = {}) {

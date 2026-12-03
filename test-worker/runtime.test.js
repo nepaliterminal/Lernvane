@@ -35,6 +35,40 @@ test("Workers routes real assets through the gate and preserves signed webhook b
     });
   assert.match(await (await send("/")).text(), /Try the demo/);
   assert.match(await (await send("/workspace/")).text(), /Continue with Google/);
+  const robots = await send("/robots.txt");
+  assert.equal(robots.status, 200);
+  assert.match(robots.headers.get("content-type"), /^text\/plain\b/);
+  assert.equal(robots.headers.get("x-robots-tag"), null);
+  const rules = await robots.text();
+  for (const line of [
+    "User-agent: *",
+    "Allow: /",
+    "Allow: /signin",
+    "Disallow: /api/",
+    "Disallow: /admin",
+    "Disallow: /workspace/",
+    "Sitemap: https://lernvane.krynolux.work/sitemap.xml",
+  ]) assert.ok(rules.split("\n").includes(line));
+  const sitemap = await send("/sitemap.xml");
+  assert.equal(sitemap.status, 200);
+  assert.match(sitemap.headers.get("content-type"), /\/xml\b/);
+  assert.equal(sitemap.headers.get("x-robots-tag"), null);
+  assert.deepEqual(
+    [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]),
+    ["https://lernvane.krynolux.work/", "https://lernvane.krynolux.work/signin"],
+  );
+  const preview = await send("/og-image.png");
+  assert.equal(preview.status, 200);
+  assert.equal(preview.headers.get("content-type"), "image/png");
+  assert.equal(preview.headers.get("x-robots-tag"), null);
+  const png = Buffer.from(await preview.arrayBuffer());
+  assert.equal(png.toString("ascii", 12, 16), "IHDR");
+  assert.equal(png.readUInt32BE(16), 1200);
+  assert.equal(png.readUInt32BE(20), 630);
+  const head = await send("/og-image.png", { method: "HEAD" });
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get("content-type"), "image/png");
+  assert.equal(await head.text(), "");
   for (const path of [
     "/workspace/runtime-config.js",
     "/app.js",
@@ -80,6 +114,7 @@ test("Workers routes real assets through the gate and preserves signed webhook b
     assert.equal(r.status, 200);
     assert.equal(await r.text(), await readFile("docs/" + file, "utf8"));
     assert.match(r.headers.get("cache-control"), /private, no-store/);
+    assert.equal(r.headers.get("x-robots-tag"), "noindex");
   }
   assert.equal(
     (await send("/unknown", { headers: { cookie: site } })).status,

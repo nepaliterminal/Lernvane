@@ -33,7 +33,7 @@ test("signed-out visitors see the public homepage, not the workspace", async () 
   const html = await response.text();
   assert.match(html, /<a class="button primary" href="\/demo">Try the demo<\/a>/);
   assert.match(html, /href="\/signin\?signup"/);
-  assert.doesNotMatch(html, /<script/);
+  assert.doesNotMatch(html, /<script(?! type="application\/ld\+json">)/);
   assert.match(response.headers.get("content-security-policy"), /default-src 'none'/);
   for (const path of ["/workspace/", "/index.html"])
     assert.match(await (await protect(new Request(origin + path), env)).text(), /Log in to Lernvane/);
