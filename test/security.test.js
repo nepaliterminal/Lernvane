@@ -199,6 +199,7 @@ test("install metadata is public without broadening access or bypassing missing 
     "/workspace/icon-512.png",
     "/workspace/icon-maskable.png",
     "/workspace/apple-touch-icon.png",
+    "/workspace/spotify-callback.html",
   ]) {
     for (const method of ["GET", "HEAD"]) {
       const request = new Request("https://study.example" + path, { method });
