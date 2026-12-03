@@ -73,12 +73,8 @@ function StudySounds() {
   );
 }
 
-const spotifyKey = "cramly:focus-spotify";
-
 function SpotifyPlayer() {
-  const [link, setLink] = useState(
-    () => localStorage.getItem(spotifyKey) ?? "",
-  );
+  const [link, setLink] = useState("");
   const [embed, setEmbed] = useState<string | null>(null);
   const [error, setError] = useState(false);
   return (
@@ -88,8 +84,7 @@ function SpotifyPlayer() {
           e.preventDefault();
           const url = spotifyEmbedUrl(link);
           setError(!url);
-          setEmbed(url);
-          if (url) localStorage.setItem(spotifyKey, link.trim());
+          if (url) setEmbed(url);
         }}
       >
         <label>
