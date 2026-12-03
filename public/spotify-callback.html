@@ -16,9 +16,8 @@
     channel.close();
     history.replaceState(null, "", location.pathname);
     window.close();
-    document.querySelector("p").textContent =
-      query.get("code")
-        ? "Spotify is connected. You can close this window."
-        : "Spotify wasn’t connected. You can close this window and try again.";
+    document.querySelector("p").textContent = query.get("code")
+      ? "Spotify is connected. You can close this window."
+      : "Spotify wasn’t connected. You can close this window and try again.";
   </script>
 </html>
