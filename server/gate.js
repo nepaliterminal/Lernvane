@@ -17,6 +17,9 @@ const installAssets = new Set([
   "/workspace/icon-512.png",
   "/workspace/icon-maskable.png",
   "/workspace/apple-touch-icon.png",
+  // Spotify redirects here cross-site, so the Strict session cookie is absent.
+  // The page is static and only relays the sign-in code to the open tab.
+  "/workspace/spotify-callback.html",
 ]);
 
 const demoHours = 4;

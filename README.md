@@ -156,6 +156,16 @@ Focus timers are saved in the current workspace on this device. Returning after 
 
 Pro’s **Open focus room** button puts the selected subject, countdown and timer control on a distraction-free screen. It uses the timer already on the Focus page; entering or leaving the room never starts, pauses or resets it.
 
+### Spotify in the focus room
+
+Pro students who confirm they are 13 or older can connect Spotify Premium in the focus room, play their own playlists there, and optionally have music play during focus time and pause on breaks. Sign-in uses Spotify's PKCE flow in the browser, so there is no client secret and no server route. Tokens stay in memory only and are cleared on reload or **Disconnect Spotify**.
+
+1. Create an app at https://developer.spotify.com/dashboard with the **Web API** and **Web Playback SDK** APIs.
+2. Add the redirect URIs `https://lernvane.krynolux.work/workspace/spotify-callback.html` and, for local testing, `http://127.0.0.1:5173/workspace/spotify-callback.html`.
+3. Set `VITE_SPOTIFY_CLIENT_ID` to the app's Client ID and rebuild. Spotify is hidden while it is unset.
+
+Until Spotify grants extended quota, only the (up to 5) accounts listed under the app's User Management can connect. Spotify's Web Playback SDK does not run in mobile browsers.
+
 ## Install Lernvane as a web app
 
 Open your HTTPS Lernvane site in a browser, rather than a messaging app's embedded browser:

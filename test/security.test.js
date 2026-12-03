@@ -191,6 +191,22 @@ test("anonymous visitors cannot fetch workspace assets, classic app or admin act
   );
 });
 
+test("Spotify's sign-in redirect reaches its callback page without a site session", async () => {
+  for (const method of ["GET", "HEAD"]) {
+    const request = new Request(
+      "https://study.example/workspace/spotify-callback.html?code=x&state=y",
+      { method },
+    );
+    assert.equal(await protect(request, env), null);
+    assert.equal((await protect(request, {})).status, 503);
+  }
+  const other = await protect(
+    new Request("https://study.example/workspace/other.html"),
+    env,
+  );
+  assert.notEqual(other, null);
+});
+
 test("install metadata is public without broadening access or bypassing missing configuration", async () => {
   for (const path of [
     "/workspace/manifest.webmanifest",

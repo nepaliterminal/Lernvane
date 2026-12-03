@@ -96,3 +96,74 @@
 .focus-room .room-hint {
   font-size: 13px;
 }
+.room-sounds {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 8px;
+}
+.room-sounds [role="group"] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.room-sounds button {
+  color: #fffaf0;
+  background: transparent;
+  border: 1px solid #97a8af;
+}
+.room-sounds button[aria-pressed="true"] {
+  background: #f2d599;
+  border-color: #f2d599;
+  color: #182a3c;
+}
+.room-sounds label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #d8e2e7;
+}
+.room-sounds input {
+  accent-color: #f2d599;
+}
+.room-spotify {
+  width: min(100%, 34rem);
+  display: grid;
+  gap: 8px;
+  margin-top: 4px;
+}
+.room-spotify label {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  color: #d8e2e7;
+  font-size: 13px;
+}
+.room-spotify select {
+  min-height: 44px;
+  color: #182a3c;
+  background: #fffaf0;
+}
+.room-spotify .room-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.room-spotify-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.room-spotify button {
+  min-height: 44px;
+  color: #fffaf0;
+  background: transparent;
+  border: 1px solid #97a8af;
+}
+.room-spotify button:disabled {
+  opacity: 0.5;
+}
