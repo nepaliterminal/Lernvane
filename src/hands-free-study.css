@@ -35,6 +35,17 @@
 .hands-free-speed {
   font-weight: 600;
 }
+.hands-free-voice {
+  margin-top: 8px;
+}
+.hands-free-voice label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hands-free-voice select {
+  min-height: 44px;
+}
 .hands-free-caption {
   margin-top: 12px;
   min-height: 1.5em;
