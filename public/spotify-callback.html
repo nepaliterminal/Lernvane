@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Connecting Spotify…</title>
+  <p>Connecting Spotify…</p>
+  <script>
+    const query = new URLSearchParams(location.search);
+    const channel = new BroadcastChannel("cramly:spotify-auth");
+    channel.postMessage({
+      code: query.get("code"),
+      state: query.get("state"),
+      error: query.get("error"),
+    });
+    channel.close();
+    history.replaceState(null, "", location.pathname);
+    window.close();
+    document.querySelector("p").textContent =
+      "Spotify is connected. You can close this window.";
+  </script>
+</html>

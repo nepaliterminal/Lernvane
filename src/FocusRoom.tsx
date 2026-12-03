@@ -9,10 +9,10 @@ import { Expand, Volume2, VolumeX, X } from "lucide-react";
 import {
   focusSounds,
   playFocusSound,
-  spotifyEmbedUrl,
   type FocusSound,
   type SoundPlayer,
 } from "./focusSounds";
+import SpotifyPlayer from "./SpotifyPlayer";
 import "./focus-room.css";
 
 function StudySounds() {
@@ -73,64 +73,11 @@ function StudySounds() {
   );
 }
 
-function SpotifyPlayer() {
-  const [link, setLink] = useState("");
-  const [embed, setEmbed] = useState<string | null>(null);
-  const [error, setError] = useState(false);
-  return (
-    <section className="room-spotify" aria-label="Spotify music">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const url = spotifyEmbedUrl(link);
-          setError(!url);
-          if (url) setEmbed(url);
-        }}
-      >
-        <label>
-          Spotify playlist link
-          <input
-            type="url"
-            inputMode="url"
-            placeholder="https://open.spotify.com/playlist/…"
-            value={link}
-            onChange={(e) => setLink(e.target.value)}
-          />
-        </label>
-        <button type="submit">Load</button>
-        {embed && (
-          <button type="button" onClick={() => setEmbed(null)}>
-            Remove
-          </button>
-        )}
-      </form>
-      {error && (
-        <p className="room-hint" role="alert">
-          Paste a link from open.spotify.com (Share → Copy link).
-        </p>
-      )}
-      {embed ? (
-        <iframe
-          title="Spotify player"
-          src={embed}
-          height={152}
-          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-          referrerPolicy="no-referrer"
-        />
-      ) : (
-        <p className="room-hint">
-          Nothing loads from Spotify until you press Load. Plays previews unless
-          you’re signed in to Spotify in this browser.
-        </p>
-      )}
-    </section>
-  );
-}
-
 export default function FocusRoom({
   mode,
   duration,
   seconds,
+  running,
   subject,
   saveLabel,
   control,
@@ -138,6 +85,7 @@ export default function FocusRoom({
   mode: "focus" | "break";
   duration: number;
   seconds: number;
+  running: boolean;
   subject?: string;
   saveLabel: string;
   control: ReactNode;
@@ -204,7 +152,8 @@ export default function FocusRoom({
               {saveLabel}
             </p>
             {open && <StudySounds />}
-            {open && <SpotifyPlayer />}
+            {/* Stays mounted outside the room so music can follow the timer. */}
+            <SpotifyPlayer running={running} mode={mode} />
           </div>
         </div>
       </dialog>

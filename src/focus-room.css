@@ -135,32 +135,34 @@
   gap: 8px;
   margin-top: 4px;
 }
-.room-spotify form {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 8px;
-}
 .room-spotify label {
-  flex: 1 1 16rem;
   display: grid;
   gap: 4px;
   text-align: left;
   color: #d8e2e7;
   font-size: 13px;
 }
-.room-spotify input {
+.room-spotify select {
   min-height: 44px;
-  box-sizing: border-box;
   color: #182a3c;
 }
+.room-spotify .room-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.room-spotify-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
 .room-spotify button {
+  min-height: 44px;
   color: #fffaf0;
   background: transparent;
   border: 1px solid #97a8af;
 }
-.room-spotify iframe {
-  width: 100%;
-  border: 0;
-  border-radius: 12px;
+.room-spotify button:disabled {
+  opacity: 0.5;
 }

@@ -88,38 +88,3 @@ export function playFocusSound(
     },
   };
 }
-
-const spotifyKinds = [
-  "playlist",
-  "album",
-  "track",
-  "episode",
-  "show",
-  "artist",
-];
-
-// Turns a pasted Spotify link or URI into its embed URL, or null.
-export function spotifyEmbedUrl(input: string) {
-  const text = input.trim();
-  const uri = /^spotify:([a-z]+):([A-Za-z0-9]{22})$/.exec(text);
-  let kind = uri?.[1];
-  let id = uri?.[2];
-  if (!uri) {
-    let url: URL;
-    try {
-      url = new URL(text);
-    } catch {
-      return null;
-    }
-    if (url.protocol !== "https:" || url.hostname !== "open.spotify.com")
-      return null;
-    const parts = url.pathname.split("/").filter(Boolean);
-    if (/^intl-[a-z-]+$/i.test(parts[0] ?? "")) parts.shift();
-    if (parts[0] === "embed") parts.shift();
-    if (parts.length !== 2 || !/^[A-Za-z0-9]{22}$/.test(parts[1])) return null;
-    [kind, id] = parts;
-  }
-  return kind && id && spotifyKinds.includes(kind)
-    ? `https://open.spotify.com/embed/${kind}/${id}`
-    : null;
-}

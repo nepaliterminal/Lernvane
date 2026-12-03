@@ -4960,7 +4960,7 @@ function Focus() {
           </button>
           {timerControl}
         </div>
-        {pro && <FocusRoom mode={mode} duration={duration} seconds={seconds}
+        {pro && <FocusRoom mode={mode} duration={duration} seconds={seconds} running={deadline !== null}
           subject={s.subjects.find((item) => item.id === sub)?.name} saveLabel={saveLabel} control={timerControl} />}
         <div className="row center">
           {(mode === "focus" ? [15, 25, 50] : [5, 10, 15]).map((n) => (
