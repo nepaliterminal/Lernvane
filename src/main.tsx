@@ -174,6 +174,7 @@ type Context = {
   ) => Promise<boolean>;
   s: State;
   saveLabel: string;
+  workspaceKey: string;
   set: (fn: (s: State) => State) => void;
   onFocusElapsed: (deadline: number, time: number) => void;
   pro: boolean;
@@ -934,6 +935,7 @@ function App() {
   const displayName = account?.name.split(" ")[0] || s.name.trim() || "friend";
   const ctx = {
     quizExit,
+    workspaceKey: key,
     addNoteFile: (id: string, text: string) => {
       if (demo) return notify(demoReadOnlyMessage);
       rawSet((current) => {
@@ -4859,7 +4861,8 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
   );
 }
 function Focus() {
-  const { s, set, onFocusElapsed, reward, pro, saveLabel } = useApp();
+  const { s, set, onFocusElapsed, reward, pro, saveLabel, workspaceKey } =
+    useApp();
   const pendingStart = useRef<string | null>(null);
   const [starting, setStarting] = useState(false);
   const timer: NonNullable<State["focusTimer"]> = s.focusTimer ?? idleTimer();
@@ -4960,7 +4963,7 @@ function Focus() {
           </button>
           {timerControl}
         </div>
-        {pro && <FocusRoom mode={mode} duration={duration} seconds={seconds} running={deadline !== null}
+        {pro && <FocusRoom mode={mode} duration={duration} seconds={seconds} running={deadline !== null} owner={workspaceKey}
           subject={s.subjects.find((item) => item.id === sub)?.name} saveLabel={saveLabel} control={timerControl} />}
         <div className="row center">
           {(mode === "focus" ? [15, 25, 50] : [5, 10, 15]).map((n) => (

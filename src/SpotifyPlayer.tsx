@@ -46,7 +46,10 @@ const authChannel = "cramly:spotify-auth";
 
 // Kept in memory only, so a shared computer never hands one student's
 // Spotify to the next person after a reload.
+type Playlist = { uri: string; name: string };
+
 let tokens: SpotifyTokens | undefined;
+let tokensOwner = "";
 
 async function tokenRequest(params: Record<string, string>) {
   const res = await fetch("https://accounts.spotify.com/api/token", {
@@ -69,8 +72,10 @@ async function accessToken() {
   });
 }
 
+const apiBase = "https://api.spotify.com/v1";
+
 async function api(path: string, init: RequestInit = {}) {
-  const res = await fetch("https://api.spotify.com/v1" + path, {
+  const res = await fetch(apiBase + path, {
     ...init,
     headers: {
       Authorization: "Bearer " + (await accessToken()),
@@ -83,6 +88,23 @@ async function api(path: string, init: RequestInit = {}) {
     );
   if (!res.ok) throw new Error("Spotify couldn’t do that. Try again.");
   return res.status === 204 ? null : res.json().catch(() => null);
+}
+
+async function allPlaylists() {
+  const items: Playlist[] = [];
+  let path = "/me/playlists?limit=50";
+  for (let page = 0; path && page < 10; page++) {
+    const data = await api(path);
+    for (const item of data?.items ?? [])
+      if (item?.uri && item?.name)
+        items.push({ uri: item.uri, name: item.name });
+    const next = data?.next;
+    path =
+      typeof next === "string" && next.startsWith(apiBase + "/")
+        ? next.slice(apiBase.length)
+        : "";
+  }
+  return items;
 }
 
 function signIn() {
@@ -144,15 +166,21 @@ function loadSdk() {
   return sdk;
 }
 
-type Playlist = { uri: string; name: string };
-
 export default function SpotifyPlayer({
   running,
   mode,
+  owner,
 }: {
   running: boolean;
   mode: "focus" | "break";
+  owner: string;
 }) {
+  // A different Lernvane workspace in this tab never inherits the last
+  // student's Spotify connection.
+  if (tokensOwner !== owner) {
+    tokens = undefined;
+    tokensOwner = owner;
+  }
   const [connected, setConnected] = useState(Boolean(tokens));
   const [busy, setBusy] = useState(false);
   const [eligible, setEligible] = useState(false);
@@ -176,6 +204,7 @@ export default function SpotifyPlayer({
     setDevice("");
     setState(null);
     setPlaylists([]);
+    setSelected("");
     setWithTimer(false);
   };
 
@@ -212,14 +241,15 @@ export default function SpotifyPlayer({
         void p.connect();
       })
       .catch(fail);
-    api("/me/playlists?limit=50")
-      .then((data) => {
+    allPlaylists()
+      .then((items) => {
         if (!live) return;
-        const items: Playlist[] = (data?.items ?? [])
-          .filter((item: any) => item?.uri && item?.name)
-          .map((item: any) => ({ uri: item.uri, name: item.name }));
         setPlaylists(items);
-        setSelected((current) => current || items[0]?.uri || "");
+        setSelected((current) =>
+          items.some((item) => item.uri === current)
+            ? current
+            : items[0]?.uri || "",
+        );
       })
       .catch(fail);
     return () => {

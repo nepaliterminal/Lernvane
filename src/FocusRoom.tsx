@@ -78,6 +78,7 @@ export default function FocusRoom({
   duration,
   seconds,
   running,
+  owner,
   subject,
   saveLabel,
   control,
@@ -86,6 +87,7 @@ export default function FocusRoom({
   duration: number;
   seconds: number;
   running: boolean;
+  owner: string;
   subject?: string;
   saveLabel: string;
   control: ReactNode;
@@ -153,7 +155,7 @@ export default function FocusRoom({
             </p>
             {open && <StudySounds />}
             {/* Stays mounted outside the room so music can follow the timer. */}
-            <SpotifyPlayer running={running} mode={mode} />
+            <SpotifyPlayer running={running} mode={mode} owner={owner} />
           </div>
         </div>
       </dialog>
