@@ -15,6 +15,7 @@ test("Workers routes real assets through the gate and preserves signed webhook b
     CRAMLY_ADMIN_TOTP_SECRET: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
     VITE_FIREBASE_PROJECT_ID: "test-project",
     CRAMLY_SESSION_SECRET: random(),
+    CRAMLY_PREVIEW_TOKEN: random(),
     CRAMLY_DATABASE_URL: "unused",
     STRIPE_SECRET_KEY: "test-only",
     STRIPE_CRAMS_WEBHOOK_SECRET: random(),
@@ -47,6 +48,24 @@ test("Workers routes real assets through the gate and preserves signed webhook b
   const demoWorkspace = await send(demoPath, { headers: { cookie: demoCookie } });
   assert.equal(demoWorkspace.status, 200);
   assert.equal(demoWorkspace.headers.get("x-robots-tag"), "noindex");
+  const previewEntry = await send("/preview");
+  assert.equal(previewEntry.status, 200);
+  assert.equal(previewEntry.headers.get("x-robots-tag"), "noindex");
+  const previewExchange = await send("/preview", {
+    method: "POST",
+    headers: {
+      origin,
+      authorization: "Bearer " + secrets.CRAMLY_PREVIEW_TOKEN,
+    },
+  });
+  assert.equal(previewExchange.status, 204);
+  const previewCookie = previewExchange.headers.getSetCookie()[0].split(";")[0];
+  const previewWorkspace = await send("/workspace/?demo", {
+    headers: { cookie: previewCookie },
+  });
+  assert.equal(previewWorkspace.status, 200);
+  assert.equal(previewWorkspace.headers.get("x-robots-tag"), "noindex");
+  assert.doesNotMatch(await previewWorkspace.text(), /Continue with Google/);
   const robots = await send("/robots.txt");
   assert.equal(robots.status, 200);
   assert.match(robots.headers.get("content-type"), /^text\/plain\b/);

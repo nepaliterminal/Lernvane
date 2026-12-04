@@ -6,7 +6,9 @@ import { randomBytes } from "node:crypto";
 import {
   configuration,
   cookie,
+  previewToken,
   privateHeaders,
+  sameSecret,
   uncachedHeaders,
   sessions,
   signToken,
@@ -25,6 +27,7 @@ const installAssets = new Set([
 ]);
 
 const demoHours = 4;
+const demoWorkspace = "/workspace/?demo";
 // Demo visitors may load the workspace bundle only: no classic pages, admin or APIs.
 const demoAsset = (path) =>
   /^\/workspace\/[A-Za-z0-9._/-]*$/.test(path) && !path.includes("..");
@@ -41,7 +44,7 @@ async function startDemo(request, env) {
   // A cross-site link does not send Strict cookies on redirects, so continue
   // from this same-site page once the demo cookie is stored.
   return new Response(
-    '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="0;url=/workspace/?demo"><title>Lernvane demo</title><a href="/workspace/?demo">Open the Lernvane demo workspace</a></html>',
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="0;url=${demoWorkspace}"><title>Lernvane demo</title><a href="${demoWorkspace}">Open the Lernvane demo workspace</a></html>`,
     {
       headers: privateHeaders({
         "Content-Type": "text/html; charset=utf-8",
@@ -51,6 +54,77 @@ async function startDemo(request, env) {
       }),
     },
   );
+}
+
+async function openPreview(request, url, env) {
+  const secret = previewToken(env);
+  if (!secret)
+    return new Response("Not found.", { status: 404, headers: privateHeaders() });
+  if (request.method === "POST") {
+    const authorization = request.headers.get("authorization");
+    let supplied;
+    try {
+      if (authorization?.startsWith("Bearer "))
+        supplied = decodeURIComponent(authorization.slice(7));
+    } catch {
+      supplied = null;
+    }
+    if (
+      request.headers.get("origin") !== url.origin ||
+      !sameSecret(supplied, secret)
+    )
+      return new Response(null, { status: 401, headers: privateHeaders() });
+    const token = await signToken(
+      "preview",
+      { demo: true },
+      Date.now() + demoHours * 3600000,
+      env,
+    );
+    return new Response(null, {
+      status: 204,
+      headers: privateHeaders({
+        "Set-Cookie": cookie(request, "demo", token, demoHours * 3600),
+      }),
+    });
+  }
+  if (!["GET", "HEAD"].includes(request.method))
+    return new Response(null, {
+      status: 405,
+      headers: privateHeaders({ Allow: "GET, HEAD, POST" }),
+    });
+
+  const nonce = randomBytes(18).toString("base64");
+  // Fragments stay out of request URLs; the same-origin exchange sets the Strict cookie.
+  const html = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Lernvane preview</title><main><h1>Lernvane preview</h1><p id="status" role="status">Opening the sample workspace…</p><noscript>Enable JavaScript to use the preview link.</noscript></main>
+<script nonce="${nonce}">
+(async () => {
+  const token = location.hash.slice(1);
+  history.replaceState(null, "", "/preview");
+  try {
+    if (token) {
+      const response = await fetch("/preview", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token },
+        referrerPolicy: "same-origin",
+        mode: "same-origin",
+        redirect: "error",
+      });
+      if (response.ok) {
+        location.replace("${demoWorkspace}");
+        return;
+      }
+    }
+  } catch {}
+  document.getElementById("status").textContent = "This preview link is unavailable. Ask the sender for a current link.";
+})();
+</script></html>`;
+  return new Response(request.method === "HEAD" ? null : html, {
+    headers: privateHeaders({
+      "Content-Type": "text/html; charset=utf-8",
+      "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'`,
+    }),
+  });
 }
 
 const mobileAdminStyles = `
@@ -133,6 +207,7 @@ export async function protect(request, env = process.env) {
       },
     );
   }
+  if (url.pathname === "/preview") return openPreview(request, url, env);
   // A phone gets only the upload UI and a write-only, expiring capability API.
   if (request.method === "GET" && url.pathname === "/packet-upload")
     return packetUploadPage();
