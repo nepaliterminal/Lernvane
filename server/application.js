@@ -2,7 +2,8 @@ import { handleTrialCampaign } from "./trial-campaign.js";
 import { readFile, stat } from "node:fs/promises";
 import { extname, relative, resolve } from "node:path";
 import { protect } from "./gate.js";
-import { handleSecurity, privateHeaders } from "./security.js";
+import { handleSecurity, privateHeaders, uncachedHeaders } from "./security.js";
+import { publicSeoAsset } from "./seo.js";
 import { handleBilling } from "./billing.js";
 import { handleCapture } from "./max-capture.js";
 import { handleCloudHistory } from "./cloud-history.js";
@@ -36,6 +37,8 @@ const types = {
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
   ".json": "application/json",
   ".webmanifest": "application/manifest+json",
 };
@@ -62,10 +65,23 @@ export async function serveApplication(
       status: 405,
       headers: privateHeaders({ Allow: "GET, HEAD" }),
     });
+  const seoAsset = publicSeoAsset(pathname);
+  if (seoAsset) pathname = seoAsset;
+  const headersForAsset = seoAsset ? uncachedHeaders : privateHeaders;
   if (["/", "/admin", "/admin/"].includes(pathname))
     pathname = "/workspace/index.html";
   if (pathname.endsWith("/")) pathname += "index.html";
-  if (fetchAsset) return fetchAsset(pathname, request.method);
+  if (fetchAsset) {
+    const asset = await fetchAsset(pathname, request.method);
+    const assetHeaders = asset.ok ? headersForAsset : privateHeaders;
+    return new Response(request.method === "HEAD" ? null : asset.body, {
+      status: asset.status,
+      headers: assetHeaders({
+        "Content-Type":
+          asset.headers.get("Content-Type") || "application/octet-stream",
+      }),
+    });
+  }
   try {
     const file = resolve(root, "." + decodeURIComponent(pathname));
     if (relative(root, file).startsWith("..") || !(await stat(file)).isFile())
@@ -73,7 +89,7 @@ export async function serveApplication(
     return new Response(
       request.method === "HEAD" ? null : await readFile(file),
       {
-        headers: privateHeaders({
+        headers: headersForAsset({
           "Content-Type": types[extname(file)] || "application/octet-stream",
         }),
       },

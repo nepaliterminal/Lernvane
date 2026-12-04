@@ -45,6 +45,7 @@ test("Netlify dispatches private pages, assets and all release APIs behind the s
     ["workspace/index.html", "workspace"],
     ["workspace/assets/app.js", "asset"],
     ["workspace/manifest.webmanifest", "{}"],
+    ["workspace/robots.txt", "User-agent: *"],
   ])
     await writeFile(join(root, "docs", path), body);
 
@@ -52,6 +53,14 @@ test("Netlify dispatches private pages, assets and all release APIs behind the s
   assert.match(await (await send("/workspace/")).text(), /Continue with Google/);
   assert.equal((await send("/workspace/assets/app.js")).status, 401);
   assert.equal((await send("/workspace/manifest.webmanifest")).status, 200);
+  const robots = await send("/robots.txt");
+  assert.equal(robots.status, 200);
+  assert.match(robots.headers.get("content-type"), /^text\/plain\b/);
+  assert.equal(robots.headers.get("x-robots-tag"), null);
+  assert.equal(await robots.text(), "User-agent: *");
+  const missing = await send("/sitemap.xml");
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get("x-robots-tag"), "noindex");
   assert.match(
     await (await send("/billing/return")).text(),
     /Continue to Lernvane Plans/,
@@ -83,6 +92,7 @@ test("Netlify dispatches private pages, assets and all release APIs behind the s
     const res = await get(path);
     assert.equal(await res.text(), body);
     assert.match(res.headers.get("cache-control"), /private, no-store/);
+    assert.equal(res.headers.get("x-robots-tag"), "noindex");
   }
   const pacing = await post("/api/class-pacing", { action: "list" }, site);
   assert.equal(pacing.status, 503);

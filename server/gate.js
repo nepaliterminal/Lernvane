@@ -1,11 +1,13 @@
 import { accountEntry, adminEntry } from "./account-entry.js";
 import { homePage } from "./home-page.js";
 import { packetUploadPage } from "./packet-upload-page.js";
+import { publicSeoAsset, siteUrl } from "./seo.js";
 import { randomBytes } from "node:crypto";
 import {
   configuration,
   cookie,
   privateHeaders,
+  uncachedHeaders,
   sessions,
   signToken,
 } from "./security.js";
@@ -72,6 +74,7 @@ export function loginPage(
   env = process.env,
   promo = false,
   signup = false,
+  indexable = false,
 ) {
   const nonce = randomBytes(18).toString("base64");
   const authHost = /^[a-z0-9.-]+$/i.test(env.VITE_FIREBASE_AUTH_DOMAIN || "")
@@ -86,13 +89,14 @@ export function loginPage(
 <link rel="manifest" href="/workspace/manifest.webmanifest" crossorigin="use-credentials">
 <link rel="apple-touch-icon" href="/workspace/apple-touch-icon.png">
 <link rel="icon" href="/workspace/icon.svg" type="image/svg+xml">
+${indexable ? `<link rel="canonical" href="${new URL("signin", siteUrl).href}">` : ""}
 <title>${admin ? "Admin sign-in" : "Welcome"} · Lernvane</title><style nonce="${nonce}">*{box-sizing:border-box}body{margin:0;background:#f3eee3;color:#312e28;font:16px/1.6 system-ui,sans-serif;min-height:100svh;display:grid;place-items:center;padding:24px}.card{width:100%;max-width:440px;background:#fffcf5;border:1px solid #ded8cc;border-radius:22px;padding:38px;box-shadow:0 18px 70px #594b2710}a{color:#a65035}
 .brand{display:inline-flex;align-items:center;gap:9px;color:inherit;font:600 27px/1 Georgia,serif;letter-spacing:-1.2px;text-decoration:none}
 .eyebrow{font-size:11px;letter-spacing:2px;color:#897b66;margin-top:32px}h1{font:34px/1.2 Georgia,serif;margin:12px 0}p{color:#746d60}label{display:block;font-size:14px}input,button{font:inherit;width:100%;border:1px solid #d8d1c3;border-radius:10px;padding:12px;margin-top:8px}input{background:#fffdf8}button{background:#a65035;color:white;cursor:pointer;border-color:#a65035;margin-top:20px}button:disabled{opacity:.6}#error{min-height:24px;color:#a23928;font-size:14px}.foot{font-size:12px;margin-top:24px}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #a65035;outline-offset:3px}@media(max-width:440px){.card{padding:28px}}button.secondary{background:transparent;color:inherit;margin-top:8px}.demo-entry{margin-top:24px;padding-top:20px;border-top:1px solid #ded8cc;font-size:14px}.demo-entry a{font-weight:650}${mobileAdminStyles}</style></head><body><main class="card">
 <a class="brand" href="/"><img src="/workspace/icon.svg" width="35" height="35" alt="">Lernvane.</a>
 ${admin ? adminEntry(nonce, env) : accountEntry(nonce, env, promo, signup) + '<p class="demo-entry">Just looking? <a href="/demo">Explore a sample workspace</a> with no account needed.</p>'}</main></body></html>`;
   return new Response(html, {
-    headers: privateHeaders({
+    headers: (indexable ? uncachedHeaders : privateHeaders)({
       "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}' https://www.gstatic.com https://apis.google.com; style-src 'nonce-${nonce}'; img-src 'self'; manifest-src 'self'; connect-src 'self' https://*.googleapis.com https://apis.google.com; frame-src 'self' https://accounts.google.com${authHost}; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
     }),
@@ -101,6 +105,7 @@ ${admin ? adminEntry(nonce, env) : accountEntry(nonce, env, promo, signup) + '<p
 
 export async function protect(request, env = process.env) {
   const url = new URL(request.url);
+  const read = ["GET", "HEAD"].includes(request.method);
   // The endpoint authenticates and authorizes every action itself.
   if (
     ["/api/security", "/api/crams-webhook", "/api/trial-campaign"].includes(
@@ -166,10 +171,10 @@ export async function protect(request, env = process.env) {
         }),
       },
     );
-  // Installers fetch these without the visitor's session; no study content is public.
+  // Installers and crawlers need these assets without a visitor's session.
   if (
-    ["GET", "HEAD"].includes(request.method) &&
-    installAssets.has(url.pathname)
+    read &&
+    (installAssets.has(url.pathname) || publicSeoAsset(url.pathname))
   )
     return null;
   if (
@@ -182,14 +187,19 @@ export async function protect(request, env = process.env) {
     url.pathname === "/admin" || url.pathname.startsWith("/admin/");
   if (adminPath && !auth.admin) return loginPage(true, env);
   const promo = url.searchParams.get("promo_campaign") === "seven-days-free";
-  const read = ["GET", "HEAD"].includes(request.method);
   if (["/signin", "/signin/"].includes(url.pathname) && read)
     return auth.site
       ? new Response(null, {
           status: 303,
           headers: privateHeaders({ Location: "/" }),
         })
-      : loginPage(false, env, promo, url.searchParams.has("signup"));
+      : loginPage(
+          false,
+          env,
+          promo,
+          url.searchParams.has("signup"),
+          url.pathname === "/signin" && !url.search,
+        );
   if (!auth.site) {
     // Signed-out visitors see the public homepage; the workspace stays gated.
     // Promo and class-pacing invite links sign in in place to keep their state.

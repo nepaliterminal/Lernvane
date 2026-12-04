@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Allow: /signin
+Disallow: /api/
+
+Sitemap: https://lernvane.krynolux.work/sitemap.xml
