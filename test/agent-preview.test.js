@@ -101,6 +101,17 @@ test("disabled, wrong, or cross-origin preview exchanges do not mint cookies", a
   );
 });
 
+test("preview exchange accepts padded Base64 from literal or percent-encoded fragments", async () => {
+  const token = Buffer.alloc(32, 255).toString("base64");
+  const settings = { ...env, CRAMLY_PREVIEW_TOKEN: token };
+  for (const fragment of [token, encodeURIComponent(token)]) {
+    const url = new URL(origin + "/preview#" + fragment);
+    const response = await protect(exchange(url.hash.slice(1)), settings);
+    assert.equal(response.status, 204);
+  }
+  assert.equal((await protect(exchange("%"), settings)).status, 401);
+});
+
 test("preview grants only demo access and is revoked independently of public demo sessions", async () => {
   const minted = await protect(exchange(env.CRAMLY_PREVIEW_TOKEN), env);
   const cookie = minted.headers.get("set-cookie").split(";")[0];

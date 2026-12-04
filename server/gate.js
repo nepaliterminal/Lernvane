@@ -61,12 +61,17 @@ async function openPreview(request, url, env) {
   if (!secret)
     return new Response("Not found.", { status: 404, headers: privateHeaders() });
   if (request.method === "POST") {
+    const authorization = request.headers.get("authorization");
+    let supplied;
+    try {
+      if (authorization?.startsWith("Bearer "))
+        supplied = decodeURIComponent(authorization.slice(7));
+    } catch {
+      supplied = null;
+    }
     if (
       request.headers.get("origin") !== url.origin ||
-      !sameSecret(
-        request.headers.get("authorization"),
-        "Bearer " + encodeURIComponent(secret),
-      )
+      !sameSecret(supplied, secret)
     )
       return new Response(null, { status: 401, headers: privateHeaders() });
     const token = await signToken(
