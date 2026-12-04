@@ -43,8 +43,13 @@ export function configuration(env = process.env) {
   return { ready: missing.length === 0, missing };
 }
 
+export function previewToken(env) {
+  const token = env.CRAMLY_PREVIEW_TOKEN;
+  return typeof token === "string" && token.length >= 32 ? token : null;
+}
+
 function key(kind, env) {
-  // Password rotation invalidates sessions of that role without invalidating Pro codes.
+  // Credential rotation invalidates sessions of that role without invalidating Pro codes.
   return createHash("sha256")
     .update(
       env.CRAMLY_SESSION_SECRET +
@@ -60,7 +65,9 @@ function key(kind, env) {
                 env.VITE_FIREBASE_PROJECT_ID,
                 env.CRAMLY_ADMIN_TOTP_SECRET,
               ])
-            : ""),
+            : kind === "preview"
+              ? previewToken(env)
+              : ""),
     )
     .digest();
 }
@@ -84,6 +91,7 @@ export async function signToken(kind, payload, expiresAt, env = process.env) {
 export async function verifyToken(kind, token, env = process.env) {
   if (
     !configuration(env).ready ||
+    (kind === "preview" && !previewToken(env)) ||
     typeof token !== "string" ||
     token.length > 4096
   )
@@ -114,6 +122,10 @@ export async function sessions(request, env = process.env) {
       verifyToken(kind, readCookie(request, name), env),
     ),
   );
+  const preview =
+    !demo && previewToken(env)
+      ? await verifyToken("preview", readCookie(request, cookies.demo), env)
+      : null;
   const admin =
     owner &&
     typeof owner.account === "string" &&
@@ -136,7 +148,7 @@ export async function sessions(request, env = process.env) {
     account,
     admin: !!admin,
     adminEmail: admin?.email ?? null,
-    demo: !!demo && demo.demo === true,
+    demo: demo?.demo === true || preview?.demo === true,
     adminExpiresAt: admin ? admin.exp * 1000 : null,
     pro: proMatchesAccount
       ? { expiresAt: pro.exp * 1000, remote: true }
