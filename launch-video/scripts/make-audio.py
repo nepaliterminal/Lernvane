@@ -38,7 +38,7 @@ def save(name, x, stereo=None):
 
 
 # ---------- music: 120 BPM, Cmaj7 - Am7 - Fmaj7 - G6, 2 bars each ----------
-BPM, LEN = 120, 21.0
+BPM, LEN = 120, 615 / 30  # matches the 615-frame compositions
 beat = 60 / BPM
 N = int(LEN * SR)
 L = np.zeros(N)
