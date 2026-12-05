@@ -125,6 +125,7 @@ import { securityRequest, lockWebsite } from "./security";
 import { reportActiveWeek } from "../docs/usage.js";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
+import { workspacePlanLabel } from "./workspace-plan.js";
 import { replaceWorkspace, saveWorkspace } from "./workspace-storage.js";
 import {
   finishTimer,
@@ -478,7 +479,7 @@ function App() {
     account && account.uid === authSDK?.instance.currentUser?.uid
       ? authSDK.instance.currentUser
       : null;
-  const billing = useBilling(billingEnabled, billingUser);
+  const { billing, refresh: refreshBilling } = useBilling(billingEnabled, billingUser);
   const crams = useCrams(cramsEnabled, billingUser);
   const reward = useCallback<Context["reward"]>(
     async (action, id, minutes) => {
@@ -559,6 +560,13 @@ function App() {
     ((isPro(access, now) && (!access?.remote || verifiedRemote)) ||
       (billing?.expiresAt ?? 0) > now ||
       preview);
+  const codeAccess = !demo && isPro(access, now) && (!access?.remote || verifiedRemote);
+  const paidPlan = billing && billing.expiresAt > now ? billing.plan : null;
+  const billingLoading = billingEnabled && !!billingUser && !billing;
+  const planLabel = workspacePlanLabel({
+    demo, paidPlan, codeAccess, preview, billingLoading,
+    billingError: !!billing?.error,
+  });
   const persist = useCallback(
     (next: State) => {
       const outcome = saveWorkspace(identity, next);
@@ -1066,7 +1074,7 @@ function App() {
     Plans: (
       <Plans
         access={isPro(billing, now) ? billing : access}
-        codeAccess={isPro(access, now) && (!access?.remote || verifiedRemote)}
+        codeExpiresAt={codeAccess ? access.expiresAt : null}
         removeCodeAccess={async () => {
           await securityRequest("remove-code-access");
           setAccess(null);
@@ -1082,8 +1090,9 @@ function App() {
         billingEnabled={billingEnabled}
         maxCheckout={maxCheckout}
         managed={!!billing?.managed}
-        billingLoading={!!billingUser && !billing}
+        billingLoading={billingLoading}
         billingError={billing?.error}
+        refreshBilling={refreshBilling}
         cancelScheduled={!!billing?.cancelScheduled}
         cancelBilling={async () => {
           if (!billingUser) throw Error("Sign in to cancel your subscription.");
@@ -1240,7 +1249,7 @@ function App() {
               <div>
                 <strong>{account ? displayName : demo ? s.name + " · sample" : "Your workspace"}</strong>
                 <span>
-                  {max ? "Max plan" : demo ? "Demo" : preview ? "Pro preview" : pro ? "Pro plan" : "Free plan"} ·
+                  {planLabel} ·
                   on this device
                 </span>
               </div>
@@ -1371,7 +1380,7 @@ function App() {
               </button>
               <button className="plan-pill" onClick={() => go("Plans")}>
                 {pro && <Compass size={15} aria-hidden="true" />}
-                {max ? "Max" : demo ? "Demo · Free plan" : preview ? "Pro preview" : pro ? "Pro" : "Free plan"}
+                {planLabel}
               </button>
             </div>
           </header>
@@ -3072,11 +3081,12 @@ function Plans({
   managed,
   billingLoading,
   billingError,
+  refreshBilling,
   signedIn,
   startBilling,
   cancelBilling,
   cancelScheduled,
-  codeAccess,
+  codeExpiresAt,
   removeCodeAccess,
 }: {
   access: any;
@@ -3087,10 +3097,11 @@ function Plans({
   signedIn: boolean;
   billingLoading: boolean;
   billingError?: string;
+  refreshBilling: () => void;
   startBilling: (plan: "max" | "pro") => Promise<void>;
   cancelBilling: () => Promise<void>;
   cancelScheduled: boolean;
-  codeAccess: boolean;
+  codeExpiresAt: number | null;
   removeCodeAccess: () => Promise<void>;
 }) {
   const { pro, max, preview, setPreview, notify, go } = useApp();
@@ -3152,6 +3163,12 @@ function Plans({
   return (
     <>
       {isTrialLink() && <section id="pricing" className="panel"><h2>Try Pro or Max free for 7 days</h2><p>Choose your first subscription below. Card required. Cancel in Plans before the trial ends to avoid a charge.</p></section>}
+      {billingError && (
+        <Section title="Subscription status unavailable">
+          <p role="status">{billingError}</p>
+          <button type="button" onClick={refreshBilling}>Retry subscription check</button>
+        </Section>
+      )}
       {managed && (
         <Section title="Your subscription">
           {cancelScheduled || canceled ? (
@@ -3171,9 +3188,9 @@ function Plans({
           )}
         </Section>
       )}
-      {codeAccess && (
+      {codeExpiresAt !== null && (
         <Section title="Pro access code">
-          <p>Remove access-code Pro from this browser. Your study data stays here.</p>
+          <p>This code unlocks Pro in this browser only. It is separate from a Stripe subscription.</p>
           <button
             type="button"
             className="cancel-subscription"
@@ -3233,7 +3250,7 @@ function Plans({
           <button
             className="primary wide"
             disabled={
-              !billingEnabled || busy || billingLoading || (!managed && pro)
+              !billingEnabled || busy || billingLoading || !!billingError || (!managed && pro)
             }
             onClick={() => bill("pro")}
           >
@@ -3247,7 +3264,7 @@ function Plans({
                   ? "Subscriptions coming soon"
                   : billingLoading
                     ? "Checking subscription…"
-                    : signedIn
+                    : billingError ? "Subscription status unavailable" : signedIn
                       ? "Subscribe with Stripe"
                       : "Sign in to subscribe"}
           </button>
@@ -3273,8 +3290,8 @@ function Plans({
           <div className="price">$11.99<span>/ month</span></div>
           <p>Keep asking, keep practicing. Your tutor and quizzes have no daily Lernvane cap.</p>
           <button className="primary wide" onClick={() => bill("max")}
-            disabled={busy || billingLoading || !billingEnabled || (!maxCheckout && !max)}>
-            {!billingEnabled || (!maxCheckout && !max) ? "Max checkout unavailable" : billingLoading ? "Checking subscription…" : managed ? max ? "Manage Max subscription" : "Change plan in Stripe" : signedIn ? "Subscribe to Max" : "Sign in for Max"}
+            disabled={busy || billingLoading || !!billingError || !billingEnabled || (!maxCheckout && !max)}>
+            {!billingEnabled || (!maxCheckout && !max) ? "Max checkout unavailable" : billingLoading ? "Checking subscription…" : billingError ? "Subscription status unavailable" : managed ? max ? "Manage Max subscription" : "Change plan in Stripe" : signedIn ? "Subscribe to Max" : "Sign in for Max"}
           </button>
           <p className="small">{isTrialLink() ? "First subscription: 7 days free, then $11.99/month. Card required. Cancel in Plans before the trial ends to avoid a charge." : "$11.99 billed monthly starting at checkout. Cancel in Plans."}</p>
           <strong>Everything in Pro, plus:</strong>
@@ -3299,21 +3316,19 @@ function Plans({
               {busy ? "Checking…" : "Unlock Pro"}
             </button>
           </form>
-          {isPro(access) && (
+          {codeExpiresAt !== null && (
             <p className="muted">
-              Active until {new Date(access.expiresAt).toLocaleDateString()} on
+              Active until {new Date(codeExpiresAt).toLocaleDateString()} on
               this browser.
             </p>
           )}
         </Section>
         <Section title="A note about this version">
           <p className="muted">
-            Your workspace is stored on this browser. Sign in to use your plan’s AI allowance across devices. Shared capacity and burst limits apply to every plan.
+            Your workspace is stored in this browser. Stripe subscriptions follow your Lernvane account across devices. A Pro access code only unlocks the browser where you redeem it. Shared AI capacity and burst limits apply to every plan.
           </p>
           <p className="muted small">
-            The server verifies your code and saves Pro access in an HttpOnly
-            browser cookie. Codes are shareable until their activation deadline,
-            not single-use purchase licenses.
+            You can redeem the same code in another browser before its activation deadline. The Pro preview is also local to this browser.
           </p>
           {import.meta.env.VITE_ENABLE_PRO_PREVIEW === "true" && (
             <button
