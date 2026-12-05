@@ -1,0 +1,13 @@
+export function workspacePlanLabel({
+  demo = false, paidPlan = null, codeAccess = false, preview = false,
+  billingLoading = false, billingError = false,
+} = {}) {
+  if (demo) return "Demo · Free plan";
+  if (paidPlan === "max") return "Max plan";
+  if (paidPlan === "pro") return "Pro subscription";
+  if (codeAccess) return "Pro · this browser";
+  if (preview) return "Pro preview";
+  if (billingLoading) return "Checking plan…";
+  if (billingError) return "Plan not verified";
+  return "Free plan";
+}
