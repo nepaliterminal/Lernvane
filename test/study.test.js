@@ -271,3 +271,42 @@ test('drops paraphrased questions about the same fact even when topic labels dif
     ['Chlorophyll', 'Calvin cycle', 'Stomata'],
   );
 });
+
+test('keeps distinct-topic distinct-answer questions that share a sentence and explanation', () => {
+  const notes =
+    'In chloroplasts, chlorophyll absorbs light energy and the Calvin cycle builds glucose in the stroma. ' +
+    'Stomata open to take in carbon dioxide.';
+  const sharedExplanation =
+    'In chloroplasts, chlorophyll absorbs light energy and the Calvin cycle builds glucose in the stroma.';
+  const aiOutput = {
+    flashcards: [{ front: 'Chlorophyll', back: 'Absorbs light energy.' }],
+    quiz: [
+      {
+        topic: 'Chlorophyll',
+        question: 'Which pigment absorbs light energy in chloroplasts?',
+        choices: ['Chlorophyll', 'Stroma', 'Stomata'],
+        answerIndex: 0,
+        explanation: sharedExplanation,
+      },
+      {
+        topic: 'Calvin cycle',
+        question: 'Where does the Calvin cycle build glucose in chloroplasts?',
+        choices: ['Stroma', 'Chlorophyll', 'Stomata'],
+        answerIndex: 0,
+        explanation: sharedExplanation,
+      },
+      {
+        topic: 'Stomata',
+        question: 'Which pores take in carbon dioxide?',
+        choices: ['Stomata', 'Stroma', 'Chlorophyll'],
+        answerIndex: 0,
+        explanation: 'Stomata open to take in carbon dioxide.',
+      },
+    ],
+  };
+  const parsed = parseStudySet(JSON.stringify(aiOutput), 8, notes);
+  assert.deepEqual(
+    parsed.quiz.map((q) => q.topic),
+    ['Chlorophyll', 'Calvin cycle', 'Stomata'],
+  );
+});
