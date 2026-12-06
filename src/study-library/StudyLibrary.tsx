@@ -1,11 +1,22 @@
-import { useState } from "react";
-import { studyUnits } from "./units";
+import { useState, type ReactNode } from "react";
+import { findStudyUnit, studyUnits } from "./units";
 import type { Attempt } from "../model";
 import { countLabel } from "../countLabel";
 import "./study-library.css";
 
 const grades = [5, 6, 7, 8, 9, 10, 11, 12];
 const subjects = ["All subjects", "Math", "ELA", "Science"];
+
+const libraryData = { findStudyUnit, StudyLibrary };
+export type StudyLibraryData = typeof libraryData;
+
+export function WithStudyUnits({
+  children,
+}: {
+  children: (library: StudyLibraryData) => ReactNode;
+}) {
+  return <>{children(libraryData)}</>;
+}
 
 export default function StudyLibrary({
   initialGrade,
