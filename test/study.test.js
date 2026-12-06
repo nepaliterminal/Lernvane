@@ -311,6 +311,52 @@ test('keeps distinct-topic distinct-answer questions that share a sentence and e
   );
 });
 
+test('drops inverse-fact questions from the same sentence even when topic and answer differ', () => {
+  const notes = [
+    'Chlorophyll absorbs light energy.',
+    'The Calvin cycle builds glucose in the stroma.',
+    'Stomata open to take in carbon dioxide.',
+  ].join(' ');
+  const aiOutput = {
+    flashcards: [{ front: 'Chlorophyll', back: 'Absorbs light energy.' }],
+    quiz: [
+      {
+        topic: 'Chlorophyll',
+        question: 'Which pigment absorbs light energy?',
+        choices: ['Chlorophyll', 'Stroma', 'Stomata'],
+        answerIndex: 0,
+        explanation: 'Chlorophyll absorbs light energy.',
+      },
+      {
+        topic: 'Light absorption',
+        question: 'What does chlorophyll absorb?',
+        choices: ['light energy', 'carbon dioxide', 'glucose'],
+        answerIndex: 0,
+        explanation: 'Chlorophyll absorbs light energy.',
+      },
+      {
+        topic: 'Calvin cycle',
+        question: 'Where does the Calvin cycle build glucose?',
+        choices: ['Stroma', 'Chlorophyll', 'Stomata'],
+        answerIndex: 0,
+        explanation: 'The Calvin cycle builds glucose in the stroma.',
+      },
+      {
+        topic: 'Stomata',
+        question: 'Which pores take in carbon dioxide?',
+        choices: ['Stomata', 'Stroma', 'Chlorophyll'],
+        answerIndex: 0,
+        explanation: 'Stomata open to take in carbon dioxide.',
+      },
+    ],
+  };
+  const parsed = parseStudySet(JSON.stringify(aiOutput), 8, notes);
+  assert.deepEqual(
+    parsed.quiz.map((q) => q.topic),
+    ['Chlorophyll', 'Calvin cycle', 'Stomata'],
+  );
+});
+
 test('keeps multiword answers whole and rejoins wrapped lines in local cloze cards', () => {
   const wrapped = 'Chloroplasts are where photosynthesis happens in plant cells.\n' +
     'Chlorophyll absorbs light energy. Plants use light energy, water, and carbon dioxide\n' +

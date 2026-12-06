@@ -81,6 +81,16 @@ function matchedSentenceIndex(item, sentenceWordSets) {
   return bestIndex;
 }
 
+function sameFact(aWords, bWords) {
+  if (!aWords.size || !bWords.size) return false;
+  let overlap = 0;
+  for (const word of aWords) {
+    if (bWords.has(word)) overlap++;
+  }
+  const smaller = Math.min(aWords.size, bWords.size);
+  return overlap >= 2 && overlap / smaller >= 0.5;
+}
+
 function dedupeQuiz(items, notes) {
   const uniquePrompts = [];
   const seenPrompts = new Set();
@@ -95,21 +105,27 @@ function dedupeQuiz(items, notes) {
     ? noteSentences(notes).map(contentWords)
     : [];
   const seenTopics = new Set();
-  const seenSentenceAnswers = new Map();
+  const seenSentenceItems = new Map();
   const primary = [];
   for (const item of uniquePrompts) {
     const topicKey = item.topic ? conceptKey(item.topic) : '';
     const answerKey = phraseKey(item.choices[item.answerIndex]);
+    const qaWords = contentWords([item.question, item.choices[item.answerIndex]].join(' '));
     const sentenceIndex = matchedSentenceIndex(item, sentenceWordSets);
     const repeatsTopic = !!topicKey && seenTopics.has(topicKey);
-    const priorAnswers = sentenceIndex >= 0 ? seenSentenceAnswers.get(sentenceIndex) : null;
-    const repeatsSentence = !!priorAnswers && (!topicKey || (!!answerKey && priorAnswers.has(answerKey)));
+    const priorForSentence = sentenceIndex >= 0 ? seenSentenceItems.get(sentenceIndex) : null;
+    const repeatsSentence = !!priorForSentence && (
+      !topicKey ||
+      priorForSentence.some((prev) =>
+        (!!answerKey && prev.answerKey === answerKey) || sameFact(qaWords, prev.qaWords),
+      )
+    );
     if (repeatsTopic || repeatsSentence) continue;
     if (topicKey) seenTopics.add(topicKey);
     if (sentenceIndex >= 0) {
-      const answers = seenSentenceAnswers.get(sentenceIndex) || new Set();
-      if (answerKey) answers.add(answerKey);
-      seenSentenceAnswers.set(sentenceIndex, answers);
+      const list = seenSentenceItems.get(sentenceIndex) || [];
+      list.push({ answerKey, qaWords });
+      seenSentenceItems.set(sentenceIndex, list);
     }
     primary.push(item);
   }
