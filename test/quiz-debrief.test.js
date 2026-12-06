@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reviewPlan, topicBreakdown } from "../src/quizDebrief.ts";
+import {
+  buildDebriefFocus,
+  resolveQuestionTopic,
+  reviewPlan,
+  topicBreakdown,
+} from "../src/quizDebrief.ts";
 
 test("topic breakdown counts the submitted attempt and prioritizes most misses", () => {
   const answers = [
@@ -42,4 +47,114 @@ test("a review is identifiable per attempt and belongs to its subject", () => {
     plan.id,
     reviewPlan({ ...a, id: "attempt-2" }, "DNA", "2026-11-25").id,
   );
+});
+
+test("resolveQuestionTopic prefers specific concepts over the whole quiz title", () => {
+  assert.equal(
+    resolveQuestionTopic(
+      {
+        topic: "Calvin cycle",
+        prompt: "What does the Calvin cycle use?",
+        answer: "Carbon dioxide",
+      },
+      "QA Test — Photosynthesis",
+    ),
+    "Calvin cycle",
+  );
+  assert.equal(
+    resolveQuestionTopic(
+      {
+        topic: "QA Test — Photosynthesis",
+        prompt: "What does the Calvin cycle use to build sugar precursors?",
+        answer: "Carbon dioxide",
+        explanation:
+          "The Calvin cycle uses carbon dioxide to build sugar precursors.",
+      },
+      "QA Test — Photosynthesis",
+    ),
+    "Calvin cycle",
+  );
+  assert.equal(
+    resolveQuestionTopic(
+      {
+        topic: "QA Test — Photosynthesis",
+        prompt:
+          "Which term fits this description? where photosynthesis happens in plant cells.",
+        answer: "Chloroplasts",
+      },
+      "QA Test — Photosynthesis",
+    ),
+    "Chloroplasts",
+  );
+});
+
+test("buildDebriefFocus leads with the missed concept and one targeted next question", () => {
+  const missed = [
+    {
+      id: "q1",
+      topic: "QA Test — Photosynthesis",
+      prompt: "What does the Calvin cycle use to build sugar precursors?",
+      options: ["Carbon dioxide", "Oxygen", "Water"],
+      answerIndex: 0,
+      chosenIndex: 1,
+      explanation:
+        "The Calvin cycle uses carbon dioxide to build sugar precursors.",
+    },
+  ];
+  const focus = buildDebriefFocus(missed, "QA Test — Photosynthesis");
+  assert.ok(focus);
+  assert.equal(focus.concept, "Calvin cycle");
+  assert.equal(focus.chosen, "Oxygen");
+  assert.equal(focus.answer, "Carbon dioxide");
+  assert.match(focus.takeaway, /carbon dioxide/i);
+  assert.equal(focus.nextQuestion.concept, "Calvin cycle");
+  assert.equal(
+    focus.nextQuestion.options[focus.nextQuestion.answerIndex],
+    "Carbon dioxide",
+  );
+  assert.notEqual(focus.nextQuestion.answerIndex, 0);
+  const plan = reviewPlan(
+    {
+      id: "a1",
+      quiz: "q",
+      subject: "bio",
+      date: "2026-12-05",
+      correct: 2,
+      total: 3,
+      topics: [],
+    },
+    focus.concept,
+    "2026-12-05",
+  );
+  assert.equal(plan.title, "Review Calvin cycle");
+});
+
+test("targeted next question uses a sibling concept question when available and never leaks the answer", () => {
+  const missed = [
+    {
+      id: "q1",
+      topic: "Chloroplasts",
+      prompt:
+        "Which term fits this description? where photosynthesis happens in plant cells.",
+      options: ["Chloroplasts", "Thylakoids", "Chlorophyll"],
+      answerIndex: 0,
+      chosenIndex: 1,
+      explanation: "Chloroplasts are where photosynthesis happens in plant cells.",
+    },
+  ];
+  const focus = buildDebriefFocus(missed, "Photosynthesis");
+  assert.ok(focus);
+  assert.doesNotMatch(focus.nextQuestion.prompt, /chloroplasts/i);
+
+  const sibling = {
+    id: "q2",
+    prompt: "Why would a plant cell without chloroplasts fail to make sugars?",
+    options: ["Photosynthesis happens in chloroplasts", "Thylakoids store water"],
+    answer: 0,
+    explanation: "Photosynthesis happens in chloroplasts.",
+    topic: "Chloroplasts",
+  };
+  const withSibling = buildDebriefFocus(missed, "Photosynthesis", [sibling]);
+  assert.ok(withSibling);
+  assert.equal(withSibling.nextQuestion.prompt, sibling.prompt);
 });

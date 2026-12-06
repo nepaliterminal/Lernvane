@@ -115,6 +115,7 @@ import PracticeSheet from "./PracticeSheet";
 import CardMatch from "./CardMatch";
 import ReviewForecast from "./ReviewForecast";
 import QuizDebrief from "./QuizDebrief.tsx";
+import { resolveQuestionTopic, type MissedQuestion } from "./quizDebrief";
 import PhotoStudy from "./PhotoStudy";
 import GradedTestImport from "./GradedTestImport";
 import FocusReader from "./FocusReader";
@@ -860,7 +861,15 @@ function App() {
         options: q.choices,
         answer: q.answerIndex,
         explanation: q.explanation,
-        topic: title,
+        topic: resolveQuestionTopic(
+          {
+            topic: q.topic,
+            prompt: q.question,
+            answer: q.choices?.[q.answerIndex],
+            explanation: q.explanation,
+          },
+          title,
+        ),
       }));
       const cards: Card[] = result.flashcards.map((c: any) => ({
         id: uid(),
@@ -3881,11 +3890,42 @@ function quizOutcome(quiz: Quiz, answers: (number | null)[]) {
     correct: right,
     total: quiz.questions.length,
     topics: quiz.questions.map((q, i) => ({
-      topic: q.topic,
+      topic: resolveQuestionTopic(
+        {
+          topic: q.topic,
+          prompt: q.prompt,
+          answer: q.options[q.answer],
+          explanation: q.explanation,
+        },
+        quiz.title,
+      ),
       correct: q.answer === answers[i],
     })),
   };
-  return { attempt, wrong };
+  const missed: MissedQuestion[] = quiz.questions.flatMap((q, i) =>
+    q.answer === answers[i]
+      ? []
+      : [
+          {
+            id: q.id,
+            topic: resolveQuestionTopic(
+              {
+                topic: q.topic,
+                prompt: q.prompt,
+                answer: q.options[q.answer],
+                explanation: q.explanation,
+              },
+              quiz.title,
+            ),
+            prompt: q.prompt,
+            options: q.options,
+            answerIndex: q.answer,
+            chosenIndex: answers[i] ?? null,
+            explanation: q.explanation,
+          },
+        ],
+  );
+  return { attempt, wrong, missed };
 }
 
 function LibraryPage({ unit }: { unit?: StudyUnit }) {
@@ -3986,9 +4026,9 @@ function Quizzes() {
     exam: boolean;
     minutes: number;
   } | null>(null);
-  const [result, setResult] = useState<(Attempt & { bonusId?: string }) | null>(
-    null,
-  );
+  const [result, setResult] = useState<
+    (Attempt & { bonusId?: string; missed?: MissedQuestion[] }) | null
+  >(null);
   const [adaptive, setAdaptive] = useState(false);
   const quizzes = s.quizzes.filter(
     (x) => subject === "all" || x.subject === subject,
@@ -4065,7 +4105,7 @@ function Quizzes() {
     setActive({ quiz: { ...quiz, questions }, exam, minutes });
   }
   function complete(quiz: Quiz, answers: (number | null)[]) {
-    const { attempt, wrong } = quizOutcome(quiz, answers);
+    const { attempt, wrong, missed } = quizOutcome(quiz, answers);
     set((old) => ({
       ...old,
       attempts: [...old.attempts, attempt],
@@ -4073,6 +4113,7 @@ function Quizzes() {
     }));
     setResult({
       ...attempt,
+      missed,
       bonusId:
         answers.length && answers.every((answer) => answer !== null)
           ? quiz.id
@@ -4094,14 +4135,15 @@ function Quizzes() {
   const bonus = wallet && result?.bonusId ? (
     <QuizBonus key={result.bonusId} id={result.bonusId} act={walletAction} />
   ) : null;
-  if (pro && result && (subject === "all" || subject === result.subject))
+  if (pro && result && (subject === "all" || subject === result.subject)) {
+    const resultQuiz = s.quizzes.find((q) => q.id === result.quiz);
     return (
       <QuizDebrief
         attempt={result}
         bonus={bonus}
-        title={
-          s.quizzes.find((q) => q.id === result.quiz)?.title ?? "Quiz result"
-        }
+        title={resultQuiz?.title ?? "Quiz result"}
+        missed={result.missed}
+        questions={resultQuiz?.questions}
         plans={s.plans}
         add={(plan) =>
           set((old) =>
@@ -4116,6 +4158,7 @@ function Quizzes() {
         close={() => setResult(null)}
       />
     );
+  }
   const latest = new Map(s.attempts.map((a) => [a.quiz, a]));
   return (
     <>

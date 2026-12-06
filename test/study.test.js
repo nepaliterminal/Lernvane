@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { generateOffline, generateStudySet, parseStudySet } from '../docs/generator.js';
+import { generateOffline, generateStudySet, parseStudySet, studySetPrompt } from '../docs/generator.js';
 import { dailyCount, exportCSV, isPro, recordGeneration, redeemCode, scoreQuiz } from '../docs/study-data.js';
 
 const notes = 'A cell is the basic unit of life. The nucleus is the control center. Mitochondria are organelles that supply energy. Ribosomes are structures that build proteins.';
@@ -125,4 +125,66 @@ test('redeems a valid code once on this browser for 31 days', async () => {
 
 test('escapes multiline CSV and neutralizes spreadsheet formulas', () => {
   assert.equal(exportCSV([{ front: 'What is "life"?', back: '=A1\nB' }]), '"Front","Back"\r\n"What is ""life""?","\'=A1\nB"');
+});
+
+test('prompts for concept tags, distinct facts, and varied recall/application questions', () => {
+  const prompt = studySetPrompt(notes, 8);
+  assert.match(prompt, /"topic":"specific concept"/);
+  assert.match(prompt, /distinct concepts and facts/i);
+  assert.match(prompt, /recall and application/i);
+});
+
+test('deduplicates repeated facts and keeps single-definition terms on short notes', () => {
+  const photosynthesis =
+    'Chloroplasts are where photosynthesis happens in plant cells. ' +
+    'Chlorophyll absorbs light energy. ' +
+    'Plants use light energy, water, and carbon dioxide to make sugars and release oxygen. ' +
+    'Light-dependent reactions take place in thylakoids. ' +
+    'The Calvin cycle uses carbon dioxide to build sugar precursors.';
+  const aiOutput = {
+    flashcards: [{ front: 'What absorbs light energy?', back: 'Chlorophyll' }],
+    quiz: [
+      {
+        question: 'What does the Calvin cycle use to build sugar precursors?',
+        topic: 'Calvin cycle',
+        choices: ['carbon dioxide', 'oxygen', 'water'],
+        answerIndex: 0,
+        explanation: 'The Calvin cycle uses carbon dioxide to build sugar precursors.',
+      },
+      {
+        question: 'What does the Calvin cycle build from carbon dioxide?',
+        topic: 'Calvin cycle',
+        choices: ['sugar precursors', 'chlorophyll', 'thylakoids'],
+        answerIndex: 0,
+        explanation: 'The Calvin cycle uses carbon dioxide to build sugar precursors.',
+      },
+      {
+        question: 'Where does photosynthesis happen in plant cells?',
+        topic: 'Chloroplasts',
+        choices: ['Chloroplasts', 'thylakoids', 'Chlorophyll'],
+        answerIndex: 0,
+        explanation: 'Chloroplasts are where photosynthesis happens in plant cells.',
+      },
+      {
+        question: 'Where do light-dependent reactions take place?',
+        topic: 'Light-dependent reactions',
+        choices: ['thylakoids', 'Chloroplasts', 'sugars'],
+        answerIndex: 0,
+        explanation: 'Light-dependent reactions take place in thylakoids.',
+      },
+    ],
+  };
+  const parsed = parseStudySet(JSON.stringify(aiOutput), 8, photosynthesis);
+  assert.deepEqual(
+    parsed.quiz.map((q) => q.topic),
+    ['Calvin cycle', 'Chloroplasts', 'Light-dependent reactions'],
+  );
+  assert.equal(parsed.quiz.length, 3);
+});
+
+test('offline quiz questions carry concept topics and vary prompt framing', () => {
+  const { quiz } = generateOffline(notes, 10, () => 0.5);
+  assert.ok(quiz.length >= 4);
+  assert.ok(quiz.every((q) => typeof q.topic === 'string' && q.topic.length > 0));
+  assert.ok(new Set(quiz.map((q) => q.question.split('?')[0])).size >= 2);
 });
