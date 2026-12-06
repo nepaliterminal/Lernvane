@@ -5,7 +5,6 @@ import { usageWeek } from "../docs/usage.js";
 
 const reportedCookie = "cramly_usage_week";
 const signupWindowSeconds = 10 * 60;
-const tabIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const json = (body, status = 200, headers) =>
   Response.json(body, { status, headers: privateHeaders(headers) });
 const unavailable = () => json({ error: "Usage counts are unavailable." }, 503);
@@ -69,7 +68,7 @@ export async function handleUsage(request, env = process.env, deps = {}) {
   let metric;
   let token;
   let email;
-  let tabId;
+  let account;
   if (!read) {
     token = request.headers
       .get("authorization")
@@ -79,16 +78,11 @@ export async function handleUsage(request, env = process.env, deps = {}) {
     metric = url.searchParams.get("event");
     if (!["active", "signups", "heartbeat"].includes(metric))
       return json({ error: "Unknown usage event." }, 400);
-    if (metric === "heartbeat") {
-      tabId = request.headers.get("x-cramly-tab");
-      if (!tabIdPattern.test(tabId ?? ""))
-        return json({ error: "Invalid tab." }, 400);
-    }
     try {
       if (metric === "signups")
         email = await (deps.verifySignup ?? firebaseSignupEmail)(token, env.VITE_FIREBASE_PROJECT_ID);
       else
-        await (deps.verify ?? firebaseAccount)(token, env.VITE_FIREBASE_PROJECT_ID);
+        account = await (deps.verify ?? firebaseAccount)(token, env.VITE_FIREBASE_PROJECT_ID);
     } catch {
       return json({ error: "Account sign-in required." }, 401);
     }
@@ -103,7 +97,7 @@ export async function handleUsage(request, env = process.env, deps = {}) {
       const view = url.searchParams.get("view");
       if (view === "online") {
         const { rows: [online] } = await db.query(
-          `SELECT count(*)::text AS online FROM usage_presence
+          `SELECT count(*)::text AS online FROM usage_account_presence
            WHERE last_seen >= now() - interval '2 minutes'`,
         );
         return json(online);
@@ -142,11 +136,11 @@ export async function handleUsage(request, env = process.env, deps = {}) {
     }
     if (metric === "heartbeat") {
       await db.query(
-        `INSERT INTO usage_presence (tab_id, last_seen) VALUES ($1, now())
-         ON CONFLICT (tab_id) DO UPDATE SET last_seen = EXCLUDED.last_seen`,
-        [tabId],
+        `INSERT INTO usage_account_presence (account, last_seen) VALUES ($1, now())
+         ON CONFLICT (account) DO UPDATE SET last_seen = EXCLUDED.last_seen`,
+        [account],
       );
-      await db.query("DELETE FROM usage_presence WHERE last_seen < now() - interval '5 minutes'");
+      await db.query("DELETE FROM usage_account_presence WHERE last_seen < now() - interval '5 minutes'");
       return new Response(null, { status: 204, headers: privateHeaders() });
     }
     if (metric === "signups") {

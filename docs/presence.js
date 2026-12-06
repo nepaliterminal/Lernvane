@@ -1,11 +1,7 @@
-let tabId;
-
 export function watchPresence(
   user,
   { browser = window, document = browser.document, request = fetch } = {},
 ) {
-  if (!browser.crypto?.randomUUID) return () => {};
-  tabId ??= browser.crypto.randomUUID();
   let inFlight = false;
   let stopped = false;
   async function heartbeat() {
@@ -16,10 +12,7 @@ export function watchPresence(
       if (stopped || document.visibilityState !== "visible") return;
       await request("/api/usage?event=heartbeat", {
         method: "POST",
-        headers: {
-          Authorization: "Bearer " + token,
-          "X-Cramly-Tab": tabId,
-        },
+        headers: { Authorization: "Bearer " + token },
       });
     } catch {
       // Presence reporting should never interrupt study.

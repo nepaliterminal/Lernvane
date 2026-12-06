@@ -178,10 +178,13 @@ test("live reads reject ordinary site sessions and keep admin responses private"
   }
 });
 
-test("heartbeats require a same-origin signed-in request, valid UUID and rate capacity", async () => {
+test("heartbeats require a same-origin signed-in request and use only the verified account", async () => {
   const writes = [];
   const deps = {
-    verify: async (token) => assert.equal(token, "fixture"),
+    verify: async (token) => {
+      assert.equal(token, "fixture");
+      return "verified-account";
+    },
     db: { query: async (_sql, values) => writes.push(values) },
   };
   const site = await signed("site");
@@ -191,7 +194,6 @@ test("heartbeats require a same-origin signed-in request, valid UUID and rate ca
     [post("heartbeat", site, { ...headers, origin: "https://elsewhere.example" }), 403],
     [post("heartbeat", "", headers), 401],
     [post("heartbeat", site, { ...headers, authorization: "Bearer invalid" }), 401],
-    [post("heartbeat", site), 400],
   ]) {
     assert.equal((await handleUsage(request, env, deps)).status, status);
   }
@@ -200,7 +202,7 @@ test("heartbeats require a same-origin signed-in request, valid UUID and rate ca
   })).status, 429);
   assert.deepEqual(writes, []);
   assert.equal((await handleUsage(post("heartbeat", site, headers), env, deps)).status, 204);
-  assert.deepEqual(writes, [[tabId], undefined]);
+  assert.deepEqual(writes, [["verified-account"], undefined]);
 });
 
 test("usage reports have a per-instance rate limit with no identity storage", async () => {

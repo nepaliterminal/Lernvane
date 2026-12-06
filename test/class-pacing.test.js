@@ -194,7 +194,7 @@ test(
         db,
         now: () => new Date(weekStart + "T12:00:00Z"),
         sessions: async () => ({ admin: true, site: true }),
-        verify: async () => "member",
+        verify: async (token) => token,
         verifySignup: async () => "joined@example.test",
         fetch: async () => Response.json({
           users: [{ createdAt: String(Date.parse(weekStart + "T12:00:00Z")) }],
@@ -237,19 +237,20 @@ test(
       });
       assert.equal((await (await handleUsage(new Request(origin + "/api/usage"), env, usageDeps)).json()).signups, "2");
       const tab = "8e17a9a9-5649-4f77-9cec-7bd7475db4c7";
-      const heartbeat = () => handleUsage(new Request(origin + "/api/usage?event=heartbeat", {
-        method: "POST", headers: { origin, authorization: "Bearer member", "x-cramly-tab": tab },
+      const heartbeat = (account = "member", claimed = tab) => handleUsage(new Request(origin + "/api/usage?event=heartbeat", {
+        method: "POST", headers: { origin, authorization: "Bearer " + account, "x-cramly-tab": claimed },
       }), env, usageDeps);
-      assert.equal((await heartbeat()).status, 204);
+      assert.equal((await heartbeat("member", "spoofed")).status, 204);
       assert.equal((await heartbeat()).status, 204);
       assert.deepEqual(await (await getView("online")).json(), { online: "1" });
-      await db.query("UPDATE usage_presence SET last_seen = now() - interval '3 minutes'");
+      assert.equal((await heartbeat("another")).status, 204);
+      assert.deepEqual(await (await getView("online")).json(), { online: "2" });
+      await db.query("UPDATE usage_account_presence SET last_seen = now() - interval '3 minutes'");
       assert.deepEqual(await (await getView("online")).json(), { online: "0" });
-      await db.query("UPDATE usage_presence SET last_seen = now() - interval '6 minutes'");
-      await db.query("UPDATE usage_presence SET tab_id = '8e17a9a9-5649-4f77-9cec-7bd7475db4c8'");
+      await db.query("UPDATE usage_account_presence SET last_seen = now() - interval '6 minutes'");
       assert.equal((await heartbeat()).status, 204);
-      assert.deepEqual((await db.query("SELECT tab_id FROM usage_presence")).rows, [{ tab_id: tab }]);
-      await db.query("DROP TABLE usage_presence, usage_signup_emails");
+      assert.deepEqual((await db.query("SELECT account FROM usage_account_presence")).rows, [{ account: "member" }]);
+      await db.query("DROP TABLE usage_account_presence, usage_signup_emails");
       assert.equal((await heartbeat()).status, 503);
       assert.equal((await getView("signup-emails")).status, 503);
       assert.equal((await signup()).status, 503);
