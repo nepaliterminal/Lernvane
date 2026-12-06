@@ -225,3 +225,49 @@ test('keeps distinct-concept questions that share a multi-fact sentence', () => 
     ['Dew point', 'Runoff', 'Evaporation'],
   );
 });
+
+test('drops paraphrased questions about the same fact even when topic labels differ', () => {
+  const notes = [
+    'Chlorophyll absorbs light energy in the thylakoid membranes.',
+    'The Calvin cycle builds glucose in the stroma.',
+    'Stomata open to take in carbon dioxide for photosynthesis.',
+  ].join(' ');
+  const aiOutput = {
+    flashcards: [{ front: 'Chlorophyll', back: 'Absorbs light energy.' }],
+    quiz: [
+      {
+        topic: 'Chlorophyll',
+        question: 'Which pigment absorbs light energy in the thylakoid membranes?',
+        choices: ['Chlorophyll', 'Stroma', 'Stomata'],
+        answerIndex: 0,
+        explanation: 'Chlorophyll absorbs light energy in the thylakoid membranes.',
+      },
+      {
+        topic: 'Light absorption',
+        question: 'What molecule captures light energy inside thylakoid membranes?',
+        choices: ['Chlorophyll', 'Stroma', 'Stomata'],
+        answerIndex: 0,
+        explanation: 'Chlorophyll absorbs light energy in the thylakoid membranes.',
+      },
+      {
+        topic: 'Calvin cycle',
+        question: 'Where does the Calvin cycle build glucose?',
+        choices: ['Stroma', 'Chlorophyll', 'Stomata'],
+        answerIndex: 0,
+        explanation: 'The Calvin cycle builds glucose in the stroma.',
+      },
+      {
+        topic: 'Stomata',
+        question: 'Which pores take in carbon dioxide?',
+        choices: ['Stomata', 'Stroma', 'Chlorophyll'],
+        answerIndex: 0,
+        explanation: 'Stomata open to take in carbon dioxide.',
+      },
+    ],
+  };
+  const parsed = parseStudySet(JSON.stringify(aiOutput), 8, notes);
+  assert.deepEqual(
+    parsed.quiz.map((q) => q.topic),
+    ['Chlorophyll', 'Calvin cycle', 'Stomata'],
+  );
+});

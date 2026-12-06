@@ -69,6 +69,16 @@ function matchedSentenceIndex(item, sentenceWordSets) {
   return bestIndex;
 }
 
+function sameFact(aWords, bWords) {
+  if (!aWords.size || !bWords.size) return false;
+  let overlap = 0;
+  for (const word of aWords) {
+    if (bWords.has(word)) overlap++;
+  }
+  const smaller = Math.min(aWords.size, bWords.size);
+  return overlap >= 2 && overlap / smaller >= 0.5;
+}
+
 function dedupeQuiz(items, notes) {
   const uniquePrompts = [];
   const seenPrompts = new Set();
@@ -83,16 +93,30 @@ function dedupeQuiz(items, notes) {
     ? noteSentences(notes).map(contentWords)
     : [];
   const seenTopics = new Set();
-  const seenSentences = new Set();
+  const seenSentences = new Map();
   const primary = [];
   for (const item of uniquePrompts) {
     const topicKey = item.topic ? conceptKey(item.topic) : '';
+    const answerKey = phraseKey(item.choices[item.answerIndex]);
+    const itemWords = contentWords(
+      [item.question, item.choices[item.answerIndex], item.explanation].join(' '),
+    );
     const sentenceIndex = matchedSentenceIndex(item, sentenceWordSets);
     const repeatsTopic = !!topicKey && seenTopics.has(topicKey);
-    const repeatsSentence = !topicKey && sentenceIndex >= 0 && seenSentences.has(sentenceIndex);
+    const priorForSentence = sentenceIndex >= 0 ? seenSentences.get(sentenceIndex) : null;
+    const repeatsSentence = !!priorForSentence && (
+      !topicKey ||
+      priorForSentence.some((prev) =>
+        (answerKey && prev.answerKey === answerKey) || sameFact(itemWords, prev.words),
+      )
+    );
     if (repeatsTopic || repeatsSentence) continue;
     if (topicKey) seenTopics.add(topicKey);
-    if (sentenceIndex >= 0) seenSentences.add(sentenceIndex);
+    if (sentenceIndex >= 0) {
+      const list = seenSentences.get(sentenceIndex) || [];
+      list.push({ answerKey, words: itemWords });
+      seenSentences.set(sentenceIndex, list);
+    }
     primary.push(item);
   }
   return primary.length >= 2 ? primary : uniquePrompts;
