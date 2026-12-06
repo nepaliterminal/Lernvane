@@ -76,3 +76,9 @@ CREATE TABLE IF NOT EXISTS usage_signup_emails (
   created_at timestamptz NOT NULL
 );
 CREATE INDEX IF NOT EXISTS usage_signup_emails_by_created_at ON usage_signup_emails (created_at DESC, email);
+
+CREATE TABLE IF NOT EXISTS usage_account_presence (
+  account text PRIMARY KEY,
+  last_seen timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS usage_account_presence_by_last_seen ON usage_account_presence (last_seen);

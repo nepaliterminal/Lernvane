@@ -4,9 +4,7 @@ import { privateHeaders, readCookie, sessions } from "./security.js";
 import { usageWeek } from "../docs/usage.js";
 
 const reportedCookie = "cramly_usage_week";
-const signupCookie = "cramly_usage_signup";
 const signupWindowSeconds = 10 * 60;
-const tabIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const json = (body, status = 200, headers) =>
   Response.json(body, { status, headers: privateHeaders(headers) });
 const unavailable = () => json({ error: "Usage counts are unavailable." }, 503);
@@ -70,7 +68,7 @@ export async function handleUsage(request, env = process.env, deps = {}) {
   let metric;
   let token;
   let email;
-  let tabId;
+  let account;
   if (!read) {
     token = request.headers
       .get("authorization")
@@ -80,23 +78,15 @@ export async function handleUsage(request, env = process.env, deps = {}) {
     metric = url.searchParams.get("event");
     if (!["active", "signups", "heartbeat"].includes(metric))
       return json({ error: "Unknown usage event." }, 400);
-    if (metric === "heartbeat") {
-      tabId = request.headers.get("x-cramly-tab");
-      if (!tabIdPattern.test(tabId ?? ""))
-        return json({ error: "Invalid tab." }, 400);
-    }
     try {
       if (metric === "signups")
         email = await (deps.verifySignup ?? firebaseSignupEmail)(token, env.VITE_FIREBASE_PROJECT_ID);
       else
-        await (deps.verify ?? firebaseAccount)(token, env.VITE_FIREBASE_PROJECT_ID);
+        account = await (deps.verify ?? firebaseAccount)(token, env.VITE_FIREBASE_PROJECT_ID);
     } catch {
       return json({ error: "Account sign-in required." }, 401);
     }
-    if (
-      (metric === "active" && readCookie(request, reportedCookie) === week) ||
-      (metric === "signups" && readCookie(request, signupCookie) === "1")
-    )
+    if (metric === "active" && readCookie(request, reportedCookie) === week)
       return json({ week });
     if (!(deps.allowReport ?? (metric === "heartbeat" ? allowHeartbeat : allowReport))(now))
       return json({ error: "Too many usage reports." }, 429);
@@ -107,7 +97,7 @@ export async function handleUsage(request, env = process.env, deps = {}) {
       const view = url.searchParams.get("view");
       if (view === "online") {
         const { rows: [online] } = await db.query(
-          `SELECT count(*)::text AS online FROM usage_presence
+          `SELECT count(*)::text AS online FROM usage_account_presence
            WHERE last_seen >= now() - interval '2 minutes'`,
         );
         return json(online);
@@ -146,43 +136,39 @@ export async function handleUsage(request, env = process.env, deps = {}) {
     }
     if (metric === "heartbeat") {
       await db.query(
-        `INSERT INTO usage_presence (tab_id, last_seen) VALUES ($1, now())
-         ON CONFLICT (tab_id) DO UPDATE SET last_seen = EXCLUDED.last_seen`,
-        [tabId],
+        `INSERT INTO usage_account_presence (account, last_seen) VALUES ($1, now())
+         ON CONFLICT (account) DO UPDATE SET last_seen = EXCLUDED.last_seen`,
+        [account],
       );
-      await db.query("DELETE FROM usage_presence WHERE last_seen < now() - interval '5 minutes'");
+      await db.query("DELETE FROM usage_account_presence WHERE last_seen < now() - interval '5 minutes'");
       return new Response(null, { status: 204, headers: privateHeaders() });
     }
-    let createdAt;
     if (metric === "signups") {
-      createdAt = await recentlyCreated(
+      const createdAt = await recentlyCreated(
         token,
         env.VITE_FIREBASE_API_KEY,
         now,
         deps.fetch ?? fetch,
       );
-      if (!createdAt) return json({ error: "New account required." }, 403);
+      if (!createdAt || !email) return json({ error: "New account required." }, 403);
+      await db.query(
+        `WITH signup AS (
+           INSERT INTO usage_signup_emails (email, created_at) VALUES ($1, $2)
+           ON CONFLICT (email) DO NOTHING RETURNING 1
+         )
+         INSERT INTO usage_counts (metric, period_start, count)
+         SELECT 'signups', $3, 1 FROM signup
+         ON CONFLICT (metric, period_start) DO UPDATE SET count = usage_counts.count + 1`,
+        [email, createdAt, week],
+      );
+      return json({ week });
     }
     await db.query(
       `INSERT INTO usage_counts (metric, period_start, count) VALUES ($1, $2, 1)
        ON CONFLICT (metric, period_start) DO UPDATE SET count = usage_counts.count + 1`,
       [metric, week],
     );
-    if (createdAt && email) {
-      try {
-        await db.query(
-          `INSERT INTO usage_signup_emails (email, created_at) VALUES ($1, $2)
-           ON CONFLICT (email) DO NOTHING`,
-          [email, createdAt],
-        );
-      } catch {
-        // The optional email list should not interrupt the aggregate counter.
-      }
-    }
-    const marker =
-      metric === "active"
-        ? `${reportedCookie}=${week}; Max-Age=604800`
-        : `${signupCookie}=1; Max-Age=${signupWindowSeconds}`;
+    const marker = `${reportedCookie}=${week}; Max-Age=604800`;
     const secure = url.protocol === "https:" ? "; Secure" : "";
     return json({ week }, 200, {
       "Set-Cookie": `${marker}; Path=/api/usage; HttpOnly; SameSite=Strict${secure}`,

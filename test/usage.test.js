@@ -94,7 +94,7 @@ test("usage writes require same-origin Firebase sign-in and only store aggregate
   assert.deepEqual(writes, [["active", "2026-01-05"]]);
 });
 
-test("a signup needs a recently created Firebase account and only counts once in a browser", async () => {
+test("a signup needs a recently created Firebase account and ignores legacy browser markers", async () => {
   const now = new Date("2026-01-05T01:00:00Z");
   const writes = [];
   let lookups = 0;
@@ -132,27 +132,12 @@ test("a signup needs a recently created Firebase account and only counts once in
   );
   assert.deepEqual(writes, []);
   createdAt = String(now.getTime() - 30_000);
-  const response = await handleUsage(post("signups", site), env, deps);
+  const response = await handleUsage(post("signups", site + "; cramly_usage_signup=1"), env, deps);
   assert.equal(response.status, 200);
-  const marker = response.headers.get("set-cookie");
-  assert.match(
-    marker,
-    /^cramly_usage_signup=1; Max-Age=600; .*HttpOnly; SameSite=Strict; Secure$/,
-  );
-  assert.equal(
-    (
-      await handleUsage(
-        post("signups", site + "; " + marker.split(";")[0]),
-        env,
-        deps,
-      )
-    ).status,
-    200,
-  );
+  assert.equal(response.headers.get("set-cookie"), null);
   assert.equal(lookups, 4);
   assert.deepEqual(writes, [
-    ["signups", "2026-01-05"],
-    ["new-signup@example.test", new Date(now.getTime() - 30_000)],
+    ["new-signup@example.test", new Date(now.getTime() - 30_000), "2026-01-05"],
   ]);
   const withoutEmailTable = await handleUsage(post("signups", site), env, {
     ...deps,
@@ -160,14 +145,14 @@ test("a signup needs a recently created Firebase account and only counts once in
       if (sql.includes("usage_signup_emails")) throw Error("Table not migrated");
     } },
   });
-  assert.equal(withoutEmailTable.status, 200);
+  assert.equal(withoutEmailTable.status, 503);
   const unavailable = await handleUsage(post("signups", site), env, {
     ...deps,
     fetch: async () => Response.json({}, { status: 500 }),
   });
   assert.equal(unavailable.status, 503);
   assert.equal(unavailable.headers.get("set-cookie"), null);
-  assert.equal(writes.length, 2);
+  assert.equal(writes.length, 1);
 });
 
 test("signup email comes from a project-verified Firebase token and supports password sign-ups", async () => {
@@ -193,10 +178,13 @@ test("live reads reject ordinary site sessions and keep admin responses private"
   }
 });
 
-test("heartbeats require a same-origin signed-in request, valid UUID and rate capacity", async () => {
+test("heartbeats require a same-origin signed-in request and use only the verified account", async () => {
   const writes = [];
   const deps = {
-    verify: async (token) => assert.equal(token, "fixture"),
+    verify: async (token) => {
+      assert.equal(token, "fixture");
+      return "verified-account";
+    },
     db: { query: async (_sql, values) => writes.push(values) },
   };
   const site = await signed("site");
@@ -206,7 +194,6 @@ test("heartbeats require a same-origin signed-in request, valid UUID and rate ca
     [post("heartbeat", site, { ...headers, origin: "https://elsewhere.example" }), 403],
     [post("heartbeat", "", headers), 401],
     [post("heartbeat", site, { ...headers, authorization: "Bearer invalid" }), 401],
-    [post("heartbeat", site), 400],
   ]) {
     assert.equal((await handleUsage(request, env, deps)).status, status);
   }
@@ -215,7 +202,7 @@ test("heartbeats require a same-origin signed-in request, valid UUID and rate ca
   })).status, 429);
   assert.deepEqual(writes, []);
   assert.equal((await handleUsage(post("heartbeat", site, headers), env, deps)).status, 204);
-  assert.deepEqual(writes, [[tabId], undefined]);
+  assert.deepEqual(writes, [["verified-account"], undefined]);
 });
 
 test("usage reports have a per-instance rate limit with no identity storage", async () => {

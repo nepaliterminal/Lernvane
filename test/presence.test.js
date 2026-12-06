@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { watchPresence } from "../docs/presence.js";
 
-test("presence pings only while visible, reuses its tab ID and stops on cleanup", async () => {
-  const tab = "8e17a9a9-5649-4f77-9cec-7bd7475db4c7";
+test("presence pings only while visible and stops on cleanup", async () => {
   const calls = [];
   let tick;
   let visibilityChange;
@@ -21,7 +20,6 @@ test("presence pings only while visible, reuses its tab ID and stops on cleanup"
   };
   const browser = {
     document,
-    crypto: { randomUUID: () => tab },
     setInterval(callback, interval) {
       assert.equal(interval, 60_000);
       tick = callback;
@@ -50,7 +48,7 @@ test("presence pings only while visible, reuses its tab ID and stops on cleanup"
     "/api/usage?event=heartbeat",
     {
       method: "POST",
-      headers: { Authorization: "Bearer token", "X-Cramly-Tab": tab },
+      headers: { Authorization: "Bearer token" },
     },
   ];
   assert.deepEqual(calls, [expected, expected]);

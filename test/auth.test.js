@@ -27,9 +27,13 @@ function harness() {
     return nodes.get(id);
   };
   const document = {
+    addEventListener: () => {},
+    removeEventListener: () => {},
     getElementById: $,
     querySelectorAll: () => [{ close: () => calls.push('close-dialog') }],
     defaultView: {
+      setInterval: () => 1,
+      clearInterval: () => {},
       location: { reload: () => calls.push('reload') },
       addEventListener: (name, handler) => { windowEvents[name] = handler; },
       localStorage: { getItem: (key) => storage.get(key), setItem: (key, value) => storage.set(key, value) },

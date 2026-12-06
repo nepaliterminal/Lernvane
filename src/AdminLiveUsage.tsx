@@ -57,13 +57,14 @@ export default function AdminLiveUsage() {
             "Online count is currently unavailable."
           ) : (
             <>
-              <strong>{formatCount(presence.online)}</strong> signed-in tabs
+              <strong>{formatCount(presence.online)}</strong>{" "}
+              {presence.online === "1" ? "signed-in account" : "signed-in accounts"}
             </>
           )}
         </p>
         <p className="muted">
-          Counts tabs seen in the last 2 minutes, not unique people. Refreshes
-          about every 30 seconds.
+          Counts each account once if it was active in a visible tab in the last
+          2 minutes. Refreshes about every 30 seconds.
         </p>
       </section>
       <section className="panel" aria-labelledby="admin-signup-emails-title">
