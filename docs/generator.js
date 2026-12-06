@@ -150,8 +150,9 @@ export function generateOffline(notes, limit, random = Math.random) {
       continue;
     }
     const ranked = clozeTerms(sentence, repeated).sort((a, b) => b.length - a.length);
-    const find = (term) => new RegExp('(?<![\\p{L}\\p{M}])' + term.split(' ')
-      .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+') + '(?![\\p{L}\\p{M}])', 'giu');
+    const find = (term) => new RegExp('(?<![\\p{L}\\p{M}\\p{N}])(?<![\\p{L}\\p{M}\\p{N}][\'’-])' + term.split(' ')
+      .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+') +
+      '(?![\\p{L}\\p{M}\\p{N}])(?![\'’-][\\p{L}\\p{M}\\p{N}])', 'giu');
     // A single-word answer is not blanked inside a multiword answer ("Heat pumps heat buildings").
     const spans = ranked.filter((term) => term.includes(' '))
       .flatMap((term) => [...sentence.matchAll(find(term))].map((m) => [m.index, m.index + m[0].length]));

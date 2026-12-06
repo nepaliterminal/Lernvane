@@ -204,3 +204,9 @@ test('every cloze card has a blank', () => {
   assert.ok(flashcards.length);
   assert.ok(flashcards.every(({ front, back }) => front.includes('___') || front.startsWith('What is')), JSON.stringify(flashcards));
 });
+
+test('does not blank part of a hyphenated word', () => {
+  const { flashcards } = generateOffline('Carbon (carbon-14) decays slowly.', 20, () => 0.5);
+  assert.ok(flashcards.some(({ front, back }) => back === 'Carbon' && front === '___ (carbon-14) decays slowly.'),
+    JSON.stringify(flashcards));
+});
