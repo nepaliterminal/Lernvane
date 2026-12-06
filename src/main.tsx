@@ -126,7 +126,9 @@ import { securityRequest, lockWebsite } from "./security";
 import { reportActiveWeek } from "../docs/usage.js";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
-import { workspacePlanLabel } from "./workspace-plan.js";
+import { proAccessCodeStatus, workspacePlanLabel } from "./workspace-plan.js";
+import { countLabel } from "./countLabel";
+import { attemptLabels, quizOutcome } from "./quizOutcome";
 import { replaceWorkspace, saveWorkspace } from "./workspace-storage.js";
 import {
   finishTimer,
@@ -1314,10 +1316,7 @@ function App() {
               <div className="avatar">{displayName[0].toUpperCase()}</div>
               <div>
                 <strong>{account ? displayName : demo ? s.name + " · sample" : "Your workspace"}</strong>
-                <span>
-                  {planLabel} ·
-                  on this device
-                </span>
+                <span>{planLabel}</span>
               </div>
               <button
                 className="icon-button"
@@ -1749,6 +1748,7 @@ function Overview({
     .filter((x) => !x.done)
     .sort((a, b) => a.due.localeCompare(b.due));
   const due = s.cards.filter((x) => isCardDue(x.due, today())).length;
+  const streakDays = wallet?.streak ?? streak(s.sessions);
   const progress = Math.min(100, (minutes / s.goal) * 100);
   const recent = recentNotes(s.notes);
   const unit = findStudyUnit(s.libraryUnit);
@@ -1828,8 +1828,8 @@ function Overview({
               </span>
               <p>{wallet ? "Crams streak" : "Current streak"}</p>
               <strong>
-                {wallet?.streak ?? streak(s.sessions)}
-                <small> days</small>
+                {streakDays}
+                <small> {streakDays === 1 ? "day" : "days"}</small>
               </strong>
               <span>Consecutive study days</span>
             </div>
@@ -1840,7 +1840,7 @@ function Overview({
               <p>Cards to review</p>
               <strong>
                 {due}
-                <small> cards</small>
+                <small> {due === 1 ? "card" : "cards"}</small>
               </strong>
               <button className="text-link" onClick={() => go("Flashcards")}>
                 Keep them fresh <ArrowUpRight size={13} />
@@ -1868,9 +1868,8 @@ function Overview({
                   </span>
                   <h3>{x.name}</h3>
                   <p>
-                    {s.notes.filter((n) => n.subject === x.id).length} notes ·{" "}
-                    {s.cards.filter((c) => c.subject === x.id).length}{" "}
-                    flashcards
+                    {countLabel(s.notes.filter((n) => n.subject === x.id).length, "note")} ·{" "}
+                    {countLabel(s.cards.filter((c) => c.subject === x.id).length, "flashcard")}
                   </p>
                   <span className="subject-card-bottom">
                     {x.exam ? "Exam " + dateLabel(x.exam) : "Review your cards"}
@@ -2197,10 +2196,8 @@ function MobileHome({
               <span>
                 <strong>{subject.name}</strong>
                 <small>
-                  {s.notes.filter((note) => note.subject === subject.id).length}{" "}
-                  notes ·{" "}
-                  {s.cards.filter((card) => card.subject === subject.id).length}{" "}
-                  cards
+                  {countLabel(s.notes.filter((note) => note.subject === subject.id).length, "note")} ·{" "}
+                  {countLabel(s.cards.filter((card) => card.subject === subject.id).length, "card")}
                 </small>
               </span>
               <ChevronRight size={18} aria-hidden="true" />
@@ -2281,9 +2278,9 @@ function Subjects() {
             <BookOpen size={24} />
             <h2>{x.name}</h2>
             <p>
-              {s.notes.filter((n) => n.subject === x.id).length} notes ·{" "}
-              {s.cards.filter((n) => n.subject === x.id).length} cards ·{" "}
-              {s.quizzes.filter((n) => n.subject === x.id).length} quizzes
+              {countLabel(s.notes.filter((n) => n.subject === x.id).length, "note")} ·{" "}
+              {countLabel(s.cards.filter((n) => n.subject === x.id).length, "card")} ·{" "}
+              {countLabel(s.quizzes.filter((n) => n.subject === x.id).length, "quiz", "quizzes")}
             </p>
             <p>{x.exam ? "Exam: " + dateLabel(x.exam) : "No exam scheduled"}</p>
             <div className="row">
@@ -3200,6 +3197,7 @@ function Plans({
   removeCodeAccess: () => Promise<void>;
 }) {
   const { pro, max, preview, setPreview, notify, go } = useApp();
+  const codeStatus = proAccessCodeStatus({ codeExpiresAt, managed, billingLoading, billingError });
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (isTrialLink()) recordTrialVisit(); }, []);
@@ -3335,6 +3333,7 @@ function Plans({
         <section className="pricing-card pro-price">
           <Tag color="peach">A more personal way to learn</Tag>
           <h2>Lernvane Pro</h2>
+          {codeStatus && <p className="small">Stripe Pro subscription pricing</p>}
           <div className="price">
             $5.99<span>/ month</span>
           </div>
@@ -3352,7 +3351,7 @@ function Plans({
             {managed
               ? "Manage subscription"
               : pro
-                ? preview
+                ? preview && !codeStatus
                   ? "Trying Pro tools"
                   : "Pro active"
                 : !billingEnabled
@@ -3363,12 +3362,21 @@ function Plans({
                       ? "Subscribe with Stripe"
                       : "Sign in to subscribe"}
           </button>
-          <p className="muted small">
-            {billingError ||
-              (billingEnabled
-                ? (isTrialLink() ? "First subscription: 7 days free, then $5.99/month. Card required. Cancel in Plans before the trial ends to avoid a charge." : "$5.99 billed monthly starting at checkout. Cancel in Plans.")
-                : "You can still activate Pro with a code from the site owner.")}
-          </p>
+          {codeStatus ? (
+            <>
+              <p className="muted small">{codeStatus}</p>
+              {billingEnabled && isTrialLink() && (
+                <p className="muted small">New Stripe Pro subscriptions start with 7 days free, then $5.99/month. Card required.</p>
+              )}
+            </>
+          ) : (
+            <p className="muted small">
+              {billingError ||
+                (billingEnabled
+                  ? (isTrialLink() ? "First subscription: 7 days free, then $5.99/month. Card required. Cancel in Plans before the trial ends to avoid a charge." : "$5.99 billed monthly starting at checkout. Cancel in Plans.")
+                  : "You can still activate Pro with a code from the site owner.")}
+            </p>
+          )}
           <strong>Everything in Free, plus:</strong>
           <ul>
             {proFeatures.map((f) => (
@@ -3948,41 +3956,6 @@ function Flashcards() {
     </>
   );
 }
-function quizOutcome(quiz: Quiz, answers: (number | null)[]) {
-  const right = quiz.questions.reduce(
-    (n, q, i) => n + Number(q.answer === answers[i]),
-    0,
-  );
-  const wrong = quiz.questions.flatMap((q, i) =>
-    q.answer === answers[i]
-      ? []
-      : [
-          {
-            id: uid(),
-            subject: quiz.subject,
-            question: q.prompt,
-            answer: q.options[q.answer],
-            options: q.options,
-            explanation: q.explanation,
-            resolved: false,
-          },
-        ],
-  );
-  const attempt: Attempt = {
-    id: uid(),
-    quiz: quiz.id,
-    subject: quiz.subject,
-    date: today(),
-    correct: right,
-    total: quiz.questions.length,
-    topics: quiz.questions.map((q, i) => ({
-      topic: q.topic,
-      correct: q.answer === answers[i],
-    })),
-  };
-  return { attempt, wrong };
-}
-
 function LibraryPage({ unit }: { unit?: StudyUnit }) {
   const { s, set, go, quizExit } = useApp();
   const [mode, setMode] = useState<"lesson" | "practice" | "follow-up" | "result">("lesson");
@@ -4031,7 +4004,7 @@ function LibraryPage({ unit }: { unit?: StudyUnit }) {
           if (mode === "follow-up") {
             setResult({ correct: Number(answers[0] === currentUnit.followUp.answer), total: 1, practiceAgain: false });
           } else {
-            const { attempt, wrong } = quizOutcome(quiz, answers);
+            const { attempt, wrong } = quizOutcome(quiz, answers, currentUnit);
             set((old) => ({
               ...old,
               attempts: [...old.attempts, attempt],
@@ -5656,21 +5629,26 @@ function Insights() {
             {attempts
               .slice(-15)
               .reverse()
-              .map((a) => (
-                <div className="grade-row" key={a.id}>
-                  <strong>
-                    {s.quizzes.find((q) => q.id === a.quiz)?.title ||
-                      "Previous quiz"}
-                  </strong>
-                  <span>
-                    {subjectName(s, a.subject)} · {dateLabel(a.date)}
-                  </span>
-                  <strong>
-                    {a.correct}/{a.total} ·{" "}
-                    {Math.round((a.correct / a.total) * 100)}%
-                  </strong>
-                </div>
-              ))}
+              .map((a) => {
+                const { title, subject } = attemptLabels(
+                  a,
+                  s.quizzes.find((q) => q.id === a.quiz)?.title,
+                  subjectName(s, a.subject),
+                  findStudyUnit(a.quiz),
+                );
+                return (
+                  <div className="grade-row" key={a.id}>
+                    <strong>{title}</strong>
+                    <span>
+                      {subject} · {dateLabel(a.date)}
+                    </span>
+                    <strong>
+                      {a.correct}/{a.total} ·{" "}
+                      {Math.round((a.correct / a.total) * 100)}%
+                    </strong>
+                  </div>
+                );
+              })}
           </div>
           {!attempts.length && (
             <p className="muted">Your quiz results will appear here.</p>

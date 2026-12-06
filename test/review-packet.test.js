@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import renderer from "react-test-renderer";
 import { createServer } from "vite";
 import { invalidBackupSection } from "../src/backup-schema.js";
-import { initialState } from "../src/model.ts";
+import { dateIn, initialState } from "../src/model.ts";
 import { studySnapshot } from "../src/max/cloud-history/snapshot.js";
 import { emptyCurriculum } from "../src/curriculum.ts";
 import { nextTestForecast } from "../src/nextTestForecast.ts";
@@ -192,6 +192,7 @@ test("forecast Auto uses the mapped class’s date and explicit subjects never b
     subject: science.id,
     testDate: today,
   };
+  let linkedSubject;
   const render = (overrides) =>
     React.createElement(NextTestForecast, {
       profile,
@@ -200,6 +201,7 @@ test("forecast Auto uses the mapped class’s date and explicit subjects never b
       mistakes: [],
       packets: [packet, sciencePacket],
       preferredPacket: sciencePacket,
+      linkCourse: (id) => { linkedSubject = id; },
       ...overrides,
     });
   const { act } = renderer;
@@ -237,6 +239,90 @@ test("forecast Auto uses the mapped class’s date and explicit subjects never b
   submit();
   assert.match(JSON.stringify(app.toJSON()), /No review packet matches/);
   assert.doesNotMatch(JSON.stringify(app.toJSON()), /Pacing-only math topic/);
+  assert.match(JSON.stringify(app.toJSON()), /not linked to your saved course, Algebra/);
+  const click = (label) =>
+    act(() => app.root.findAllByType("button").find((button) => button.props.children === label).props.onClick());
+  click("Link a course");
+  assert.equal(linkedSubject, science.id);
+  click("Use current curriculum");
+  assert.equal(date().props.value, today);
+  assert.equal(app.root.findByType("select").props.value, "");
+  assert.match(JSON.stringify(app.toJSON()), /Pacing-only math topic/);
+});
+
+test("linking a course keeps the entered forecast date until the student changes it", async (t) => {
+  const vite = await createServer({
+    appType: "custom",
+    server: { middlewareMode: true, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  });
+  t.after(() => vite.close());
+  const { default: CurriculumCoach } = await vite.ssrLoadModule(
+    "/src/CurriculumCoach.tsx",
+  );
+  const enteredDate = dateIn(1);
+  const packetDate = dateIn(3);
+  let savedSubject;
+  function App() {
+    const [profile, setProfile] = useState({
+      ...emptyCurriculum(dateIn(0)),
+      school: "Example school",
+      grade: "9",
+      course: "Algebra I",
+      currentTopic: "Solving equations",
+    });
+    return React.createElement(CurriculumCoach, {
+      profile,
+      save(value) {
+        savedSubject = value.subjectId;
+        setProfile(value);
+      },
+      subjects: [math],
+      mistakes: [],
+      packets: [{ ...packet, testDate: packetDate }],
+      allowance: 0,
+      offline: true,
+      sessionTitles: [],
+    });
+  }
+  const { act } = renderer;
+  let app;
+  act(() => {
+    app = renderer.create(React.createElement(App));
+  });
+  t.after(() => act(() => app.unmount()));
+  const panel = () => app.root.findByProps({ className: "panel next-test" });
+  const date = () => panel().findByProps({ type: "date" });
+  const subject = () => panel().findByType("select");
+  const change = (node, value) =>
+    act(() => node.props.onChange({ target: { value } }));
+  const submit = (className) =>
+    act(() =>
+      app.root.findByProps({ className }).props.onSubmit({ preventDefault() {} }),
+    );
+
+  change(subject(), math.id);
+  change(date(), enteredDate);
+  submit("next-test-form");
+  act(() =>
+    panel().findAllByType("button").find(
+      (button) => button.props.children === "Link a course",
+    ).props.onClick(),
+  );
+  assert.equal(panel().props.hidden, true);
+  submit("panel curriculum-editor");
+  assert.equal(savedSubject, math.id);
+  assert.equal(panel().props.hidden, false);
+  assert.equal(date().props.value, enteredDate);
+  assert.equal(subject().props.value, math.id);
+  assert.match(JSON.stringify(app.toJSON()), /based on your saved pacing/);
+
+  change(date(), "");
+  assert.equal(date().props.value, "");
+  assert.doesNotMatch(JSON.stringify(app.toJSON()), /based on your saved pacing/);
+  change(date(), packetDate);
+  submit("next-test-form");
+  assert.match(JSON.stringify(app.toJSON()), /Review packet topics/);
 });
 
 test("PDF and ordered photo selections reach the packet editor; confirmed text grounds test prep", async (t) => {

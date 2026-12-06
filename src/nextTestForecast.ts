@@ -72,7 +72,10 @@ function calendarDay(value: string) {
 export function forecastSubject(
   course: string,
   subjects: readonly Pick<Subject, "id" | "name">[],
+  linkedSubjectId?: string,
 ) {
+  if (linkedSubjectId && subjects.some(({ id }) => id === linkedSubjectId))
+    return linkedSubjectId;
   const matches = subjects.filter(
     (subject) => normalize(subject.name) === normalize(course),
   );
@@ -141,6 +144,7 @@ export function nextTestForecast({
   profile,
   mistakes,
   subject = null,
+  courseSubject,
   today,
   testDate,
   packet,
@@ -148,14 +152,16 @@ export function nextTestForecast({
   profile?: CurriculumProfile;
   mistakes: readonly BankEntry[];
   subject?: string | null;
+  courseSubject?: string | null;
   today: string;
   testDate: string;
   packet?: ReviewPacket;
 }) {
   const start = calendarDay(today);
   const test = calendarDay(testDate);
-  const empty = (message: string) => ({
+  const empty = (message: string, subjectMismatch = false) => ({
     message,
+    subjectMismatch,
     topics: [] as Topic[],
     days: [] as { date: string; topic: Topic; minutes: number }[],
     startLater: false,
@@ -185,6 +191,8 @@ export function nextTestForecast({
   }
   if (!profile)
     return empty("No review packet matches this subject and date. Add one or set up your curriculum to build a forecast.");
+  if (subject && courseSubject !== undefined && subject !== courseSubject)
+    return empty(`The selected subject is not linked to your saved course, ${profile.course}. No review packet matches this subject and date.`, true);
 
   const zeroBasedWeek = (period: { quarter: number; week: number }) =>
     (period.quarter - 1) * profile.weeksPerQuarter + period.week - 1;
@@ -291,5 +299,5 @@ function forecastPlan(start: number, leadDays: number, topics: Topic[]) {
         : 15,
     };
   });
-  return { message: "", topics, days, startLater: leadDays > PREP_DAYS };
+  return { message: "", subjectMismatch: false, topics, days, startLater: leadDays > PREP_DAYS };
 }
