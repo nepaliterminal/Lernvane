@@ -1824,6 +1824,15 @@ button.selected {
   grid-template-columns: minmax(0, 1fr) 260px;
   gap: 24px;
 }
+.studio-hint-mode {
+  display: inline-flex;
+}
+.studio-hint-mode input[type="checkbox"] {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
 .chat-log {
   min-height: 280px;
   max-height: 550px;

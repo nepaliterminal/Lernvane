@@ -84,6 +84,7 @@ import {
 import { AI_LIMITS, aiBucket } from "../docs/ai-policy.js";
 import { requestCramlyAI } from "../docs/generator.js";
 import { AISettings, defaultSettings, priority, studyAI, textAI } from "./ai";
+import { studioRequest, type StudioTool } from "./studioAI";
 import { FIREBASE_CONFIG } from "../docs/firebase-config.js";
 import { isPro, exportCSV } from "../docs/study-data.js";
 import { readStudyFile } from "./studyFile";
@@ -2695,9 +2696,10 @@ function Studio() {
     settings,
     demo,
   } = useApp();
-  const [tool, setTool] = useState("tutor");
+  const [tool, setTool] = useState<StudioTool>("tutor");
   const [noteId, setNoteId] = useState("");
   const [message, setMessage] = useState("");
+  const [hintMode, setHintMode] = useState(false);
   const [output, setOutput] = useState("");
   const [busy, setBusy] = useState(false);
   const [chat, setChat] = useState<{ role: string; text: string }[]>([]);
@@ -2744,19 +2746,12 @@ function Studio() {
       if (tool === "practice") {
         await makeSet(note!.body, note!.subject, note!.title, true);
       } else {
-        const history =
-          tool === "tutor"
-            ? chat
-                .slice(-8)
-                .map((c) => c.role + ": " + c.text)
-                .join("\n")
-            : "";
-        const context =
-          (tool === "essay" ? "" : note?.body || "") +
-          (pro ? "\nStudent weak topics: " + weak.join(", ") : "") +
-          "\nRecent conversation:\n" +
-          history;
-        const answer = await runAI(tool, context, message);
+        const request = studioRequest(
+          tool, note?.body || "", message, chat, hintMode, pro ? weak : [],
+        );
+        const answer = await runAI(
+          request.kind, request.context, request.message,
+        );
         if (tool === "tutor") {
           setChat((c) => [
             ...c,
@@ -2921,6 +2916,17 @@ function Studio() {
                         : "Ask about a concept or paste a question…"
                     }
                   />
+                </label>
+              )}
+              {tool === "tutor" && (
+                <label className="row studio-hint-mode">
+                  <input
+                    type="checkbox"
+                    checked={hintMode}
+                    disabled={busy}
+                    onChange={(e) => setHintMode(e.target.checked)}
+                  />
+                  Hint mode
                 </label>
               )}
               <div className="toolbar">
