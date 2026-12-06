@@ -162,6 +162,7 @@ type FormSpec = {
   description?: string;
   submitLabel?: string;
   actions?: { label: string; run: () => void }[];
+  cancel?: () => void;
 };
 type AIUsage = Record<string, number | null>;
 type StudyDestination = { noteId?: string; day?: string; unitId?: string; subject: string };
@@ -200,7 +201,7 @@ type Context = {
     title: string,
     adaptive?: boolean,
     noteId?: string,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
 };
 const Ctx = createContext<Context>(null!);
 const useApp = () => useContext(Ctx);
@@ -830,7 +831,7 @@ function App() {
     title: string,
     adaptive = false,
     noteId?: string,
-  ) {
+  ): Promise<boolean> {
     if (!context.trim()) throw Error("Add study notes first.");
     try {
       const recent = s.attempts.filter((a) => a.subject === sub).slice(-3);
@@ -856,7 +857,7 @@ function App() {
         weak,
         settings.provider === "cloud" ? await billingUser?.getIdToken() : undefined,
       );
-      if (identity !== workspace.current) return;
+      if (identity !== workspace.current) return false;
       const cloud = !["offline", "fallback"].includes(result.source);
       const questions: Question[] = result.quiz.map((q: any) => ({
         id: uid(),
@@ -898,7 +899,7 @@ function App() {
           subject: sub || "all",
         });
       };
-      if (identity !== workspace.current) return;
+      if (identity !== workspace.current) return false;
       const failed = result.source === "fallback";
       if (questions.length && !failed) {
         save(true);
@@ -907,7 +908,7 @@ function App() {
             ? "AI study set saved."
             : "Local mode is on in Settings, so a rule-based study set was saved instead of AI output.",
         );
-        return;
+        return true;
       }
       const plural = (n: number, word: string) =>
         n + " " + word + (n === 1 ? "" : "s");
@@ -917,7 +918,7 @@ function App() {
       const quizReason = questions.length
         ? `The local generator can make ${plural(questions.length, "quiz question")} and ${plural(keptCards, "flashcard")} from this note.`
         : `From this note the local generator can make ${plural(keptCards, "flashcard")} but no quiz: multiple-choice questions need at least two defined terms, such as "Term: definition" or "X is Y" lines.`;
-      form({
+      return await new Promise<boolean>((resolve) => form({
         title: failed
           ? (adaptive ? "Personalized practice" : "AI study set") +
             " could not be made"
@@ -937,16 +938,16 @@ function App() {
             : "Close",
         save: () => {
           if (keptCards || questions.length) save(true);
+          resolve(Boolean(keptCards || questions.length));
         },
+        cancel: () => resolve(false),
         actions: [
           ...(failed
             ? [
                 {
                   label: "Retry AI",
                   run: () =>
-                    void makeSet(context, sub, title, adaptive, noteId).catch(
-                      (e) => notify((e as Error).message),
-                    ),
+                    resolve(makeSet(context, sub, title, adaptive, noteId)),
                 },
               ]
             : []),
@@ -954,12 +955,15 @@ function App() {
             ? [
                 {
                   label: "Add to note",
-                  run: () => go("Notes", { noteId, subject: "all" }),
+                  run: () => {
+                    go("Notes", { noteId, subject: "all" });
+                    resolve(false);
+                  },
                 },
               ]
             : []),
         ],
-      });
+      }));
     } finally {
       if (settings.provider === "cloud") void refreshAIUsage();
     }
@@ -1614,6 +1618,10 @@ function App() {
 }
 function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
   const [error, setError] = useState("");
+  const dismiss = () => {
+    spec.cancel?.();
+    close();
+  };
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const opener = document.activeElement;
@@ -1628,7 +1636,7 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
     <dialog
       ref={ref}
       className="dialog"
-      onCancel={close}
+      onCancel={dismiss}
       aria-labelledby="form-dialog-title"
     >
       <form
@@ -1650,7 +1658,7 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
             type="button"
             className="icon-button"
             aria-label="Close dialog"
-            onClick={close}
+            onClick={dismiss}
           >
             <X size={20} />
           </button>
@@ -1696,7 +1704,7 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
         ))}
         {error && <p role="alert">{error}</p>}
         <div className="dialog-actions">
-          <button type="button" onClick={close}>
+          <button type="button" onClick={dismiss}>
             Cancel
           </button>
           {spec.actions?.map((action) => (

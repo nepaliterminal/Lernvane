@@ -38,7 +38,11 @@ export default function GradedTestImport({
   file: (mistakes: Mistake[]) => number;
   addQuiz: (quiz: Quiz) => void;
   addCards: (cards: Card[]) => boolean;
-  aiPractice: (notes: string, subject: string, title: string) => Promise<void>;
+  aiPractice: (
+    notes: string,
+    subject: string,
+    title: string,
+  ) => Promise<boolean>;
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState<string | null>(null);
@@ -513,7 +517,7 @@ export default function GradedTestImport({
                     const unit = units.find(
                       (u) => u.title === filed.mistakes[0]?.unit,
                     );
-                    await aiPractice(
+                    const saved = await aiPractice(
                       aiPracticeNotes(
                         filed.mistakes,
                         unit ? unit.title + ": " + unit.detail : "",
@@ -521,7 +525,7 @@ export default function GradedTestImport({
                       filed.mistakes[0].subject,
                       "Fresh practice: " + filed.test,
                     );
-                    setPracticed((p) => [...p, "ai"]);
+                    if (saved) setPracticed((p) => [...p, "ai"]);
                   } catch (e) {
                     setError(
                       e instanceof Error
