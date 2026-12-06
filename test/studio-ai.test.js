@@ -61,7 +61,7 @@ async function providerPrompt(body, plan, bucket, limit) {
 test("AI Studio explains external processing and warns against identifiable student data", () => {
   const html = renderToStaticMarkup(createElement(StudioPrivacyNotice));
   assert.match(html, /notes, messages.*text from imported files can leave Lernvane/);
-  assert.match(html, /href="https:\/\/freemodel\.in\/privacy">FreeModel/);
+  assert.match(html, /href="https:\/\/freemodel\.in\/privacy" target="_blank" rel="noopener noreferrer">FreeModel/);
   assert.match(html, /haven’t verified.*training, or honors deletion requests/);
   assert.match(html, /names, email addresses, student IDs,.*identify you or another student/);
 });
