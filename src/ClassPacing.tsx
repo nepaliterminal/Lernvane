@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -27,11 +27,16 @@ type Schedule = Draft &
     revision: number;
     week: number;
     invite: string | null;
+    inviteExpiresAt: string | null;
+    memberId?: string | null;
   };
+type Invite = Pick<Schedule, "invite" | "inviteExpiresAt">;
+type Member = { id: string };
 
 export const pacingParam = "class-pacing";
 
 class PacingUnavailable extends Error {}
+class PacingNotFound extends Error {}
 
 function shareUrl(invite: string) {
   const url = new URL("/", location.origin);
@@ -82,6 +87,8 @@ async function request<T>(
   const result = await response.json().catch(() => null);
   if (response.status === 503 && result?.code === "class_pacing_unavailable")
     throw new PacingUnavailable(result.error);
+  if (response.status === 404)
+    throw new PacingNotFound(result?.error ?? "Class schedule not found.");
   if (!response.ok || !result)
     throw Error(
       result?.error ??
@@ -272,41 +279,232 @@ const currentUnitDate = new Intl.DateTimeFormat(undefined, {
   timeZone: "UTC",
 });
 
+function OwnerControls({
+  user,
+  id,
+  invite,
+  inviteExpiresAt,
+  onInviteChange,
+}: Invite & { user: User; id: string; onInviteChange: (invite: Invite) => void }) {
+  const link = invite ? shareUrl(invite) : null;
+  const expiryInput = useRef<HTMLInputElement>(null);
+  const [expires, setExpires] = useState("");
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteStatus, setInviteStatus] = useState("");
+  const [inviteError, setInviteError] = useState("");
+  const [members, setMembers] = useState<Member[]>();
+  const [membersLoading, setMembersLoading] = useState(true);
+  const [memberError, setMemberError] = useState("");
+  const [removing, setRemoving] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    setMembersLoading(true);
+    setMemberError("");
+    request<{ members: Member[] }>(
+      user,
+      { action: "list-members", id },
+      controller.signal,
+    )
+      .then(({ members }) => {
+        if (!controller.signal.aborted) setMembers(members);
+      })
+      .catch((error: Error) => {
+        if (!controller.signal.aborted) setMemberError(error.message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setMembersLoading(false);
+      });
+    return () => controller.abort();
+  }, [user, id, refresh]);
+
+  async function changeInvite(action: "rotate-invite" | "revoke-invite") {
+    setInviteStatus("");
+    if (action === "rotate-invite" && expiryInput.current?.validity.badInput) {
+      setInviteError("Enter a complete invite expiry date and time, or clear the field.");
+      return;
+    }
+    setInviteBusy(true);
+    setInviteError("");
+    try {
+      const { invite, inviteExpiresAt } = await request<Invite>(user, {
+        action,
+        id,
+        ...(action === "rotate-invite" && expires
+          ? { expiresAt: new Date(expires).toISOString() }
+          : {}),
+      });
+      onInviteChange({ invite, inviteExpiresAt });
+      setExpires("");
+      setInviteStatus(invite ? "New invite link created." : "Invite link turned off.");
+    } catch (error) {
+      setInviteError((error as Error).message);
+    } finally {
+      setInviteBusy(false);
+    }
+  }
+
+  async function remove(memberId: string) {
+    if (!window.confirm(`Remove member ${memberId} from this class?`)) return;
+    setRemoving(true);
+    setMemberError("");
+    try {
+      await request(user, { action: "remove-member", id, memberId });
+      setMembers((prev) => prev?.filter(({ id }) => id !== memberId));
+    } catch (error) {
+      setMemberError((error as Error).message);
+    } finally {
+      setRemoving(false);
+    }
+  }
+
+  return (
+    <>
+      <section className="panel pacing-share">
+        <div className="section-head">
+          <h2><Link2 size={16} aria-hidden="true" /> Class invite link</h2>
+        </div>
+        <p className="muted">
+          {link
+            ? "Anyone with this link and a Lernvane account can join."
+            : inviteExpiresAt
+              ? "This invite link has expired."
+              : "The invite link is off. No one can join by link."}
+          {link && inviteExpiresAt && (
+            <> Expires {new Date(inviteExpiresAt).toLocaleString()}.</>
+          )}
+        </p>
+        {link && (
+          <div className="pacing-actions">
+            <input
+              aria-label="Class invite link"
+              readOnly
+              value={link}
+              onFocus={(event) => event.target.select()}
+            />
+            <button
+              disabled={inviteBusy}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(link);
+                  setInviteStatus("Link copied.");
+                } catch {
+                  setInviteStatus("Select the link to copy it manually.");
+                }
+              }}
+            >
+              Copy link
+            </button>
+          </div>
+        )}
+        <p className="muted">
+          Replacing or turning off the link stops new joins with the old link.
+          Existing members keep access.
+        </p>
+        <label>
+          Expiry for the new link (optional, local time)
+          <input
+            ref={expiryInput}
+            type="datetime-local"
+            value={expires}
+            disabled={inviteBusy}
+            onChange={(event) => setExpires(event.target.value)}
+          />
+        </label>
+        <div className="pacing-actions pacing-owner-actions">
+          <button disabled={inviteBusy} onClick={() => changeInvite("rotate-invite")}>
+            {link ? "Rotate link" : "Turn on with a new link"}
+          </button>
+          {(link || inviteExpiresAt) && (
+            <button disabled={inviteBusy} onClick={() => changeInvite("revoke-invite")}>
+              Turn off link
+            </button>
+          )}
+        </div>
+        {inviteStatus && <p role="status">{inviteStatus}</p>}
+        {inviteError && <p role="alert">{inviteError}</p>}
+      </section>
+      <section className="panel">
+        <div className="section-head">
+          <h2>Class members</h2>
+        </div>
+        <p className="muted">
+          Ask a classmate for the member ID shown on their schedule to identify
+          them. If they have an active invite link, they can join again after
+          removal. Turn off or rotate that link first to prevent this.
+        </p>
+        <div className="pacing-actions">
+          <button
+            disabled={membersLoading || removing}
+            onClick={() => setRefresh((value) => value + 1)}
+          >
+            Refresh members
+          </button>
+        </div>
+        {membersLoading && <p role="status">Loading members…</p>}
+        {memberError && <p role="alert">{memberError}</p>}
+        {members?.length ? (
+          <ul className="pacing-members">
+            {members.map(({ id }) => (
+              <li className="pacing-actions pacing-owner-actions" key={id}>
+                <code>{id}</code>
+                <button
+                  aria-label={`Remove member ${id}`}
+                  disabled={membersLoading || removing}
+                  onClick={() => remove(id)}
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : members && <p>No members yet.</p>}
+      </section>
+    </>
+  );
+}
+
 function ScheduleView({
   user,
   id,
   onSave,
+  onNotFound,
   quizzes,
 }: {
   user: User;
   id: string;
   onSave: (item: ClassItem) => void;
+  onNotFound: (id: string, message: string) => void;
   quizzes: Quiz[];
 }) {
   const [schedule, setSchedule] = useState<Schedule>();
   const [error, setError] = useState("");
   const [original, setOriginal] = useState<Schedule>();
-  const [copyStatus, setCopyStatus] = useState("");
+  const inviteChanges = useRef(0);
   useEffect(() => {
     const controller = new AbortController();
     let pending = false;
     async function refresh() {
       if (pending || document.visibilityState === "hidden") return;
       pending = true;
+      const inviteChange = inviteChanges.current;
       try {
         const next = await request<Schedule>(
           user,
           { action: "get", id },
           controller.signal,
         );
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && inviteChange === inviteChanges.current) {
           setSchedule((prev) =>
             !prev || next.revision >= prev.revision ? next : prev,
           );
           setError("");
         }
       } catch (err) {
-        if (!controller.signal.aborted) setError((err as Error).message);
+        if (!controller.signal.aborted) {
+          if (err instanceof PacingNotFound) onNotFound(id, err.message);
+          else setError((err as Error).message);
+        }
       } finally {
         pending = false;
       }
@@ -319,7 +517,7 @@ function ScheduleView({
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [user, id]);
+  }, [user, id, onNotFound]);
   if (original)
     return (
       <Editor
@@ -351,7 +549,6 @@ function ScheduleView({
     ({ startWeek, endWeek }) =>
       schedule.week >= startWeek && schedule.week <= endWeek,
   );
-  const invite = schedule.invite ? shareUrl(schedule.invite) : null;
   return (
     <>
       <section className="panel pacing-current">
@@ -379,45 +576,26 @@ function ScheduleView({
                 : "Schedule complete")}
           </strong>
         </div>
+        {schedule.memberId && !schedule.owner && (
+          <p className="muted">Your member ID: <code>{schedule.memberId}</code></p>
+        )}
         {error && (
           <p role="status">
             Could not refresh the schedule. Showing the last loaded version.
           </p>
         )}
       </section>
-      {invite && (
-        <section className="panel pacing-share">
-          <div className="section-head">
-            <h2>
-              <Link2 size={16} aria-hidden="true" /> Invite your classmates
-            </h2>
-          </div>
-          <p className="muted">
-            Anyone with this link and a Lernvane account can join and follow
-            your schedule.
-          </p>
-          <div className="pacing-actions">
-            <input
-              aria-label="Class invite link"
-              readOnly
-              value={invite}
-              onFocus={(event) => event.target.select()}
-            />
-            <button
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(invite);
-                  setCopyStatus("Link copied.");
-                } catch {
-                  setCopyStatus("Select the link to copy it manually.");
-                }
-              }}
-            >
-              Copy link
-            </button>
-          </div>
-          <span role="status">{copyStatus}</span>
-        </section>
+      {schedule.owner && (
+        <OwnerControls
+          user={user}
+          id={id}
+          invite={schedule.invite}
+          inviteExpiresAt={schedule.inviteExpiresAt}
+          onInviteChange={(invite) => {
+            inviteChanges.current += 1;
+            setSchedule((prev) => prev && { ...prev, ...invite });
+          }}
+        />
       )}
       {current && (
         <ClassQuizBattle
@@ -466,7 +644,13 @@ function Classes({ user, quizzes }: { user: User; quizzes: Quiz[] }) {
   const [joining, setJoining] = useState(false);
   const [listError, setListError] = useState<Error | null>(null);
   const [joinError, setJoinError] = useState("");
+  const [missingSchedule, setMissingSchedule] = useState("");
   const [retry, setRetry] = useState(0);
+  const removeMissingClass = useCallback((id: string, message: string) => {
+    setClasses((items) => items?.filter((item) => item.id !== id));
+    setMissingSchedule(message);
+    setRetry((n) => n + 1);
+  }, []);
   useEffect(() => {
     function syncInvite() {
       setInvite(currentInvite());
@@ -485,7 +669,7 @@ function Classes({ user, quizzes }: { user: User; quizzes: Quiz[] }) {
       .then(({ classes }) => {
         if (controller.signal.aborted) return;
         setClasses(classes);
-        setSelected((id) => id || classes[0]?.id || "");
+        setSelected((id) => classes.some((item) => item.id === id) ? id : classes[0]?.id ?? "");
         setListError(null);
       })
       .catch((error) => {
@@ -585,6 +769,7 @@ function Classes({ user, quizzes }: { user: User; quizzes: Quiz[] }) {
         Loading your classes…
       </section>
     );
+  const activeId = classes.find((item) => item.id === selected)?.id ?? classes[0]?.id;
   return (
     <>
       <section className="panel pacing-selector">
@@ -592,8 +777,11 @@ function Classes({ user, quizzes }: { user: User; quizzes: Quiz[] }) {
           <label>
             My classes
             <select
-              value={selected}
-              onChange={(event) => setSelected(event.target.value)}
+              value={activeId}
+              onChange={(event) => {
+                setSelected(event.target.value);
+                setMissingSchedule("");
+              }}
             >
               {classes.map(({ id, name, owner }) => (
                 <option key={id} value={id}>
@@ -613,12 +801,14 @@ function Classes({ user, quizzes }: { user: User; quizzes: Quiz[] }) {
           <Plus size={16} /> New schedule
         </button>
       </section>
-      {selected && (
+      {missingSchedule && <p role="status">{missingSchedule}</p>}
+      {activeId && (
         <ScheduleView
-          key={selected}
+          key={activeId}
           user={user}
-          id={selected}
+          id={activeId}
           onSave={updateItem}
+          onNotFound={removeMissingClass}
           quizzes={quizzes}
         />
       )}

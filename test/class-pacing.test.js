@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { handleClassPacing, pacingBodyLimit } from "../server/class-pacing.js";
+import { handleQuizBattle } from "../server/quiz-battle.js";
 import { handleUsage } from "../server/usage.js";
 import { usageWeek } from "../docs/usage.js";
 import { classWeek, unitWeeks, validStartDate } from "../src/class-pacing.js";
@@ -295,6 +296,128 @@ test(
       assert.equal(missingUsage.headers.get("set-cookie"), null);
       await call("outsider", { action: "join", invite });
       assert.equal((await call("outsider", { action: "list" })).classes.length, 1);
+    } finally {
+      await db.end();
+      await admin.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+      await admin.end();
+    }
+  },
+);
+
+test(
+  "only the owner manages invites and member access to their class",
+  { skip: !process.env.CRAMLY_TEST_DATABASE_URL },
+  async () => {
+    const config = { connectionString: process.env.CRAMLY_TEST_DATABASE_URL };
+    const schema = "pacing_test_" + randomUUID().replaceAll("-", "");
+    const admin = new pg.Pool(config);
+    const db = new pg.Pool({ ...config, options: "-c search_path=" + schema });
+    const call = async (account, body, status = 200, handler = handleClassPacing) => {
+      const response = await handler(
+        post(body, { authorization: "Bearer " + account }),
+        env,
+        { ...deps, db },
+      );
+      const result = await response.json();
+      assert.equal(response.status, status, JSON.stringify(result));
+      return result;
+    };
+    try {
+      await admin.query("CREATE SCHEMA " + schema);
+      const migration = await readFile(
+        new URL("../scripts/class-pacing.sql", import.meta.url),
+        "utf8",
+      );
+      await db.query(migration);
+      await db.query(`
+        ALTER TABLE class_pacing DROP COLUMN invite_expires_at, ALTER COLUMN invite SET NOT NULL;
+        ALTER TABLE class_pacing_members DROP COLUMN member_id;
+        INSERT INTO class_pacing (id, owner_account, name, start_date, units, invite)
+        VALUES ('0939949d-3018-4d3a-a41c-27eb0c5380b8', 'owner', 'Synthetic class',
+          (now() AT TIME ZONE 'UTC')::date, '[{"title":"Synthetic unit","weeks":1}]', repeat('a', 48));
+        INSERT INTO class_pacing_members (class_id, account)
+        VALUES ('0939949d-3018-4d3a-a41c-27eb0c5380b8', 'student-one');
+      `);
+      assert.deepEqual(await call("owner", { action: "list" }, 503), unavailable);
+      await db.query(migration);
+      const [{ id }] = (await call("owner", { action: "list" })).classes;
+      const get = { action: "get", id };
+      const list = { action: "list-members", id };
+      const rotate = { action: "rotate-invite", id };
+      const revoke = { action: "revoke-invite", id };
+      const first = await call("student-one", get);
+      await db.query(migration);
+      assert.equal((await call("student-one", get)).memberId, first.memberId);
+      const original = "a".repeat(48);
+      assert.equal((await call("owner", get)).invite, original);
+      await call("student-two", { action: "join", invite: original });
+      const second = await call("student-two", get);
+      assert.equal(second.invite, null);
+      assert.equal(second.inviteExpiresAt, null);
+      const remove = { action: "remove-member", id, memberId: first.memberId };
+      assert.deepEqual(
+        (await call("owner", list)).members.map(({ id }) => id).sort(),
+        [first.memberId, second.memberId].sort(),
+      );
+      for (const account of ["student-one", "outsider"]) {
+        for (const action of [rotate, revoke, list, remove]) {
+          await call(account, action, 404);
+        }
+      }
+      await call("owner", { ...rotate, expiresAt: "2000-01-01T12:00:00.000Z" }, 400);
+      await call("owner", { ...rotate, expiresAt: "tomorrow" }, 400);
+      assert.equal((await call("owner", get)).invite, original);
+
+      const expiresAt = new Date(Date.now() + 60 * 60_000).toISOString();
+      const rotated = await call("owner", { ...rotate, expiresAt });
+      assert.notEqual(rotated.invite, original);
+      assert.equal(rotated.inviteExpiresAt, expiresAt);
+      await call("outsider", { action: "join", invite: original }, 404);
+      await call("student-one", { action: "join", invite: rotated.invite });
+      await call("student-two", get);
+      const expiredAt = "2000-01-01T12:00:00.000Z";
+      await db.query("UPDATE class_pacing SET invite_expires_at = $2 WHERE id = $1", [id, expiredAt]);
+      await call("outsider", { action: "join", invite: rotated.invite }, 404);
+      assert.equal((await call("owner", get)).invite, null);
+      await call("student-one", get);
+
+      const active = await call("owner", rotate);
+      const revoked = await call("owner", revoke);
+      assert.equal(revoked.invite, null);
+      assert.equal(revoked.inviteExpiresAt, null);
+      await call("outsider", { action: "join", invite: active.invite }, 404);
+      for (const [account, member] of [["student-one", first], ["student-two", second]]) {
+        assert.equal((await call(account, get)).memberId, member.memberId);
+      }
+      const other = await call("owner", {
+        action: "create",
+        name: "Separate synthetic class",
+        startDate: first.startDate,
+        units: first.units,
+      }, 201);
+      await call("student-one", { action: "join", invite: other.invite });
+      const otherMembership = await call("student-one", { ...get, id: other.id });
+      await call("owner", { ...remove, memberId: otherMembership.memberId }, 404);
+      const { rows: [{ member_id: ownerMemberId }] } = await db.query(
+        "INSERT INTO class_pacing_members (class_id, account) VALUES ($1, 'owner') RETURNING member_id",
+        [id],
+      );
+      await call("owner", { ...remove, memberId: ownerMemberId }, 404);
+      assert.deepEqual(await call("owner", remove), { removed: true });
+      await call("student-one", get, 404);
+      await call("student-one", { action: "join", invite: active.invite }, 404);
+      assert.deepEqual((await call("student-one", { action: "list" })).classes, [
+        { id: other.id, name: other.name, owner: false },
+      ]);
+      const battle = { action: "view", classId: id };
+      await call("student-one", battle, 404, handleQuizBattle);
+      await call("student-two", battle, 200, handleQuizBattle);
+      assert.equal((await call("student-two", get)).memberId, second.memberId);
+      assert.deepEqual((await call("owner", list)).members, [{ id: second.memberId }]);
+      const reenabled = await call("owner", rotate);
+      assert.notEqual(reenabled.invite, active.invite);
+      await call("outsider", { action: "join", invite: active.invite }, 404);
+      await call("outsider", { action: "join", invite: reenabled.invite });
     } finally {
       await db.end();
       await admin.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE");

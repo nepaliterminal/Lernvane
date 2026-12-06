@@ -16,6 +16,13 @@ CREATE TABLE IF NOT EXISTS class_pacing_members (
 );
 CREATE INDEX IF NOT EXISTS class_pacing_by_member ON class_pacing_members (account);
 
+ALTER TABLE class_pacing
+  ALTER COLUMN invite DROP NOT NULL,
+  ADD COLUMN IF NOT EXISTS invite_expires_at timestamptz;
+ALTER TABLE class_pacing_members
+  ADD COLUMN IF NOT EXISTS member_id uuid NOT NULL DEFAULT gen_random_uuid();
+CREATE UNIQUE INDEX IF NOT EXISTS class_pacing_member_ids ON class_pacing_members (class_id, member_id);
+
 CREATE TABLE IF NOT EXISTS quiz_battles (
   id uuid PRIMARY KEY,
   class_id uuid NOT NULL REFERENCES class_pacing ON DELETE CASCADE,

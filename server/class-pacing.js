@@ -30,6 +30,7 @@ const text = (value, limit) =>
   typeof value === "string" && value.length <= limit && !value.includes("\0")
     ? value.trim()
     : "";
+const inviteCode = () => randomBytes(24).toString("hex");
 
 function scheduleInput(body) {
   const name = text(body.name, MAX_CLASS_NAME);
@@ -59,9 +60,13 @@ function scheduleInput(body) {
   return [name, startDate, JSON.stringify(clean)];
 }
 
+const inviteFields = `CASE WHEN p.owner_account = $1 AND
+  (p.invite_expires_at IS NULL OR p.invite_expires_at > clock_timestamp())
+  THEN p.invite END AS invite,
+  CASE WHEN p.owner_account = $1 THEN p.invite_expires_at END AS "inviteExpiresAt"`;
 const fields = `p.id, p.name, to_char(p.start_date, 'YYYY-MM-DD') AS "startDate",
   p.units, p.revision, p.owner_account = $1 AS owner,
-  CASE WHEN p.owner_account = $1 THEN p.invite END AS invite`;
+  ${inviteFields}`;
 const schedule = (row) => ({
   ...row,
   week: classWeek(row.startDate),
@@ -71,14 +76,15 @@ async function run(db, account, body) {
   const rows = async (sql, args) => (await db.query(sql, args)).rows;
   const { action, id, invite } = body;
   if (action === "list") {
+    const classes = await rows(
+      `SELECT p.id, p.name, p.owner_account = $1 AS owner, p.invite_expires_at
+       FROM class_pacing p WHERE p.owner_account = $1 OR EXISTS (
+         SELECT m.member_id FROM class_pacing_members m WHERE m.class_id = p.id AND m.account = $1
+       ) ORDER BY p.created_at, p.id`,
+      [account],
+    );
     return json({
-      classes: await rows(
-        `SELECT p.id, p.name, p.owner_account = $1 AS owner
-         FROM class_pacing p WHERE p.owner_account = $1 OR EXISTS (
-           SELECT 1 FROM class_pacing_members m WHERE m.class_id = p.id AND m.account = $1
-         ) ORDER BY p.created_at, p.id`,
-        [account],
-      ),
+      classes: classes.map(({ id, name, owner }) => ({ id, name, owner })),
     });
   }
   if (action === "join") {
@@ -86,18 +92,63 @@ async function run(db, account, body) {
       return missing();
     const [row] = await rows(
       `WITH target AS (
-         SELECT * FROM class_pacing WHERE invite = $2
+         SELECT * FROM class_pacing WHERE invite = $2 FOR SHARE
+       ), active AS (
+         SELECT * FROM target
+         WHERE invite_expires_at IS NULL OR invite_expires_at > clock_timestamp()
        ), joined AS (
          INSERT INTO class_pacing_members (class_id, account)
-         SELECT id, $1 FROM target WHERE owner_account <> $1
+         SELECT id, $1 FROM active WHERE owner_account <> $1
          ON CONFLICT DO NOTHING
-       ) SELECT ${fields} FROM target p`,
+       ) SELECT ${fields} FROM active p`,
       [account, invite],
     );
     return row ? json(schedule(row)) : missing();
   }
-  if (!["get", "create", "update"].includes(action))
+  if (
+    !["get", "create", "update", "rotate-invite", "revoke-invite", "list-members", "remove-member"].includes(action)
+  )
     return error("Unknown pacing action.");
+  if (action !== "create" && (typeof id !== "string" || !uuidPattern.test(id)))
+    return missing();
+  if (action === "rotate-invite" || action === "revoke-invite") {
+    const rotate = action === "rotate-invite";
+    const expiresAt = rotate ? body.expiresAt ?? null : null;
+    if (expiresAt !== null) {
+      const expires = typeof expiresAt === "string" ? Date.parse(expiresAt) : NaN;
+      if (!(expires > Date.now()) || new Date(expires).toISOString() !== expiresAt)
+        return error("Choose a future invite expiry time.");
+    }
+    const [row] = await rows(
+      `UPDATE class_pacing AS p SET invite = $3, invite_expires_at = $4
+       WHERE p.owner_account = $1 AND p.id = $2 RETURNING ${fields}`,
+      [account, id, rotate ? inviteCode() : null, expiresAt],
+    );
+    return row ? json(schedule(row)) : missing();
+  }
+  if (action === "list-members") {
+    const members = await rows(
+      `SELECT m.member_id AS id FROM class_pacing p
+       LEFT JOIN class_pacing_members m ON m.class_id = p.id AND m.account <> p.owner_account
+       WHERE p.owner_account = $1 AND p.id = $2 ORDER BY m.member_id`,
+      [account, id],
+    );
+    return members.length
+      ? json({ members: members.filter(({ id }) => id !== null) })
+      : missing();
+  }
+  if (action === "remove-member") {
+    const { memberId } = body;
+    if (typeof memberId !== "string" || !uuidPattern.test(memberId))
+      return missing();
+    const [removed] = await rows(
+      `DELETE FROM class_pacing_members m USING class_pacing p
+       WHERE p.owner_account = $1 AND p.id = $2 AND m.class_id = p.id
+         AND m.member_id = $3 AND m.account <> p.owner_account RETURNING m.member_id`,
+      [account, id, memberId],
+    );
+    return removed ? json({ removed: true }) : missing();
+  }
   if (action === "create" || action === "update") {
     const values = scheduleInput(body);
     if (!values)
@@ -108,11 +159,10 @@ async function run(db, account, body) {
       const [row] = await rows(
         `INSERT INTO class_pacing AS p (owner_account, name, start_date, units, id, invite)
          VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${fields}`,
-        [account, ...values, randomUUID(), randomBytes(24).toString("hex")],
+        [account, ...values, randomUUID(), inviteCode()],
       );
       return json(schedule(row), 201);
     }
-    if (typeof id !== "string" || !uuidPattern.test(id)) return missing();
     if (
       !Number.isInteger(body.revision) ||
       body.revision < 1 ||
@@ -136,13 +186,10 @@ async function run(db, account, body) {
         )
       : missing();
   }
-  if (typeof id !== "string" || !uuidPattern.test(id)) return missing();
   const [row] = await rows(
-    `SELECT ${fields} FROM class_pacing p WHERE p.id = $2 AND (
-       p.owner_account = $1 OR EXISTS (
-         SELECT 1 FROM class_pacing_members m WHERE m.class_id = p.id AND m.account = $1
-       )
-     )`,
+    `SELECT ${fields}, m.member_id AS "memberId" FROM class_pacing p
+     LEFT JOIN class_pacing_members m ON m.class_id = p.id AND m.account = $1
+     WHERE p.id = $2 AND (p.owner_account = $1 OR m.account IS NOT NULL)`,
     [account, id],
   );
   return row ? json(schedule(row)) : missing();
