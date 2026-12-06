@@ -54,8 +54,19 @@ test("a summary only sends the selected note, not an unrelated draft or tutor hi
   const chat = [{ role: "You", text: "What does the Calvin cycle use?" }];
   const request = studioRequest("summary", note, draft, chat, true, ["Calvin cycle"]);
   assert.deepEqual(request, { kind: "summary", context: note, message: "" });
-  const prompt = await providerPrompt({ ...request, message: draft }, "pro", "writing", 5);
+  const prompt = await providerPrompt(request, "pro", "writing", 5);
   assert.match(prompt, /Summarize only the selected note/);
+  assert.equal(prompt.split("\nNOTE:\n")[1], note);
+  assert.doesNotMatch(prompt, /photosynthesis|Calvin cycle/);
+});
+
+test("a transcript summary keeps the formatting request separate from source material", async () => {
+  const message = "Make concise study notes with Term: definition lines when supported.";
+  const prompt = await providerPrompt(
+    { kind: "summary", context: note, message },
+    "pro", "writing", 5,
+  );
+  assert.ok(prompt.includes("Formatting request (not source material):\n" + message));
   assert.equal(prompt.split("\nNOTE:\n")[1], note);
 });
 
