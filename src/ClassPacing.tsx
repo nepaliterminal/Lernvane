@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -87,8 +87,8 @@ async function request<T>(
   const result = await response.json().catch(() => null);
   if (response.status === 503 && result?.code === "class_pacing_unavailable")
     throw new PacingUnavailable(result.error);
-  if (response.status === 404 && result?.error)
-    throw new PacingNotFound(result.error);
+  if (response.status === 404)
+    throw new PacingNotFound(result?.error ?? "Class schedule not found.");
   if (!response.ok || !result)
     throw Error(
       result?.error ??
@@ -468,11 +468,13 @@ function ScheduleView({
   user,
   id,
   onSave,
+  onNotFound,
   quizzes,
 }: {
   user: User;
   id: string;
   onSave: (item: ClassItem) => void;
+  onNotFound: (id: string, message: string) => void;
   quizzes: Quiz[];
 }) {
   const [schedule, setSchedule] = useState<Schedule>();
@@ -500,8 +502,8 @@ function ScheduleView({
         }
       } catch (err) {
         if (!controller.signal.aborted) {
-          if (err instanceof PacingNotFound) setSchedule(undefined);
-          setError((err as Error).message);
+          if (err instanceof PacingNotFound) onNotFound(id, err.message);
+          else setError((err as Error).message);
         }
       } finally {
         pending = false;
@@ -515,7 +517,7 @@ function ScheduleView({
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [user, id]);
+  }, [user, id, onNotFound]);
   if (original)
     return (
       <Editor
@@ -642,7 +644,13 @@ function Classes({ user, quizzes }: { user: User; quizzes: Quiz[] }) {
   const [joining, setJoining] = useState(false);
   const [listError, setListError] = useState<Error | null>(null);
   const [joinError, setJoinError] = useState("");
+  const [missingSchedule, setMissingSchedule] = useState("");
   const [retry, setRetry] = useState(0);
+  const removeMissingClass = useCallback((id: string, message: string) => {
+    setClasses((items) => items?.filter((item) => item.id !== id));
+    setMissingSchedule(message);
+    setRetry((n) => n + 1);
+  }, []);
   useEffect(() => {
     function syncInvite() {
       setInvite(currentInvite());
@@ -661,7 +669,7 @@ function Classes({ user, quizzes }: { user: User; quizzes: Quiz[] }) {
       .then(({ classes }) => {
         if (controller.signal.aborted) return;
         setClasses(classes);
-        setSelected((id) => id || classes[0]?.id || "");
+        setSelected((id) => classes.some((item) => item.id === id) ? id : classes[0]?.id ?? "");
         setListError(null);
       })
       .catch((error) => {
@@ -761,6 +769,7 @@ function Classes({ user, quizzes }: { user: User; quizzes: Quiz[] }) {
         Loading your classes…
       </section>
     );
+  const activeId = classes.find((item) => item.id === selected)?.id ?? classes[0]?.id;
   return (
     <>
       <section className="panel pacing-selector">
@@ -768,8 +777,11 @@ function Classes({ user, quizzes }: { user: User; quizzes: Quiz[] }) {
           <label>
             My classes
             <select
-              value={selected}
-              onChange={(event) => setSelected(event.target.value)}
+              value={activeId}
+              onChange={(event) => {
+                setSelected(event.target.value);
+                setMissingSchedule("");
+              }}
             >
               {classes.map(({ id, name, owner }) => (
                 <option key={id} value={id}>
@@ -789,12 +801,14 @@ function Classes({ user, quizzes }: { user: User; quizzes: Quiz[] }) {
           <Plus size={16} /> New schedule
         </button>
       </section>
-      {selected && (
+      {missingSchedule && <p role="status">{missingSchedule}</p>}
+      {activeId && (
         <ScheduleView
-          key={selected}
+          key={activeId}
           user={user}
-          id={selected}
+          id={activeId}
           onSave={updateItem}
+          onNotFound={removeMissingClass}
           quizzes={quizzes}
         />
       )}

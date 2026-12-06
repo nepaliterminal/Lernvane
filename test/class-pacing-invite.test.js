@@ -79,6 +79,71 @@ test("a second invite opened in the same tab shows a new join prompt", async (t)
   }
 });
 
+test("a missing schedule disappears from My classes without reloading", async (t) => {
+  const vite = await createServer({
+    appType: "custom",
+    optimizeDeps: { noDiscovery: true, include: [] },
+    server: { middlewareMode: true, hmr: false, watch: null },
+  });
+  t.after(() => vite.close());
+  const { default: ClassPacing } = await vite.ssrLoadModule("/src/ClassPacing.tsx");
+  const { fetch: realFetch } = globalThis;
+  globalThis.location = new URL("https://study.example/?class-pacing=");
+  globalThis.window = Object.assign(new EventTarget(), { setInterval, clearInterval });
+  globalThis.document = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  let classes = [
+    { id: "first", name: "First synthetic class", owner: false },
+    { id: "second", name: "Second synthetic class", owner: false },
+  ];
+  globalThis.fetch = async (_url, { body }) => {
+    const { action, id } = JSON.parse(body);
+    if (action === "list") return Response.json({ classes });
+    assert.equal(action, "get");
+    const item = classes.find((classItem) => classItem.id === id);
+    if (item) return Response.json({
+      ...item, startDate: "2025-01-01", units: [], revision: 1, week: 0,
+    });
+    return id === "first"
+      ? Response.json({ error: "Class schedule not found." }, { status: 404 })
+      : new Response(null, { status: 404 });
+  };
+  t.after(() => {
+    delete globalThis.window;
+    delete globalThis.document;
+    delete globalThis.location;
+    globalThis.fetch = realFetch;
+  });
+  const user = { uid: "student", getIdToken: async () => "test-only-token" };
+  let page;
+  await renderer.act(async () => {
+    page = renderer.create(
+      React.createElement(ClassPacing, { user, quizzes: [], signIn() {}, authBusy: false }),
+    );
+  });
+  const options = () => page.root.findAllByType("option").map(({ props }) => props.value);
+  const refresh = () => renderer.act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  try {
+    assert.deepEqual(options(), ["first", "second"]);
+    assert.equal(page.root.findByType("select").props.value, "first");
+    classes = classes.slice(1);
+    await refresh();
+    assert.deepEqual(options(), ["second"]);
+    assert.equal(page.root.findByType("select").props.value, "second");
+    assert.ok(
+      page.root.findAllByType("h2").some((node) => node.children.includes("Second synthetic class")),
+    );
+    classes = [];
+    await refresh();
+    assert.deepEqual(options(), []);
+    assert.equal(page.root.findAllByType("select").length, 0);
+    assert.equal(page.root.findByProps({ role: "status" }).children.join(""), "Class schedule not found.");
+  } finally {
+    renderer.act(() => page.unmount());
+  }
+});
+
 test("owners can turn off an invite, issue a fresh link and remove a member", async (t) => {
   const vite = await createServer({
     appType: "custom",
