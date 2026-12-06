@@ -188,3 +188,40 @@ test('offline quiz questions carry concept topics and vary prompt framing', () =
   assert.ok(quiz.every((q) => typeof q.topic === 'string' && q.topic.length > 0));
   assert.ok(new Set(quiz.map((q) => q.question.split('?')[0])).size >= 2);
 });
+
+test('keeps distinct-concept questions that share a multi-fact sentence', () => {
+  const weather =
+    'Evaporation turns liquid water into vapor. ' +
+    'Rising humid air expands and cools to the dew point, producing droplets, and pavement increases runoff and reduces infiltration.';
+  const aiOutput = {
+    flashcards: [{ front: 'What is evaporation?', back: 'Liquid water turning into vapor' }],
+    quiz: [
+      {
+        question: 'What happens when rising humid air cools to the dew point?',
+        topic: 'Dew point',
+        choices: ['droplets', 'vapor'],
+        answerIndex: 0,
+        explanation: 'Rising humid air expands and cools to the dew point, producing droplets.',
+      },
+      {
+        question: 'What does pavement increase in the water cycle?',
+        topic: 'Runoff',
+        choices: ['runoff', 'infiltration'],
+        answerIndex: 0,
+        explanation: 'Pavement increases runoff and reduces infiltration.',
+      },
+      {
+        question: 'What turns liquid water into vapor?',
+        topic: 'Evaporation',
+        choices: ['Evaporation', 'infiltration'],
+        answerIndex: 0,
+        explanation: 'Evaporation turns liquid water into vapor.',
+      },
+    ],
+  };
+  const parsed = parseStudySet(JSON.stringify(aiOutput), 8, weather);
+  assert.deepEqual(
+    parsed.quiz.map((q) => q.topic),
+    ['Dew point', 'Runoff', 'Evaporation'],
+  );
+});

@@ -89,7 +89,7 @@ function dedupeQuiz(items, notes) {
     const topicKey = item.topic ? conceptKey(item.topic) : '';
     const sentenceIndex = matchedSentenceIndex(item, sentenceWordSets);
     const repeatsTopic = !!topicKey && seenTopics.has(topicKey);
-    const repeatsSentence = sentenceIndex >= 0 && seenSentences.has(sentenceIndex);
+    const repeatsSentence = !topicKey && sentenceIndex >= 0 && seenSentences.has(sentenceIndex);
     if (repeatsTopic || repeatsSentence) continue;
     if (topicKey) seenTopics.add(topicKey);
     if (sentenceIndex >= 0) seenSentences.add(sentenceIndex);
