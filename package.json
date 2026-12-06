@@ -7,6 +7,7 @@
     "prebuild": "node scripts/photo-assets.mjs",
     "start": "node scripts/public-config.mjs development && vite --host 0.0.0.0",
     "build": "node scripts/public-config.mjs production && vite build",
+    "db:check": "node scripts/check-deploy-schema.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "serve": "node server/serve.mjs",
     "check": "tsc --noEmit",
