@@ -207,32 +207,41 @@ export async function generateStudySet(notes, { limit, provider = 'offline', dif
 }
 
 export async function requestCramlyAI(body, token, fetcher = globalThis.fetch) {
-  const response = await fetcher('/api/ai', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: 'Bearer ' + token } : {}),
-    },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(45_000),
-  });
+  const signal = AbortSignal.timeout(45_000);
+  let response;
+  try {
+    response = await fetcher('/api/ai', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: 'Bearer ' + token } : {}),
+      },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch {
+    throw aiResponseError(signal.aborted ? 504 : 503);
+  }
+  const hostingId = response.status >= 500 ? response.headers?.get('x-vercel-id') : null;
   let data;
   try {
     data = await response.json();
   } catch {
     // The access gate and hosting/CDN failures may return text or HTML, not the
     // API's JSON envelope. Never mistake those for a malformed model answer.
-    throw aiResponseError(response.status);
+    throw aiResponseError(signal.aborted ? 504 : response.status, hostingId);
   }
   if (!response.ok) {
-    if (typeof data?.error === 'string' && data.error.trim()) throw new Error(data.error);
-    throw aiResponseError(response.status);
+    if (typeof data?.error === 'string' && data.error.trim()) {
+      throw aiError(data.error, response.status, data.requestId ?? hostingId);
+    }
+    throw aiResponseError(response.status, hostingId);
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw aiResponseError(response.status);
   return data;
 }
 
-function aiResponseError(status) {
+function aiResponseError(status, requestId) {
   const message = status === 401
     ? 'Your Lernvane sign-in expired or is missing. Reload this page to sign in again, then retry. Your saved study work stays on this device.'
     : status === 403
@@ -246,5 +255,11 @@ function aiResponseError(status) {
             : status >= 500
               ? `The Lernvane AI server could not complete this request (HTTP ${status}). Please retry; contact the site owner if it continues.`
               : 'Lernvane AI returned an unreadable response. Please retry; contact the site owner if it continues.';
-  return Object.assign(new Error(message), { status });
+  return aiError(message, status, requestId);
+}
+
+function aiError(message, status, requestId) {
+  const id = typeof requestId === 'string' && /^[a-z0-9:_-]{1,128}$/i.test(requestId)
+    ? requestId : null;
+  return Object.assign(new Error(id ? message + ' Request ID: ' + id : message), { status });
 }

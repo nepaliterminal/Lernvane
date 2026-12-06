@@ -2783,6 +2783,7 @@ function Studio() {
   const [message, setMessage] = useState("");
   const [hintMode, setHintMode] = useState(false);
   const [output, setOutput] = useState("");
+  const [writingError, setWritingError] = useState<{ tool: string; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [chat, setChat] = useState<{ role: string; text: string }[]>([]);
   const chatLog = useRef<HTMLDivElement>(null);
@@ -2824,6 +2825,7 @@ function Studio() {
     }
     setBusy(true);
     setOutput("");
+    setWritingError(null);
     try {
       if (tool === "practice") {
         await makeSet(note!.body, note!.subject, note!.title, true, note!.id);
@@ -2862,7 +2864,9 @@ function Studio() {
         }
       }
     } catch (e) {
-      notify((e as Error).message);
+      if (tool === "guide" || tool === "essay")
+        setWritingError({ tool, message: (e as Error).message });
+      else notify((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -3034,6 +3038,9 @@ function Studio() {
                 <div className="ai-output" aria-live="polite">
                   <AnswerMarkdown>{output}</AnswerMarkdown>
                 </div>
+              )}
+              {writingError?.tool === tool && (
+                <p className="notice small" role="alert">{writingError.message}</p>
               )}
               {busy && tool !== "tutor" && (
                 <TypingIndicator label="Lernvane is preparing your response" />

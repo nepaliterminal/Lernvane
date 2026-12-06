@@ -26,9 +26,9 @@ const tasks = {
   summary:
     "Summarize only the selected note into key ideas, definitions and takeaways. Do not add outside topics, discuss missing topics, or invent facts.",
   guide:
-    "Create a detailed study guide with objectives, key concepts, worked examples, retrieval questions and a revision checklist.",
+    "Create a concise Markdown study guide from the supplied notes. Include objectives, key concepts, one worked example, retrieval questions and a short revision checklist. Ground the guide in the notes and label any illustrative example.",
   essay:
-    "Review the essay for thesis, structure, evidence, clarity and grammar. Offer specific constructive revisions. Do not write the essay for the student or pretend your suggested grade is official.",
+    "Review the draft in STUDENT for thesis, structure, evidence, clarity and grammar. Give concise Markdown feedback with specific examples and up to three prioritized revisions. Do not write the essay for the student or pretend your suggested grade is official.",
 };
 
 export function tutoringPrompt(kind, context, message) {
