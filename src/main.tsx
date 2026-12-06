@@ -85,6 +85,7 @@ import { AI_LIMITS, aiBucket } from "../docs/ai-policy.js";
 import { requestCramlyAI } from "../docs/generator.js";
 import { AISettings, defaultSettings, priority, studyAI, textAI } from "./ai";
 import { studioRequest, type StudioTool } from "./studioAI";
+import StudioPrivacyNotice from "./StudioPrivacyNotice";
 import { FIREBASE_CONFIG } from "../docs/firebase-config.js";
 import { isPro, exportCSV } from "../docs/study-data.js";
 import { readStudyFile } from "./studyFile";
@@ -2931,13 +2932,15 @@ function Studio() {
                   ))}
                 </select>
               </label>
-              <p className="muted small">
-                {demo
-                  ? "Create a free account to use Lernvane AI tools."
-                  : settings.provider === "offline"
-                  ? "Turn on Lernvane AI in Settings to use this tool."
-                  : "Lernvane AI sends submitted notes and messages to an external AI service. Check AI answers against your sources."}
-              </p>
+              {!demo && settings.provider === "cloud" ? (
+                <StudioPrivacyNotice />
+              ) : (
+                <p className="muted small">
+                  {demo
+                    ? "Create a free account to use Lernvane AI tools."
+                    : "Turn on Lernvane AI in Settings to use this tool."}
+                </p>
+              )}
               {tool === "tutor" && (
                 <div className="chat-log" aria-live="polite" ref={chatLog}>
                   {!chat.length && !busy && (

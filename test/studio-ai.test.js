@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { handleAI } from "../server/ai.js";
 import { signToken } from "../server/security.js";
 import { studioRequest } from "../src/studioAI.ts";
+import StudioPrivacyNotice from "../src/StudioPrivacyNotice.ts";
 
 const env = {
   CRAMLY_ADMIN_PASSWORD: "isolated-studio-test-password",
@@ -13,6 +16,7 @@ const env = {
 };
 const note = "Pavement increases runoff and reduces infiltration.";
 const origin = "https://study.example";
+const accountId = "fixture-verified-account-id";
 
 async function providerPrompt(body, plan, bucket, limit) {
   const token = await signToken("site", {}, Date.now() + 60000, env);
@@ -27,11 +31,11 @@ async function providerPrompt(body, plan, bucket, limit) {
   });
   let prompt;
   const response = await handleAI(request, env, {
-    verify: async () => "student",
+    verify: async () => accountId,
     plan: async () => plan,
     usage: {
       reserve: async (account, actualBucket, actualLimit) => {
-        assert.equal(account, plan === "pro" ? "student" : "guest");
+        assert.equal(account, plan === "pro" ? accountId : "guest");
         assert.equal(actualBucket, bucket);
         assert.equal(actualLimit, limit);
         return { id: "reservation" };
@@ -39,6 +43,11 @@ async function providerPrompt(body, plan, bucket, limit) {
       settle: async () => {},
     },
     fetch: async (_url, init) => {
+      assert.deepEqual(Object.keys(init.headers).sort(), ["Authorization", "Content-Type"]);
+      assert.equal(init.headers.Authorization, "Bearer test-only-provider-key");
+      assert.deepEqual(Object.keys(JSON.parse(init.body)).sort(), ["max_tokens", "messages", "model"]);
+      assert.ok(!init.body.includes(accountId));
+      assert.doesNotMatch(init.body, /fixture-account-id|fictional@example\.test|Fictional Student/);
       prompt = JSON.parse(init.body).messages.at(-1).content;
       return Response.json({
         choices: [{ message: { content: "Fixture reply" } }],
@@ -48,6 +57,26 @@ async function providerPrompt(body, plan, bucket, limit) {
   assert.equal(response.status, 200);
   return prompt;
 }
+
+test("AI Studio explains external processing and warns against identifiable student data", () => {
+  const html = renderToStaticMarkup(createElement(StudioPrivacyNotice));
+  assert.match(html, /notes, messages.*text from imported files can leave Lernvane/);
+  assert.match(html, /href="https:\/\/freemodel\.in\/privacy">FreeModel/);
+  assert.match(html, /haven’t verified.*training, or honors deletion requests/);
+  assert.match(html, /names, email addresses, student IDs,.*identify you or another student/);
+});
+
+test("a signed-in AI Studio request does not forward structured identity fields", async () => {
+  const prompt = await providerPrompt({
+    kind: "summary",
+    context: note,
+    message: "",
+    userId: "fixture-account-id",
+    email: "fictional@example.test",
+    name: "Fictional Student",
+  }, "pro", "writing", 5);
+  assert.equal(prompt.split("\nNOTE:\n")[1], note);
+});
 
 test("a summary only sends the selected note, not an unrelated draft or tutor history", async () => {
   const draft = "Draft about photosynthesis";
