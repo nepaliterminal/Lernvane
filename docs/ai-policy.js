@@ -8,6 +8,7 @@ export function aiBucket(kind) {
   switch (kind) {
     case "quiz": return "quiz";
     case "tutor":
+    case "tutor-hint":
     case "teach-it-back":
     case "curriculum-coach": return "tutor";
     case "guide":

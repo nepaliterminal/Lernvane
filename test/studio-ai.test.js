@@ -1,0 +1,85 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { handleAI } from "../server/ai.js";
+import { signToken } from "../server/security.js";
+import { studioRequest } from "../src/studioAI.ts";
+
+const env = {
+  CRAMLY_ADMIN_PASSWORD: "isolated-studio-test-password",
+  CRAMLY_SESSION_SECRET: "isolated-studio-test-key-not-for-deployment",
+  CRAMLY_AI_API_KEY: "test-only-provider-key",
+  CRAMLY_DATABASE_URL: "test-only",
+  VITE_FIREBASE_PROJECT_ID: "test-project",
+};
+const note = "Pavement increases runoff and reduces infiltration.";
+const origin = "https://study.example";
+
+async function providerPrompt(body, plan, bucket, limit) {
+  const token = await signToken("site", {}, Date.now() + 60000, env);
+  const request = new Request(origin + "/api/ai", {
+    method: "POST",
+    headers: {
+      origin,
+      cookie: "cramly_site=" + token,
+      ...(plan === "pro" ? { authorization: "Bearer isolated-test-token" } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  let prompt;
+  const response = await handleAI(request, env, {
+    verify: async () => "student",
+    plan: async () => plan,
+    usage: {
+      reserve: async (account, actualBucket, actualLimit) => {
+        assert.equal(account, plan === "pro" ? "student" : "guest");
+        assert.equal(actualBucket, bucket);
+        assert.equal(actualLimit, limit);
+        return { id: "reservation" };
+      },
+      settle: async () => {},
+    },
+    fetch: async (_url, init) => {
+      prompt = JSON.parse(init.body).messages.at(-1).content;
+      return Response.json({
+        choices: [{ message: { content: "Fixture reply" } }],
+      });
+    },
+  });
+  assert.equal(response.status, 200);
+  return prompt;
+}
+
+test("a summary only sends the selected note, not an unrelated draft or tutor history", async () => {
+  const draft = "Draft about photosynthesis";
+  const chat = [{ role: "You", text: "What does the Calvin cycle use?" }];
+  const request = studioRequest("summary", note, draft, chat, true);
+  assert.deepEqual(request, { kind: "summary", context: note, message: "" });
+  const prompt = await providerPrompt({ ...request, message: draft }, "pro", "writing", 5);
+  assert.match(prompt, /Summarize only the selected note/);
+  assert.equal(prompt.split("\nNOTE:\n")[1], note);
+});
+
+test("Hint mode uses the tutor allowance and instructs the provider to withhold the answer", async () => {
+  const message = "Why does pavement increase runoff?";
+  const request = studioRequest("tutor", note, message, [], true);
+  assert.deepEqual(request, { kind: "tutor-hint", context: note, message });
+  const prompt = await providerPrompt(request, "free", "tutor", 10);
+  assert.match(prompt, /Hint mode is on/);
+  assert.match(prompt, /one brief, indirect cue, then ask exactly one guiding question and stop/);
+  assert.match(prompt, /Do not give the answer, the decisive reasoning/);
+  assert.match(prompt, /after the student attempts the same problem or explicitly asks you to reveal the answer/);
+  assert.ok(prompt.endsWith("\nSTUDENT:\n" + message));
+});
+
+test("regular tutor mode also handles a written hint request and keeps the latest attempt in context", async () => {
+  const message = "I think rough surfaces may slow water down. Can I have another hint?";
+  const chat = [{ role: "You", text: "Give me a hint about pavement and runoff." }];
+  const request = studioRequest("tutor", note.padEnd(60000, " "), message, chat, false);
+  assert.equal(request.kind, "tutor");
+  assert.equal(request.context.length, 60000);
+  assert.ok(request.context.endsWith(chat[0].text));
+  const prompt = await providerPrompt(request, "free", "tutor", 10);
+  assert.match(prompt, /Use hint mode when the student asks for a hint/);
+  assert.match(prompt, /If they ask for another hint, do not reveal the answer even after an attempt/);
+  assert.ok(prompt.endsWith("\nSTUDENT:\n" + message));
+});
