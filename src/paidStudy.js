@@ -1,5 +1,10 @@
 const prefix = (uid) => "cramly:paid-results:" + encodeURIComponent(uid) + ":";
 export const resultKey = (uid, id) => prefix(uid) + id;
+export const paidResultsEvent = "cramly:paid-results";
+
+export function paidResultsChanged() {
+  window.dispatchEvent(new Event(paidResultsEvent));
+}
 
 const active = new Set();
 const busyMessage =

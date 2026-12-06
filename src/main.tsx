@@ -2,6 +2,7 @@ import { demoBattle, demoState, demoWorkspaceKey, isDemoLink } from "./demo";
 import { demoEditsMaterial, demoReadOnlyMessage } from "./demoGuard";
 import { isTrialLink, recordTrialVisit } from "../docs/trial-link.js";
 import React, {
+  lazy,
   createContext,
   useCallback,
   useContext,
@@ -10,7 +11,6 @@ import React, {
   useState,
 } from "react";
 import { createRoot } from "react-dom/client";
-import AnswerMarkdown from "./AnswerMarkdown";
 import BrandMark from "./BrandMark";
 import { upsertReviewPacket, workspacePackets } from "./reviewPacket";
 import {
@@ -92,14 +92,9 @@ import { readStudyFile } from "./studyFile";
 import "./styles.css";
 import "./workspace-polish.css";
 import { FocusIllustration, StudyShortcuts } from "./StudyLaunchpad";
-import StudyLibrary from "./study-library/StudyLibrary";
-import CurriculumCoach from "./CurriculumCoach";
 import ClassPacing, { pacingParam } from "./ClassPacing";
-import { findStudyUnit, type StudyUnit } from "./study-library/units";
-import Admin from "./Admin";
-import ProDesk from "./ProDesk";
-import GradeOutlook from "./GradeOutlook";
-import MaxDesk, { MaxBackground } from "./MaxDesk";
+import type { StudyLibraryData } from "./study-library/StudyLibrary";
+import type { StudyUnit } from "./study-library/units";
 import { createToolExitGuard } from "./maxTools";
 import { plannerCalendar } from "./plannerCalendar";
 import ExamCountdowns from "./ExamCountdowns";
@@ -118,11 +113,10 @@ import CardMatch from "./CardMatch";
 import ReviewForecast from "./ReviewForecast";
 import QuizDebrief from "./QuizDebrief.tsx";
 import { resolveQuestionTopic, type MissedQuestion } from "./quizDebrief";
-import PhotoStudy from "./PhotoStudy";
-import GradedTestImport from "./GradedTestImport";
 import FocusReader from "./FocusReader";
 import FocusRoom from "./FocusRoom";
 import LazyMode from "./LazyMode";
+import LazyStudyTool, { LazyStudyToolQuizExit } from "./LazyStudyTool";
 import { blankSelection, addClozeCard } from "./clozeCard";
 import { securityRequest, lockWebsite } from "./security";
 import { reportActiveWeek } from "../docs/usage.js";
@@ -140,16 +134,41 @@ import {
   toggleTimer,
   withoutTimer,
 } from "./focus-timer.js";
-import Crams from "./Crams";
 import { useCrams } from "./useCrams";
 import QuizBonus from "./QuizBonus";
 import {
   clearPaidResults,
+  paidResultsChanged,
   whenPurchasesIdle,
 } from "./paidStudy.js";
-import PaidResults, {
-  paidResultsChanged,
-} from "./PaidResults";
+
+const Admin = lazy(() => import("./Admin"));
+const Markdown = lazy(() => import("./AnswerMarkdown"));
+const Crams = lazy(() => import("./Crams"));
+const CurriculumCoach = lazy(() => import("./CurriculumCoach"));
+const GradeOutlook = lazy(() => import("./GradeOutlook"));
+const GradedTestImport = lazy(() => import("./GradedTestImport"));
+const loadMaxDesk = () => import("./MaxDesk");
+const MaxDesk = lazy(loadMaxDesk);
+const MaxBackground = lazy(() =>
+  loadMaxDesk().then(({ MaxBackground }) => ({ default: MaxBackground })),
+);
+const PaidResults = lazy(() => import("./PaidResults"));
+const PhotoStudy = lazy(() => import("./PhotoStudy"));
+const ProDesk = lazy(() => import("./ProDesk"));
+const WithStudyUnits = lazy(() =>
+  import("./study-library/StudyLibrary").then(({ WithStudyUnits }) => ({
+    default: WithStudyUnits,
+  })),
+);
+
+function AnswerMarkdown({ children }: { children: string }) {
+  return (
+    <LazyStudyTool>
+      <Markdown>{children}</Markdown>
+    </LazyStudyTool>
+  );
+}
 
 type Field = {
   name: string;
@@ -1109,7 +1128,17 @@ function App() {
         }}
       />
     ),
-    "Study Library": <LibraryPage key={destination?.unitId ?? "catalog"} unit={findStudyUnit(destination?.unitId)} />,
+    "Study Library": (
+      <WithStudyUnits>
+        {(library) => (
+          <LibraryPage
+            key={destination?.unitId ?? "catalog"}
+            unitId={destination?.unitId}
+            library={library}
+          />
+        )}
+      </WithStudyUnits>
+    ),
     Subjects: <Subjects />,
     Notes: <Notes initialId={destination?.noteId ?? ""} />,
     Flashcards: <Flashcards />,
@@ -1226,9 +1255,13 @@ function App() {
       />
     ),
   };
-  return (
+  const workspaceView = (
     <Ctx.Provider key={key} value={ctx}>
-      {maxProps && <MaxBackground {...maxProps} />}
+      {maxProps && (
+        <LazyStudyTool fallback={null}>
+          <MaxBackground {...maxProps} />
+        </LazyStudyTool>
+      )}
       <a className="skip-link" href="#main">
         Skip to study workspace
       </a>
@@ -1574,7 +1607,9 @@ function App() {
                 </span>
               </div>
             )}
-            {page !== "Focus" && (views[page] || views.Overview)}
+            <LazyStudyTool key={page}>
+              {page !== "Focus" && (views[page] || views.Overview)}
+            </LazyStudyTool>
             <div hidden={page !== "Focus"}>
               <Focus key={key} />
             </div>
@@ -1628,6 +1663,11 @@ function App() {
       )}
       {spec && <FormDialog spec={spec} close={() => form(null)} />}
     </Ctx.Provider>
+  );
+  return (
+    <LazyStudyToolQuizExit.Provider value={quizExit}>
+      {workspaceView}
+    </LazyStudyToolQuizExit.Provider>
   );
 }
 function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
@@ -1765,35 +1805,21 @@ function Overview({
   const streakDays = wallet?.streak ?? streak(s.sessions);
   const progress = Math.min(100, (minutes / s.goal) * 100);
   const recent = recentNotes(s.notes);
-  const unit = findStudyUnit(s.libraryUnit);
   return (
     <>
       <LazyMode s={s} set={set} go={go} today={today()} />
-      <section className="library-resume" aria-label="Study Library">
-        <span className="library-resume-icon">
-          <BookOpen size={20} aria-hidden="true" />
-        </span>
-        <div>
-          <strong>
-            {unit
-              ? "A little more learning, right where you left off."
-              : "Your next discovery starts here."}
-          </strong>
-          <p>
-            {unit
-              ? `Grade ${unit.grade} · ${unit.subject} · ${unit.title}`
-              : "Explore the Study Library, one lesson at a time."}
-          </p>
-        </div>
-        <button
-          className="text-link"
-          onClick={() => go("Study Library", { subject: "all", unitId: unit?.id })}
-        >
-          {unit ? "Resume lesson" : "Browse lessons"}
-          <ArrowRight size={16} aria-hidden="true" />
-        </button>
-      </section>
-      {pro && <ProDesk state={s} open={openStep} />}
+      <LazyStudyTool>
+        {s.libraryUnit ? (
+          <WithStudyUnits>
+            {({ findStudyUnit }) => <LibraryResume unit={findStudyUnit(s.libraryUnit)} />}
+          </WithStudyUnits>
+        ) : <LibraryResume />}
+      </LazyStudyTool>
+      {pro && (
+        <LazyStudyTool>
+          <ProDesk state={s} open={openStep} />
+        </LazyStudyTool>
+      )}
       <MobileHome minutes={minutes} due={due} tasks={tasks} recent={recent} />
       <div className="overview-layout desktop-overview">
         <div className="overview-main">
@@ -2036,6 +2062,36 @@ function Overview({
         </div>
       </div>
     </>
+  );
+}
+
+function LibraryResume({ unit }: { unit?: StudyUnit }) {
+  const { go } = useApp();
+  return (
+    <section className="library-resume" aria-label="Study Library">
+      <span className="library-resume-icon">
+        <BookOpen size={20} aria-hidden="true" />
+      </span>
+      <div>
+        <strong>
+          {unit
+            ? "A little more learning, right where you left off."
+            : "Your next discovery starts here."}
+        </strong>
+        <p>
+          {unit
+            ? `Grade ${unit.grade} · ${unit.subject} · ${unit.title}`
+            : "Explore the Study Library, one lesson at a time."}
+        </p>
+      </div>
+      <button
+        className="text-link"
+        onClick={() => go("Study Library", { subject: "all", unitId: unit?.id })}
+      >
+        {unit ? "Resume lesson" : "Browse lessons"}
+        <ArrowRight size={16} aria-hidden="true" />
+      </button>
+    </section>
   );
 }
 function RecentNotes({ notes }: { notes: Note[] }) {
@@ -2678,11 +2734,13 @@ function Notes({ initialId }: { initialId: string }) {
               onChange={(e) => edit("title", e.target.value)}
             />
             {pro && (
-              <PhotoStudy
-                key={note.id}
-                provider={settings.provider === "offline" ? null : settingsLabel(settings)}
-                generate={(text) => makeSet(text, note.subject, note.title)}
-              />
+              <LazyStudyTool key={note.id}>
+                <PhotoStudy
+                  key={note.id}
+                  provider={settings.provider === "offline" ? null : settingsLabel(settings)}
+                  generate={(text) => makeSet(text, note.subject, note.title)}
+                />
+              </LazyStudyTool>
             )}
             <textarea
               ref={bodyEditor}
@@ -3671,7 +3729,11 @@ function Preferences({
 }
 
 createRoot(document.getElementById("root")!).render(
-  location.pathname.replace(/\/$/, "") === "/admin" ? <Admin /> : <App />,
+  location.pathname.replace(/\/$/, "") === "/admin" ? (
+    <LazyStudyTool>
+      <Admin />
+    </LazyStudyTool>
+  ) : <App />,
 );
 function Flashcards() {
   const { s, set, subject, pro, form, notify } = useApp();
@@ -3972,8 +4034,10 @@ function Flashcards() {
     </>
   );
 }
-function LibraryPage({ unit }: { unit?: StudyUnit }) {
+function LibraryPage({ unitId, library }: { unitId?: string; library: StudyLibraryData }) {
   const { s, set, go, quizExit } = useApp();
+  const { findStudyUnit, StudyLibrary } = library;
+  const unit = findStudyUnit(unitId);
   const [mode, setMode] = useState<"lesson" | "practice" | "follow-up" | "result">("lesson");
   const [result, setResult] = useState<{ correct: number; total: number; practiceAgain: boolean; completedPractice?: boolean }>();
   function open(id: string) {
@@ -5669,29 +5733,35 @@ function Insights() {
       >
         <ProGate title="Understand your learning, in detail">
           <div className="grade-list">
-            {attempts
-              .slice(-15)
-              .reverse()
-              .map((a) => {
-                const { title, subject } = attemptLabels(
-                  a,
-                  s.quizzes.find((q) => q.id === a.quiz)?.title,
-                  subjectName(s, a.subject),
-                  findStudyUnit(a.quiz),
-                );
-                return (
-                  <div className="grade-row" key={a.id}>
-                    <strong>{title}</strong>
-                    <span>
-                      {subject} · {dateLabel(a.date)}
-                    </span>
-                    <strong>
-                      {a.correct}/{a.total} ·{" "}
-                      {Math.round((a.correct / a.total) * 100)}%
-                    </strong>
-                  </div>
-                );
-              })}
+            {attempts.length > 0 && (
+              <LazyStudyTool>
+                <WithStudyUnits>
+                  {({ findStudyUnit }) => attempts
+                    .slice(-15)
+                    .reverse()
+                    .map((a) => {
+                      const { title, subject } = attemptLabels(
+                        a,
+                        s.quizzes.find((q) => q.id === a.quiz)?.title,
+                        subjectName(s, a.subject),
+                        findStudyUnit(a.quiz),
+                      );
+                      return (
+                        <div className="grade-row" key={a.id}>
+                          <strong>{title}</strong>
+                          <span>
+                            {subject} · {dateLabel(a.date)}
+                          </span>
+                          <strong>
+                            {a.correct}/{a.total} ·{" "}
+                            {Math.round((a.correct / a.total) * 100)}%
+                          </strong>
+                        </div>
+                      );
+                    })}
+                </WithStudyUnits>
+              </LazyStudyTool>
+            )}
           </div>
           {!attempts.length && (
             <p className="muted">Your quiz results will appear here.</p>

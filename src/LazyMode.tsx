@@ -1,4 +1,4 @@
-import React, { useId, useState } from "react";
+import React, { lazy, useId, useState } from "react";
 import {
   ArrowRight,
   CalendarDays,
@@ -8,11 +8,13 @@ import {
   Timer,
   X,
 } from "lucide-react";
-import HandsFreeStudy from "./HandsFreeStudy";
 import { idleTimer } from "./focus-timer.js";
+import LazyStudyTool from "./LazyStudyTool";
 import { LAZY_MINUTES, lazyPlan } from "./lazyMode";
 import type { State } from "./model";
 import "./lazy-mode.css";
+
+const HandsFreeStudy = lazy(() => import("./HandsFreeStudy"));
 
 type Destination = { subject: string; noteId?: string };
 
@@ -180,12 +182,14 @@ export default function LazyMode({
         ))}
 
       {plan && (mode === "listen" ? (
-        <HandsFreeStudy
-          key={JSON.stringify([plan.test.subject, plan.test.title, plan.test.date])}
-          plan={plan}
-          quizzes={s.quizzes}
-          mistakes={s.mistakes}
-        />
+        <LazyStudyTool fallback={<p className="small muted" role="status">Loading hands-free study…</p>}>
+          <HandsFreeStudy
+            key={JSON.stringify([plan.test.subject, plan.test.title, plan.test.date])}
+            plan={plan}
+            quizzes={s.quizzes}
+            mistakes={s.mistakes}
+          />
+        </LazyStudyTool>
       ) : (
         <button className="lazy-listen" onClick={() => setMode("listen")}>
           <Headphones size={16} aria-hidden="true" /> Hands-free study

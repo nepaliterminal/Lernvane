@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import AnswerMarkdown from "./AnswerMarkdown";
-import { markPaid, resultKey, savedResults } from "./paidStudy.js";
+import { markPaid, paidResultsChanged, paidResultsEvent, resultKey, savedResults } from "./paidStudy.js";
 import type { Quiz } from "./model";
 import type { useCrams } from "./useCrams";
 
@@ -8,10 +8,6 @@ export type PaidOutput =
   | { kind: "tutor"; question: string; reply: string }
   | { kind: "quiz"; quiz: Quiz };
 type Entry = { id: string; output: PaidOutput; paid: boolean; at: number };
-export function paidResultsChanged() {
-  window.dispatchEvent(new Event("cramly:paid-results"));
-}
-
 export default function PaidResults({
   uid,
   act,
@@ -27,10 +23,10 @@ export default function PaidResults({
     const load = () => setEntries(savedResults(localStorage, uid));
     load();
     window.addEventListener("storage", load);
-    window.addEventListener("cramly:paid-results", load);
+    window.addEventListener(paidResultsEvent, load);
     return () => {
       window.removeEventListener("storage", load);
-      window.removeEventListener("cramly:paid-results", load);
+      window.removeEventListener(paidResultsEvent, load);
     };
   }, [uid]);
   if (!entries.length) return null;

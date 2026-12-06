@@ -1,7 +1,7 @@
 import { signToken } from "../server/security.js";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import Stripe from "stripe";
 import { createTestHarness } from "wrangler";
@@ -48,6 +48,29 @@ test("Workers routes real assets through the gate and preserves signed webhook b
   const demoWorkspace = await send(demoPath, { headers: { cookie: demoCookie } });
   assert.equal(demoWorkspace.status, 200);
   assert.equal(demoWorkspace.headers.get("x-robots-tag"), "noindex");
+  await t.test("the demo eagerly ships Quiz Battle but not the deferred workspace features", async () => {
+    const html = await demoWorkspace.text();
+    const eagerScripts = [...html.matchAll(/(?:src|href)="(\/workspace\/assets\/[^"]+\.js)"/g)]
+      .map(([, path]) => path);
+    assert.ok(eagerScripts.length);
+    const demoHeaders = { cookie: demoCookie };
+    const eagerCode = await Promise.all(eagerScripts.map(async (path) => {
+      const response = await send(path, { headers: demoHeaders });
+      assert.equal(response.status, 200, path);
+      return response.text();
+    }));
+    assert.ok(eagerCode.some((code) => code.includes("Start demo race")));
+    const builtAssets = await readdir("docs/workspace/assets");
+    for (const feature of ["Admin", "CurriculumCoach", "HandsFreeStudy", "MaxDesk", "StudyLibrary"]) {
+      const file = builtAssets.find((name) => name.startsWith(feature + "-") && name.endsWith(".js"));
+      assert.ok(file, feature);
+      const path = "/workspace/assets/" + file;
+      assert.ok(!eagerScripts.includes(path), feature);
+      const response = await send(path, { headers: demoHeaders });
+      assert.equal(response.status, 200, path);
+      await response.arrayBuffer();
+    }
+  });
   const previewEntry = await send("/preview");
   assert.equal(previewEntry.status, 200);
   assert.equal(previewEntry.headers.get("x-robots-tag"), "noindex");
