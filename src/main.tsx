@@ -3,7 +3,6 @@ import { demoEditsMaterial, demoReadOnlyMessage } from "./demoGuard";
 import { isTrialLink, recordTrialVisit } from "../docs/trial-link.js";
 import React, {
   lazy,
-  Suspense,
   createContext,
   useCallback,
   useContext,
@@ -117,6 +116,7 @@ import { resolveQuestionTopic, type MissedQuestion } from "./quizDebrief";
 import FocusReader from "./FocusReader";
 import FocusRoom from "./FocusRoom";
 import LazyMode from "./LazyMode";
+import LazyStudyTool from "./LazyStudyTool";
 import { blankSelection, addClozeCard } from "./clozeCard";
 import { securityRequest, lockWebsite } from "./security";
 import { reportActiveWeek } from "../docs/usage.js";
@@ -162,15 +162,11 @@ const WithStudyUnits = lazy(() =>
   })),
 );
 
-function LoadingStudyTool() {
-  return <p className="muted" role="status">Loading study tool…</p>;
-}
-
 function AnswerMarkdown({ children }: { children: string }) {
   return (
-    <Suspense fallback={<LoadingStudyTool />}>
+    <LazyStudyTool>
       <Markdown>{children}</Markdown>
-    </Suspense>
+    </LazyStudyTool>
   );
 }
 
@@ -1262,9 +1258,9 @@ function App() {
   return (
     <Ctx.Provider key={key} value={ctx}>
       {maxProps && (
-        <Suspense fallback={null}>
+        <LazyStudyTool fallback={null}>
           <MaxBackground {...maxProps} />
-        </Suspense>
+        </LazyStudyTool>
       )}
       <a className="skip-link" href="#main">
         Skip to study workspace
@@ -1611,9 +1607,9 @@ function App() {
                 </span>
               </div>
             )}
-            <Suspense fallback={<LoadingStudyTool />}>
+            <LazyStudyTool key={page}>
               {page !== "Focus" && (views[page] || views.Overview)}
-            </Suspense>
+            </LazyStudyTool>
             <div hidden={page !== "Focus"}>
               <Focus key={key} />
             </div>
@@ -1807,17 +1803,17 @@ function Overview({
   return (
     <>
       <LazyMode s={s} set={set} go={go} today={today()} />
-      <Suspense fallback={<LoadingStudyTool />}>
+      <LazyStudyTool>
         {s.libraryUnit ? (
           <WithStudyUnits>
             {({ findStudyUnit }) => <LibraryResume unit={findStudyUnit(s.libraryUnit)} />}
           </WithStudyUnits>
         ) : <LibraryResume />}
-      </Suspense>
+      </LazyStudyTool>
       {pro && (
-        <Suspense fallback={<LoadingStudyTool />}>
+        <LazyStudyTool>
           <ProDesk state={s} open={openStep} />
-        </Suspense>
+        </LazyStudyTool>
       )}
       <MobileHome minutes={minutes} due={due} tasks={tasks} recent={recent} />
       <div className="overview-layout desktop-overview">
@@ -2733,13 +2729,13 @@ function Notes({ initialId }: { initialId: string }) {
               onChange={(e) => edit("title", e.target.value)}
             />
             {pro && (
-              <Suspense fallback={<LoadingStudyTool />}>
+              <LazyStudyTool key={note.id}>
                 <PhotoStudy
                   key={note.id}
                   provider={settings.provider === "offline" ? null : settingsLabel(settings)}
                   generate={(text) => makeSet(text, note.subject, note.title)}
                 />
-              </Suspense>
+              </LazyStudyTool>
             )}
             <textarea
               ref={bodyEditor}
@@ -3729,9 +3725,9 @@ function Preferences({
 
 createRoot(document.getElementById("root")!).render(
   location.pathname.replace(/\/$/, "") === "/admin" ? (
-    <Suspense fallback={<LoadingStudyTool />}>
+    <LazyStudyTool>
       <Admin />
-    </Suspense>
+    </LazyStudyTool>
   ) : <App />,
 );
 function Flashcards() {
@@ -5733,7 +5729,7 @@ function Insights() {
         <ProGate title="Understand your learning, in detail">
           <div className="grade-list">
             {attempts.length > 0 && (
-              <Suspense fallback={<LoadingStudyTool />}>
+              <LazyStudyTool>
                 <WithStudyUnits>
                   {({ findStudyUnit }) => attempts
                     .slice(-15)
@@ -5759,7 +5755,7 @@ function Insights() {
                       );
                     })}
                 </WithStudyUnits>
-              </Suspense>
+              </LazyStudyTool>
             )}
           </div>
           {!attempts.length && (
