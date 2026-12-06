@@ -6,6 +6,7 @@ import {
   reviewPlan,
   topicBreakdown,
 } from "../src/quizDebrief.ts";
+import { quizOutcome } from "../src/quizOutcome.ts";
 
 test("topic breakdown counts the submitted attempt and prioritizes most misses", () => {
   const answers = [
@@ -209,4 +210,26 @@ test("targeted next question preserves order for positional choices like All of 
   assert.ok(focus);
   assert.deepEqual(focus.nextQuestion.options, options);
   assert.equal(focus.nextQuestion.answerIndex, 3);
+});
+
+test("quizOutcome preserves the lesson topic for Study Library practice", () => {
+  const lesson = { title: "Adding unlike fractions", subject: "Math" };
+  const quiz = {
+    id: "lib-1",
+    title: lesson.title,
+    subject: "",
+    questions: [
+      {
+        id: "q1",
+        prompt: "What is 1/3 + 1/6?",
+        options: ["1/2", "2/9", "1/3"],
+        answer: 0,
+        explanation: "Rewrite 1/3 as 2/6, then add 1/6 to get 3/6 = 1/2.",
+        topic: lesson.title,
+      },
+    ],
+  };
+  const { attempt, missed } = quizOutcome(quiz, [1], lesson);
+  assert.equal(attempt.topics[0].topic, lesson.title);
+  assert.equal(missed[0].topic, lesson.title);
 });

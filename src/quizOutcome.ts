@@ -25,6 +25,18 @@ export function quizOutcome(
           },
         ],
   );
+  const topicFor = (q: Quiz["questions"][number]) =>
+    libraryLesson
+      ? q.topic
+      : resolveQuestionTopic(
+          {
+            topic: q.topic,
+            prompt: q.prompt,
+            answer: q.options[q.answer],
+            explanation: q.explanation,
+          },
+          quiz.title,
+        );
   const attempt: Attempt = {
     id: uid(),
     quiz: quiz.id,
@@ -33,15 +45,7 @@ export function quizOutcome(
     correct: right,
     total: quiz.questions.length,
     topics: quiz.questions.map((q, i) => ({
-      topic: resolveQuestionTopic(
-        {
-          topic: q.topic,
-          prompt: q.prompt,
-          answer: q.options[q.answer],
-          explanation: q.explanation,
-        },
-        quiz.title,
-      ),
+      topic: topicFor(q),
       correct: q.answer === answers[i],
     })),
     ...(libraryLesson && {
@@ -57,15 +61,7 @@ export function quizOutcome(
       : [
           {
             id: q.id,
-            topic: resolveQuestionTopic(
-              {
-                topic: q.topic,
-                prompt: q.prompt,
-                answer: q.options[q.answer],
-                explanation: q.explanation,
-              },
-              quiz.title,
-            ),
+            topic: topicFor(q),
             prompt: q.prompt,
             options: q.options,
             answerIndex: q.answer,
