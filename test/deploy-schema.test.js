@@ -57,12 +57,15 @@ test(
     const connectionString = process.env.CRAMLY_TEST_DATABASE_URL;
     const admin = new pg.Pool({ connectionString });
     const schema = "deploy_test_" + randomUUID().replaceAll("-", "");
+    const earlierSchema = schema + "_earlier";
     const url = new URL(connectionString);
     url.searchParams.set("options", "-c search_path=" + schema);
     const db = new pg.Pool({ connectionString: url.href });
     t.after(async () => {
       await db.end();
-      await admin.query("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+      await admin.query(
+        `DROP SCHEMA IF EXISTS ${schema}, ${earlierSchema} CASCADE`,
+      );
       await admin.end();
     });
     await admin.query("CREATE SCHEMA " + schema);
@@ -106,5 +109,25 @@ test(
     const migrated = run(url.href, { vercelEnv: "production" });
     assert.equal(migrated.status, 0, migrated.stderr);
     assert.match(migrated.stdout, /Database schema check passed/);
+
+    await admin.query(`CREATE SCHEMA ${earlierSchema}`);
+    url.searchParams.set(
+      "options",
+      `-c search_path=${earlierSchema},${schema}`,
+    );
+    const later = run(url.href, { strict: "1" });
+    assert.equal(later.status, 0, later.stderr);
+    assert.match(later.stdout, /Database schema check passed/);
+
+    await admin.query(
+      `CREATE TABLE ${earlierSchema}.class_pacing (invite text NOT NULL)`,
+    );
+    const shadowed = run(url.href, { strict: "1" });
+    assert.equal(shadowed.status, 1, shadowed.stderr);
+    assert.match(shadowed.stderr, /class_pacing\.invite must be nullable/);
+    assert.match(
+      shadowed.stderr,
+      /Missing column class_pacing\.invite_expires_at/,
+    );
   },
 );

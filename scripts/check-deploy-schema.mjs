@@ -40,12 +40,17 @@ async function requirements() {
 export async function schemaProblems(db) {
   const required = await requirements();
   const { rows } = await db.query(
-    `SELECT t.table_name, c.column_name, c.is_nullable
-     FROM information_schema.tables t
+    `WITH resolved AS (
+       SELECT DISTINCT ON (table_name) table_catalog, table_schema, table_name, table_type
+       FROM information_schema.tables
+       WHERE table_schema::name = ANY(current_schemas(false))
+         AND table_name = ANY($1::text[])
+       ORDER BY table_name, array_position(current_schemas(false), table_schema::name)
+     )
+     SELECT t.table_name, c.column_name, c.is_nullable
+     FROM resolved t
      LEFT JOIN information_schema.columns c USING (table_catalog, table_schema, table_name)
-     WHERE t.table_schema = current_schema()
-       AND t.table_type = 'BASE TABLE'
-       AND t.table_name = ANY($1::text[])`,
+     WHERE t.table_type = 'BASE TABLE'`,
     [[...required.keys()]],
   );
   const actual = new Map();
