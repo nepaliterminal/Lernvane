@@ -10,21 +10,45 @@ import { schemaProblems } from "../scripts/check-deploy-schema.mjs";
 const script = fileURLToPath(
   new URL("../scripts/check-deploy-schema.mjs", import.meta.url),
 );
-const run = (connectionString) =>
+const run = (connectionString, { vercelEnv, strict } = {}) =>
   spawnSync(process.execPath, [script], {
-    env: { ...process.env, CRAMLY_DATABASE_URL: connectionString },
+    env: {
+      ...process.env,
+      CRAMLY_DATABASE_URL: connectionString,
+      VERCEL_ENV: vercelEnv,
+      DB_CHECK_STRICT: strict,
+    },
     encoding: "utf8",
     timeout: 15_000,
   });
 
-test("the deploy preflight fails with an actionable message without a database URL", () => {
-  const result = run("");
-  assert.equal(result.status, 1, result.stderr);
-  assert.match(
-    result.stderr,
-    /set CRAMLY_DATABASE_URL in the build environment/,
-  );
-});
+for (const [name, options, exitCode, prefix] of [
+  ["local", {}, 0, /^WARNING:/],
+  ["preview", { vercelEnv: "preview" }, 0, /^WARNING:/],
+  [
+    "production",
+    { vercelEnv: "production" },
+    1,
+    /^Database schema check failed:/,
+  ],
+  ["strict opt-in", { strict: "1" }, 1, /^Database schema check failed:/],
+]) {
+  test(`the ${name} preflight reports missing URLs and unreachable databases`, () => {
+    for (const [url, diagnostic] of [
+      ["", /set CRAMLY_DATABASE_URL in the build environment/i],
+      [
+        "postgres://postgres@localhost/postgres?host=%2Fdev%2Fnull",
+        /verify database connectivity/i,
+      ],
+    ]) {
+      const result = run(url, options);
+      assert.ifError(result.error);
+      assert.equal(result.status, exitCode, result.stderr);
+      assert.match(result.stderr, prefix);
+      assert.match(result.stderr, diagnostic);
+    }
+  });
+}
 
 test(
   "the deploy preflight rejects legacy invite columns and missing rate limits, then passes after both migrations",
@@ -54,15 +78,20 @@ test(
     const inviteMigration = pacing.indexOf("ALTER TABLE class_pacing");
     assert.ok(inviteMigration > 0);
     await db.query(pacing.slice(0, inviteMigration));
-    const legacy = run(url.href);
+    const legacy = run(url.href, { strict: "1" });
     assert.equal(legacy.status, 1, legacy.stderr);
+    const preview = run(url.href, { vercelEnv: "preview" });
+    assert.equal(preview.status, 0, preview.stderr);
+    assert.match(preview.stderr, /^WARNING:/);
     for (const issue of [
       "class_pacing.invite must be nullable",
       "Missing column class_pacing.invite_expires_at",
       "Missing column class_pacing_members.member_id",
       "Missing table cramly_rate_limits",
-    ])
+    ]) {
       assert.ok(legacy.stderr.includes(issue), legacy.stderr);
+      assert.ok(preview.stderr.includes(issue), preview.stderr);
+    }
 
     await db.query(pacing);
     assert.deepEqual(await schemaProblems(db), [
@@ -74,7 +103,7 @@ test(
         "utf8",
       ),
     );
-    const migrated = run(url.href);
+    const migrated = run(url.href, { vercelEnv: "production" });
     assert.equal(migrated.status, 0, migrated.stderr);
     assert.match(migrated.stdout, /Database schema check passed/);
   },

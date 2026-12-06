@@ -74,12 +74,22 @@ export async function schemaProblems(db) {
 }
 
 async function main() {
+  const strict =
+    process.env.VERCEL_ENV === "production" ||
+    process.env.DB_CHECK_STRICT === "1";
+  function report(...messages) {
+    const log = strict ? console.error : console.warn;
+    log(
+      strict
+        ? "Database schema check failed:"
+        : "WARNING: Database schema check did not pass:",
+    );
+    for (const message of messages) log(`- ${message}`);
+    return strict ? 1 : 0;
+  }
   const connectionString = process.env.CRAMLY_DATABASE_URL;
   if (!connectionString?.trim()) {
-    console.error(
-      "Database schema check failed: set CRAMLY_DATABASE_URL in the build environment.",
-    );
-    return 1;
+    return report("Set CRAMLY_DATABASE_URL in the build environment.");
   }
   let db;
   try {
@@ -90,20 +100,15 @@ async function main() {
       max: 1,
     });
     const problems = await schemaProblems(db);
-    if (problems.length) {
-      console.error("Database schema check failed:");
-      for (const problem of problems) console.error(`- ${problem}`);
-      return 1;
-    }
+    if (problems.length) return report(...problems);
     console.log(
       "Database schema check passed (Class Pacing invites and shared rate limits).",
     );
     return 0;
   } catch {
-    console.error(
-      "Database schema check could not run. Verify database connectivity and that the migration files are present.",
+    return report(
+      "Could not check the database. Verify database connectivity and that the migration files are present.",
     );
-    return 1;
   } finally {
     await db?.end();
   }
