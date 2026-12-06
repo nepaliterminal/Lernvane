@@ -187,3 +187,8 @@ test('skips cloze cards that would leave no clue, such as a one-word heading', (
   assert.ok(flashcards.length);
   assert.ok(flashcards.every(({ front }) => /\p{L}/u.test(front.replaceAll('___', ''))));
 });
+
+test('keeps cloze cards whose only clue is a number', () => {
+  const { flashcards } = generateOffline('Carbon = 6', 20, () => 0.5);
+  assert.deepEqual(flashcards, [{ front: '___ = 6', back: 'Carbon' }]);
+});

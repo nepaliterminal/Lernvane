@@ -155,7 +155,7 @@ export function generateOffline(notes, limit, random = Math.random) {
       const masked = sentence
         .split(new RegExp('(?<![\\p{L}\\p{M}])' + pattern + '(?![\\p{L}\\p{M}])', 'iu'))
         .join('___');
-      if (/\p{L}/u.test(masked.replaceAll('___', ''))) clozes.push({ term, front: masked, back: term });
+      if (/[\p{L}\p{N}]/u.test(masked.replaceAll('___', ''))) clozes.push({ term, front: masked, back: term });
     }
   }
   const seen = new Set();
