@@ -158,3 +158,33 @@ test("targeted next question uses a sibling concept question when available and 
   assert.ok(withSibling);
   assert.equal(withSibling.nextQuestion.prompt, sibling.prompt);
 });
+
+test("buildDebriefFocus handles restored questions with omitted explanations", () => {
+  const missed = [
+    {
+      id: "q1",
+      topic: "Chlorophyll",
+      prompt: "What does chlorophyll absorb?",
+      options: ["Light energy", "Carbon dioxide"],
+      answerIndex: 0,
+      chosenIndex: 1,
+      explanation: undefined,
+    },
+  ];
+  const sibling = {
+    id: "q2",
+    topic: "Chlorophyll",
+    prompt: "Which pigment absorbs light energy?",
+    options: ["Chlorophyll", "Thylakoids"],
+    answer: 0,
+    explanation: undefined,
+  };
+  const focus = buildDebriefFocus(missed, "Photosynthesis");
+  assert.ok(focus);
+  assert.equal(focus.nextQuestion.explanation, "");
+  assert.match(focus.takeaway, /Light energy/);
+
+  const withSibling = buildDebriefFocus(missed, "Photosynthesis", [sibling]);
+  assert.ok(withSibling);
+  assert.equal(withSibling.nextQuestion.explanation, "");
+});

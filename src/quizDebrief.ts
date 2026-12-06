@@ -7,7 +7,7 @@ export type MissedQuestion = {
   options: string[];
   answerIndex: number;
   chosenIndex: number | null;
-  explanation: string;
+  explanation?: string;
 };
 
 export type TargetedQuestion = {
@@ -170,7 +170,7 @@ function buildTargetedQuestion(
       options: rotated.options,
       answerIndex: rotated.answerIndex,
       answer: sibling.options[sibling.answer],
-      explanation: sibling.explanation.trim(),
+      explanation: (sibling.explanation ?? "").trim(),
     };
   }
 
@@ -192,7 +192,7 @@ function buildTargetedQuestion(
     options: rotated.options,
     answerIndex: rotated.answerIndex,
     answer,
-    explanation: lead.explanation.trim(),
+    explanation: (lead.explanation ?? "").trim(),
   };
 }
 
@@ -231,7 +231,7 @@ export function buildDebriefFocus(
       ? lead.options[lead.chosenIndex]
       : undefined;
   const takeaway =
-    lead.explanation.trim() || `Review why "${answer}" answers this question.`;
+    (lead.explanation ?? "").trim() || `Review why "${answer}" answers this question.`;
 
   return {
     concept: top.concept,
