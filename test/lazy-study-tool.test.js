@@ -10,9 +10,10 @@ test("a rejected lazy tool leaves the workspace mounted and offers a reload", as
     server: { middlewareMode: true, hmr: false, watch: null },
   });
   t.after(() => vite.close());
-  const { default: LazyStudyTool } = await vite.ssrLoadModule(
-    "/src/LazyStudyTool.tsx",
-  );
+  const { default: LazyStudyTool, LazyStudyToolQuizExit } =
+    await vite.ssrLoadModule("/src/LazyStudyTool.tsx");
+  const { createQuizExitGuard } = await vite.ssrLoadModule("/src/quizExit.ts");
+  const quizExit = createQuizExitGuard();
   let reject;
   const Unavailable = React.lazy(
     () => new Promise((_, rejectLoad) => (reject = rejectLoad)),
@@ -20,14 +21,19 @@ test("a rejected lazy tool leaves the workspace mounted and offers a reload", as
   const element = React.createElement;
   const layout = (page, view) =>
     element(
-      "main",
-      null,
-      element("nav", null, "Workspace navigation"),
-      element(LazyStudyTool, { key: page }, view),
+      LazyStudyToolQuizExit.Provider,
+      { value: quizExit },
+      element(
+        "main",
+        null,
+        element("nav", null, "Workspace navigation"),
+        element(LazyStudyTool, { key: page }, view),
+      ),
     );
   const reload = t.mock.fn();
+  const confirm = t.mock.fn(() => false);
   const previousWindow = globalThis.window;
-  globalThis.window = { location: { reload } };
+  globalThis.window = { location: { reload }, confirm };
   t.after(() => {
     if (previousWindow === undefined) delete globalThis.window;
     else globalThis.window = previousWindow;
@@ -63,6 +69,22 @@ test("a rejected lazy tool leaves the workspace mounted and offers a reload", as
   assert.equal(button.children[0], "Reload page");
   button.props.onClick();
   assert.equal(reload.mock.callCount(), 1);
+  assert.equal(confirm.mock.callCount(), 0);
+
+  const release = quizExit.protect();
+  button.props.onClick();
+  assert.equal(confirm.mock.callCount(), 1);
+  assert.deepEqual(confirm.mock.calls[0].arguments, [
+    "Leave this quiz? Your answers will not be saved.",
+  ]);
+  assert.equal(reload.mock.callCount(), 1);
+  assert.equal(app.root.findByType("nav"), nav);
+
+  confirm.mock.mockImplementationOnce(() => true);
+  button.props.onClick();
+  assert.equal(confirm.mock.callCount(), 2);
+  assert.equal(reload.mock.callCount(), 2);
+  release();
 
   renderer.act(() =>
     app.update(layout("Overview", element("h1", null, "Overview"))),

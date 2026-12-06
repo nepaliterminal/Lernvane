@@ -1,11 +1,24 @@
-import { Component, Suspense, type ReactNode } from "react";
+import {
+  Component,
+  createContext,
+  Suspense,
+  type ContextType,
+  type ReactNode,
+} from "react";
+import type { createQuizExitGuard } from "./quizExit";
 
 type Props = { children: ReactNode; fallback?: ReactNode };
+
+export const LazyStudyToolQuizExit = createContext<ReturnType<
+  typeof createQuizExitGuard
+> | null>(null);
 
 export default class LazyStudyTool extends Component<
   Props,
   { failed: boolean }
 > {
+  static contextType = LazyStudyToolQuizExit;
+  declare context: ContextType<typeof LazyStudyToolQuizExit>;
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -17,7 +30,13 @@ export default class LazyStudyTool extends Component<
       return (
         <div className="notice" role="alert">
           <p>Couldn’t load this study tool.</p>
-          <button onClick={() => window.location.reload()}>Reload page</button>
+          <button
+            onClick={() => {
+              if (this.context?.canLeave() !== false) window.location.reload();
+            }}
+          >
+            Reload page
+          </button>
         </div>
       );
     }

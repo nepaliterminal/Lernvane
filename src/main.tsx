@@ -116,7 +116,7 @@ import { resolveQuestionTopic, type MissedQuestion } from "./quizDebrief";
 import FocusReader from "./FocusReader";
 import FocusRoom from "./FocusRoom";
 import LazyMode from "./LazyMode";
-import LazyStudyTool from "./LazyStudyTool";
+import LazyStudyTool, { LazyStudyToolQuizExit } from "./LazyStudyTool";
 import { blankSelection, addClozeCard } from "./clozeCard";
 import { securityRequest, lockWebsite } from "./security";
 import { reportActiveWeek } from "../docs/usage.js";
@@ -1255,7 +1255,7 @@ function App() {
       />
     ),
   };
-  return (
+  const workspaceView = (
     <Ctx.Provider key={key} value={ctx}>
       {maxProps && (
         <LazyStudyTool fallback={null}>
@@ -1663,6 +1663,11 @@ function App() {
       )}
       {spec && <FormDialog spec={spec} close={() => form(null)} />}
     </Ctx.Provider>
+  );
+  return (
+    <LazyStudyToolQuizExit.Provider value={quizExit}>
+      {workspaceView}
+    </LazyStudyToolQuizExit.Provider>
   );
 }
 function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
