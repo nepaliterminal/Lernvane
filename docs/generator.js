@@ -115,12 +115,13 @@ function clozeTerms(sentence, repeated) {
   for (const run of contentRuns(sentence)) {
     const phrase = (i) => run[i + 1] && (repeated.has((run[i].word + ' ' + run[i + 1].word).toLowerCase()) ||
       (/^\p{Lu}/u.test(run[i].word) && !run[i].first));
+    let start = 0;
     for (let i = 0; i < run.length; i++) {
       // Overlapping phrases ("absorb carbon dioxide") keep the rightmost, the head noun compound.
       if (phrase(i) && !phrase(i + 1)) {
         terms.push(run[i].word + ' ' + run[i + 1].word);
-        i++;
-      } else if (i === 0) terms.push(run[i].word);
+        start = ++i + 1;
+      } else if (i === start) terms.push(run[i].word);
     }
   }
   return terms;

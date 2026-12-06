@@ -175,3 +175,9 @@ test('does not join lowercase prose onto an unpunctuated Markdown heading', () =
   assert.ok(flashcards.some(({ front, back }) => front === 'What is Photosynthesis?' && back === 'overview'));
   assert.ok(flashcards.some(({ front }) => front === '___ convert sunlight into sugar.'));
 });
+
+test('still makes a card for the word after a multiword answer', () => {
+  const { flashcards } = generateOffline('Neural networks classify images. Neural networks detect objects.', 20, () => 0.5);
+  const answers = flashcards.map(({ back }) => back);
+  for (const answer of ['Neural networks', 'classify', 'detect']) assert.ok(answers.includes(answer), answer);
+});
