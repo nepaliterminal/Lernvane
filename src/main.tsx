@@ -2747,7 +2747,7 @@ function Studio() {
         await makeSet(note!.body, note!.subject, note!.title, true);
       } else {
         const request = studioRequest(
-          tool, note?.body || "", message, chat, hintMode,
+          tool, note?.body || "", message, chat, hintMode, pro ? weak : [],
         );
         const answer = await runAI(
           request.kind, request.context, request.message,

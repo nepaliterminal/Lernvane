@@ -52,11 +52,21 @@ async function providerPrompt(body, plan, bucket, limit) {
 test("a summary only sends the selected note, not an unrelated draft or tutor history", async () => {
   const draft = "Draft about photosynthesis";
   const chat = [{ role: "You", text: "What does the Calvin cycle use?" }];
-  const request = studioRequest("summary", note, draft, chat, true);
+  const request = studioRequest("summary", note, draft, chat, true, ["Calvin cycle"]);
   assert.deepEqual(request, { kind: "summary", context: note, message: "" });
   const prompt = await providerPrompt({ ...request, message: draft }, "pro", "writing", 5);
   assert.match(prompt, /Summarize only the selected note/);
   assert.equal(prompt.split("\nNOTE:\n")[1], note);
+});
+
+test("Pro tutoring preserves weak-topic personalization in both tutor modes", async () => {
+  for (const hintMode of [false, true]) {
+    const request = studioRequest(
+      "tutor", note, "What should I review?", [], hintMode, ["Infiltration"],
+    );
+    const prompt = await providerPrompt(request, "pro", "tutor", 30);
+    assert.match(prompt, /Student weak topics: Infiltration/);
+  }
 });
 
 test("Hint mode uses the tutor allowance and instructs the provider to withhold the answer", async () => {
