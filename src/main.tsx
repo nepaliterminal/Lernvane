@@ -4092,7 +4092,22 @@ function Quizzes() {
     });
   }
   function start(quiz: Quiz, exam = false, minutes = 10) {
-    const rates = mastery(s.attempts);
+    const norm = (t: string) => t.trim().toLowerCase();
+    const rateForTopic = (topic: string) => {
+      const target = norm(topic);
+      if (!target) return null;
+      let right = 0;
+      let total = 0;
+      for (const a of s.attempts) {
+        for (const t of a.topics) {
+          if (norm(t.topic) === target) {
+            total++;
+            if (t.correct) right++;
+          }
+        }
+      }
+      return total ? Math.round((right / total) * 100) : null;
+    };
     const rateFor = (q: Question) => {
       const resolved = resolveQuestionTopic(
         {
@@ -4103,11 +4118,7 @@ function Quizzes() {
         },
         quiz.title,
       );
-      return (
-        rates.find((t) => t.topic === resolved)?.value ??
-        rates.find((t) => t.topic === q.topic)?.value ??
-        50
-      );
+      return rateForTopic(resolved) ?? rateForTopic(q.topic) ?? 50;
     };
     const questions =
       adaptive && pro
