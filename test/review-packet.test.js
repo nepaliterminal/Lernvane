@@ -192,6 +192,7 @@ test("forecast Auto uses the mapped class’s date and explicit subjects never b
     subject: science.id,
     testDate: today,
   };
+  let linkedSubject;
   const render = (overrides) =>
     React.createElement(NextTestForecast, {
       profile,
@@ -200,6 +201,7 @@ test("forecast Auto uses the mapped class’s date and explicit subjects never b
       mistakes: [],
       packets: [packet, sciencePacket],
       preferredPacket: sciencePacket,
+      linkCourse: (id) => { linkedSubject = id; },
       ...overrides,
     });
   const { act } = renderer;
@@ -237,6 +239,15 @@ test("forecast Auto uses the mapped class’s date and explicit subjects never b
   submit();
   assert.match(JSON.stringify(app.toJSON()), /No review packet matches/);
   assert.doesNotMatch(JSON.stringify(app.toJSON()), /Pacing-only math topic/);
+  assert.match(JSON.stringify(app.toJSON()), /not linked to your saved course, Algebra/);
+  const click = (label) =>
+    act(() => app.root.findAllByType("button").find((button) => button.props.children === label).props.onClick());
+  click("Link a course");
+  assert.equal(linkedSubject, science.id);
+  click("Use current curriculum");
+  assert.equal(date().props.value, today);
+  assert.equal(app.root.findByType("select").props.value, "");
+  assert.match(JSON.stringify(app.toJSON()), /Pacing-only math topic/);
 });
 
 test("PDF and ordered photo selections reach the packet editor; confirmed text grounds test prep", async (t) => {

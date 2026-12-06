@@ -15,6 +15,7 @@ export type CurriculumProfile = {
   state: string;
   grade: string;
   course: string;
+  subjectId?: string;
   yearStart: string;
   automatic: boolean;
   weeksPerQuarter: number;

@@ -16,8 +16,8 @@ export function studyEvents(s) {
     day: a.date,
     detail: {
       kind: "quiz",
-      title: quizzes.get(a.quiz) || "Previous quiz",
-      subject: subjects.get(a.subject) || "General",
+      title: (a.libraryLesson?.title && label(a.libraryLesson.title, 160)) || quizzes.get(a.quiz) || "Previous quiz",
+      subject: (a.libraryLesson?.subject && label(a.libraryLesson.subject, 100)) || subjects.get(a.subject) || "General",
       correct: a.correct,
       total: a.total,
     },

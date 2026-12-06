@@ -56,6 +56,9 @@ export function studySnapshot(value, { trustArchivedExpiry = false } = {}) {
             ]
               .map((key) => [key, s.curriculum[key]])
               .concat([
+                ...(s.curriculum.subjectId
+                  ? [["subjectId", s.curriculum.subjectId]]
+                  : []),
                 ...(s.curriculum.orderChange
                   ? [
                       [
@@ -173,9 +176,13 @@ export function studySnapshot(value, { trustArchivedExpiry = false } = {}) {
       "correct",
       "total",
       "topics",
+      "libraryLesson",
     ]).map((a) => ({
       ...a,
       topics: rows(a.topics, ["topic", "correct"]),
+      ...(a.libraryLesson && {
+        libraryLesson: { title: a.libraryLesson.title, subject: a.libraryLesson.subject },
+      }),
     })),
     assignments: rows(s.assignments, [
       "id",

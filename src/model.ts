@@ -42,6 +42,7 @@ export type Attempt = {
   correct: number;
   total: number;
   topics: { topic: string; correct: boolean }[];
+  libraryLesson?: { title: string; subject: string };
 };
 export type Assignment = {
   id: string;

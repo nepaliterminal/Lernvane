@@ -75,6 +75,7 @@ const attempt = fields({
   quiz: string,
   date: day,
   topics: list(fields({ topic: string, correct: bool })),
+  libraryLesson: optional(fields({ title: string, subject: string })),
 });
 const collections = {
   subjects: fields({
