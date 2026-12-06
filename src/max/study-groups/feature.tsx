@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Copy, Layers, Plus, Users } from "lucide-react";
 import type { MaxToolProps } from "../../maxTools";
+import { countLabel } from "../../countLabel";
 import "./groups.css";
 
 export const title = "Study groups";
@@ -322,7 +323,7 @@ function Groups({ s, subject, user, notify }: MaxToolProps) {
                       <span>
                         {d.title}
                         <small>
-                          {d.count} cards · {d.total} quiz questions ·{" "}
+                          {countLabel(d.count, "card")} · {countLabel(d.total, "quiz question")} ·{" "}
                           {d.author}
                         </small>
                       </span>
@@ -380,7 +381,7 @@ function Groups({ s, subject, user, notify }: MaxToolProps) {
                 )}
                 {shareCards.length ? (
                   <details>
-                    <summary>Preview {shareCards.length} cards</summary>
+                    <summary>Preview {countLabel(shareCards.length, "card")}</summary>
                     <dl>
                       {shareCards.map((c) => (
                         <div key={c.id}>
@@ -459,8 +460,8 @@ function Groups({ s, subject, user, notify }: MaxToolProps) {
                 <span className="eyebrow">Group deck</span>
                 <h2>{page.deck.title}</h2>
                 <p>
-                  {page.deck.cards.length} flashcards ·{" "}
-                  {page.deck.questions.length} quiz questions
+                  {countLabel(page.deck.cards.length, "flashcard")} ·{" "}
+                  {countLabel(page.deck.questions.length, "quiz question")}
                 </p>
               </div>
             </div>

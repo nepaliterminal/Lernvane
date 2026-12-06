@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { studyUnits } from "./units";
 import type { Attempt } from "../model";
+import { countLabel } from "../countLabel";
 import "./study-library.css";
 
 const grades = [5, 6, 7, 8, 9, 10, 11, 12];
@@ -65,7 +66,7 @@ export default function StudyLibrary({
         </button>
       </div>
       <p className="library-count" role="status">
-        {choices.length} lessons · Grade {grade}
+        {countLabel(choices.length, "lesson")} · Grade {grade}
       </p>
       {choices.length > 0 ? (
         <div>
@@ -90,7 +91,7 @@ export default function StudyLibrary({
                         >
                           <p className="eyebrow">
                             {item.challenge && "Challenge · "}
-                            {item.questions.length} practice questions
+                            {countLabel(item.questions.length, "practice question")}
                           </p>
                           <h3>{item.title}</h3>
                           <p className="library-preview">

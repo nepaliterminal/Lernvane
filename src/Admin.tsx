@@ -20,6 +20,7 @@ import SupportQueue from "./SupportQueue";
 import AdminUsage from "./AdminUsage";
 import AdminLiveUsage from "./AdminLiveUsage";
 import AdminAudit from "./AdminAudit";
+import { countLabel } from "./countLabel";
 import { HOSTING_SETTINGS_URL } from "../docs/firebase-config.js";
 
 type UnlockCode = {
@@ -308,7 +309,7 @@ export default function Admin() {
           <section className="panel">
             <div className="section-head">
               <h2>Your new batch</h2>
-              <span className="tag lavender">{codes.length} codes</span>
+              <span className="tag lavender">{countLabel(codes.length, "code")}</span>
             </div>
             {codes.length ? (
               <>
@@ -340,7 +341,7 @@ export default function Admin() {
                         <strong>
                           {code.label || "Unlock code"} {index + 1}
                         </strong>
-                        <span className="tag sage">{code.days} Pro days</span>
+                        <span className="tag sage">{countLabel(code.days, "Pro day")}</span>
                       </div>
                       <label className="field">
                         Unlock code {index + 1}

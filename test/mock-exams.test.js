@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createServer } from "vite";
 import {
   chooseAnswer,
   examBank,
@@ -19,6 +22,26 @@ import { initialState } from "../src/model.ts";
 
 const q = (prompt, answer = 1) => ({ prompt, options: ["No", "Yes"], answer });
 const exam = () => startExam([q("First?"), q("Second?")], 2, 1, "History", 100);
+
+test("the mock exam paper length labels a one-question bank correctly", async (t) => {
+  const vite = await createServer({
+    appType: "custom",
+    server: { middlewareMode: true, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  });
+  t.after(() => vite.close());
+  const { default: MockExamPanel } = await vite.ssrLoadModule(
+    "/src/max/mock-exams/MockExam.tsx",
+  );
+  const paperLength = (questions) =>
+    renderToStaticMarkup(createElement(MockExamPanel, {
+      s: { ...initialState(), quizzes: [{ subject: "h", questions }] },
+      subject: "all",
+    }));
+
+  assert.match(paperLength([q("First?")]), /Full bank · 1 question<\/option>/);
+  assert.match(paperLength([q("First?"), q("Second?")]), /Full bank · 2 questions<\/option>/);
+});
 
 test("papers respect the subject and exclude duplicate or ungradable questions", () => {
   const a = q("First war?");

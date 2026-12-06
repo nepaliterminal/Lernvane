@@ -1,6 +1,7 @@
 import type { State, StudyPlan, Subject } from "../../model";
 import { isCardDue, localDay } from "../../learning.js";
 import { topicBreakdown } from "../../quizDebrief.ts";
+import { countLabel } from "../../countLabel.ts";
 
 export type PlanMode = "daily" | "cram";
 
@@ -122,7 +123,7 @@ export function cramPlan(s: State, subject: Subject, day: string) {
   return {
     plans: blocks("cram", subject.id, day, titles, [30, 20, 10]),
     reason: weak.length
-      ? `Start with ${first}: ${ranked[0].right} of ${ranked[0].total} quiz answers correct. Lower accuracy comes first.`
+      ? `Start with ${first}: ${ranked[0].right} of ${countLabel(ranked[0].total, "quiz answer")} correct. Lower accuracy comes first.`
       : ranked.length
         ? "No missed topics in your quiz history. Keep familiar material fresh with a practice run."
         : "No scored topics yet. This starter plan uses your quiz topics or subject until you have results.",

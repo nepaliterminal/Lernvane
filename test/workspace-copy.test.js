@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { studyEvents } from "../server/cloud-store.js";
 import { emptyCurriculum } from "../src/curriculum.ts";
-import { countLabel } from "../src/countLabel.ts";
+import { countLabel, countNoun } from "../src/countLabel.ts";
 import { studySnapshot } from "../src/max/cloud-history/snapshot.js";
 import { initialState } from "../src/model.ts";
 import { attemptLabels, quizOutcome } from "../src/quizOutcome.ts";
@@ -16,6 +16,19 @@ test("subject totals handle one, many, and zero", () => {
   assert.equal(labels.join(" · "), "1 note · 8 cards · 1 quiz");
   assert.equal(countLabel(0, "quiz", "quizzes"), "0 quizzes");
   assert.equal(countLabel(1, "flashcard"), "1 flashcard");
+});
+
+test("workspace labels use the singular only for one", () => {
+  for (const noun of [
+    "subject", "question", "attempt", "focus session", "shared tutor message",
+    "minute", "lesson", "event",
+  ]) {
+    assert.equal(countLabel(1, noun), `1 ${noun}`);
+    assert.equal(countLabel(0, noun), `0 ${noun}s`);
+    assert.equal(countLabel(2, noun), `2 ${noun}s`);
+  }
+  assert.equal(countNoun(1n, "sign-up"), "sign-up");
+  assert.equal(countNoun(2n, "class pacing invite"), "class pacing invites");
 });
 
 test("Library practice stores lesson labels and keeps legacy attempts readable", () => {

@@ -129,7 +129,7 @@ import { watchPresence } from "../docs/presence.js";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
 import { proAccessCodeStatus, workspacePlanLabel } from "./workspace-plan.js";
-import { countLabel } from "./countLabel";
+import { countLabel, countNoun } from "./countLabel";
 import { attemptLabels, quizOutcome } from "./quizOutcome";
 import { replaceWorkspace, saveWorkspace } from "./workspace-storage.js";
 import {
@@ -630,7 +630,7 @@ function App() {
       if (next === current || !persist(next)) return;
       notify(
         current.focusTimer?.mode === "focus"
-          ? `Session complete. ${current.focusTimer.duration} minutes of progress, saved. Take a short break.`
+          ? `Session complete. ${countLabel(current.focusTimer.duration, "minute")} of progress, saved. Take a short break.`
           : "Break complete. Ready when you are.",
       );
     },
@@ -1954,7 +1954,7 @@ function Overview({
               </div>
             </div>
             <p className="goal-copy">
-              {minutes} of {s.goal} minutes completed.
+              {minutes} of {countLabel(s.goal, "minute")} completed.
             </p>
             <button
               className="wide"
@@ -2111,7 +2111,7 @@ function MobileHome({
         <p>
           {minutes >= s.goal
             ? "Daily goal reached."
-            : `${s.goal - minutes} minutes to go.`}
+            : `${countLabel(s.goal - minutes, "minute")} to go.`}
         </p>
         <button className="primary wide" onClick={() => go("Focus")}>
           <Play size={18} aria-hidden="true" />
@@ -2277,8 +2277,8 @@ function Subjects() {
     <>
       <div className="toolbar">
         <p className="muted">
-          {s.subjects.length}{" "}
-          {pro ? "subjects · unlimited with Pro" : "of 5 subjects on Free"}
+          {countLabel(s.subjects.length, "subject")} ·{" "}
+          {pro ? "unlimited with Pro" : "5 allowed on Free"}
         </p>
         <button className="primary" onClick={() => edit()}>
           <Plus size={16} />
@@ -2738,7 +2738,7 @@ function Notes({ initialId }: { initialId: string }) {
               </button>
             </div>
             <p className="muted small">
-              {note.body.length.toLocaleString()} characters ·{" "}
+              {note.body.length.toLocaleString()} {countNoun(note.body.length, "character")} ·{" "}
               {settings.provider === "offline"
                 ? "Local generation keeps your notes on this device."
                 : "Lernvane AI can send up to 60,000 characters to an external AI service."}
@@ -3028,7 +3028,7 @@ function Studio() {
               <div className="toolbar">
                 <span className="muted small">
                   {allowance === null ? "No fixed daily cap" : allowance !== undefined
-                    ? `${allowance} ${tool === "tutor" ? "messages" : "requests"} left today`
+                    ? `${countLabel(allowance, tool === "tutor" ? "message" : "request")} left today`
                     : ""}
                 </span>
                 <button className="primary" disabled={busy} onClick={run}>
@@ -3259,7 +3259,7 @@ function Plans({
       } catch {
         /* The server cookie restores this grant on reload. */
       }
-      notify("Pro unlocked for " + result.days + " days on this browser.");
+      notify(`Pro unlocked for ${countLabel(result.days, "day")} on this browser.`);
     } catch (e) {
       notify((e as Error).message);
     } finally {
@@ -4259,7 +4259,7 @@ function Quizzes() {
                     options: quizzes.map((q) => ({
                       value: q.id,
                       label:
-                        q.title + " · " + q.questions.length + " questions",
+                        q.title + " · " + countLabel(q.questions.length, "question"),
                     })),
                   },
                   {
@@ -4324,8 +4324,8 @@ function Quizzes() {
             }
           >
             <p className="muted">
-              {q.questions.length} questions ·{" "}
-              {s.attempts.filter((a) => a.quiz === q.id).length} attempts
+              {countLabel(q.questions.length, "question")} ·{" "}
+              {countLabel(s.attempts.filter((a) => a.quiz === q.id).length, "attempt")}
             </p>
             <div className="quiz-topics">
               {[...new Set(q.questions.map((x) => x.topic))]
@@ -4738,7 +4738,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
                   }
                   onClick={() => choose(date)}
                   aria-pressed={date === day}
-                  aria-label={date + ", " + items.length + " events"}
+                  aria-label={date + ", " + countLabel(items.length, "event")}
                 >
                   <strong>{i + 1}</strong>
                   <span>
@@ -4991,6 +4991,7 @@ function Focus() {
   const { mode, duration, deadline } = timer;
   const [now, setNow] = useState(Date.now);
   const seconds = Math.ceil(timerRemaining(timer, now) / 1000);
+  const completedToday = s.sessions.filter((x) => x.date === today()).length;
   const [sub, setSub] = useState(s.subjects[0]?.id || "");
   useEffect(() => {
     if (deadline === null) return;
@@ -5117,8 +5118,8 @@ function Focus() {
       <div>
         <Section title="Today, one session at a time">
           <div className="big-number">
-            {s.sessions.filter((x) => x.date === today()).length}
-            <span>focus sessions completed</span>
+            {completedToday}
+            <span>{countNoun(completedToday, "focus session")} completed</span>
           </div>
           <div className="progress-track">
             <div
@@ -5135,7 +5136,7 @@ function Focus() {
               }}
             />
           </div>
-          <p className="muted">Daily intention: {s.goal} minutes</p>
+          <p className="muted">Daily intention: {countLabel(s.goal, "minute")}</p>
         </Section>
         <div className="quote">
           <BookOpen size={22} />
@@ -5201,8 +5202,8 @@ function Mistakes() {
         set((old) => ({ ...old, cards: [...old.cards, ...added] }));
         notify(
           added.length < cards.length
-            ? `${added.length} of ${cards.length} flashcards added. Free includes up to 100.`
-            : `${added.length} flashcards added and due today.`,
+            ? `${added.length} of ${countLabel(cards.length, "flashcard")} added. Free includes up to 100.`
+            : `${countLabel(added.length, "flashcard")} added and due today.`,
         );
         return true;
       }}
@@ -5415,7 +5416,7 @@ function Insights() {
           <strong>
             {total ? Math.round((right / total) * 100) + "%" : "—"}
           </strong>
-          <span>{attempts.length} quizzes completed</span>
+          <span>{countLabel(attempts.length, "quiz", "quizzes")} completed</span>
         </div>
         <div className="stat">
           <span className="stat-icon lavender">
@@ -5556,7 +5557,7 @@ function Insights() {
                   <div>
                     <strong>{t.topic}</strong>
                     <span>
-                      {t.value}% · {t.total} answers
+                      {t.value}% · {countLabel(t.total, "answer")}
                     </span>
                   </div>
                   <div className="progress-track">
