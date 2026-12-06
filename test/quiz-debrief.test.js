@@ -188,3 +188,25 @@ test("buildDebriefFocus handles restored questions with omitted explanations", (
   assert.ok(withSibling);
   assert.equal(withSibling.nextQuestion.explanation, "");
 });
+
+test("targeted next question preserves order for positional choices like All of the above", () => {
+  const options = ["Light energy", "Water", "Carbon dioxide", "All of the above"];
+  const focus = buildDebriefFocus(
+    [
+      {
+        id: "q1",
+        topic: "Photosynthesis inputs",
+        prompt: "What do plants use to make sugars?",
+        options,
+        answerIndex: 3,
+        chosenIndex: 0,
+        explanation:
+          "Plants use light energy, water, and carbon dioxide to make sugars.",
+      },
+    ],
+    "Photosynthesis",
+  );
+  assert.ok(focus);
+  assert.deepEqual(focus.nextQuestion.options, options);
+  assert.equal(focus.nextQuestion.answerIndex, 3);
+});

@@ -127,9 +127,17 @@ export function resolveQuestionTopic(
   return fallbackTitle.trim() || "General";
 }
 
+const POSITIONAL_CHOICE =
+  /\b(?:all|none|both|neither)\s+of\s+the\s+(?:above|below|preceding|following)\b|\b(?:above|below)\b|\bboth\s+[a-d]\s+and\s+[a-d]\b/i;
+
 function rotateChoices(options: string[], answerIndex: number) {
-  if (options.length < 2) return { options: [...options], answerIndex };
-  const shift = options.length > 2 ? 1 : 1;
+  if (
+    options.length < 2 ||
+    options.some((option) => POSITIONAL_CHOICE.test(option))
+  ) {
+    return { options: [...options], answerIndex };
+  }
+  const shift = 1;
   const rotated = [...options.slice(shift), ...options.slice(0, shift)];
   const answer = options[answerIndex];
   return {
