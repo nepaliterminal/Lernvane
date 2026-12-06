@@ -33,7 +33,7 @@ export type MaxToolProps = {
     subject: string,
     title: string,
     adaptive?: boolean,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   notify: (message: string) => void;
   go: (page: string) => void;
   user: { uid: string; getIdToken: () => Promise<string> };

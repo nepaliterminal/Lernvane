@@ -6,7 +6,19 @@ const optionKind = (value) => /^[+\-−]?\p{N}/u.test(value) ? 'number' : 'text'
 const containsPhrase = (source, phrase) => !!phrase && (' ' + source + ' ').includes(' ' + phrase + ' ');
 
 function noteSentences(notes) {
-  return [...new Set(notes.split(/\n+|(?<=[.!?])\s+/u)
+  const lines = [];
+  let joinable = false;
+  for (const raw of notes.split('\n')) {
+    const line = raw.trim();
+    if (!line) { joinable = false; continue; }
+    // Rejoin a sentence that was hard-wrapped onto the next line.
+    if (joinable && /^\p{Ll}/u.test(line) && !/[.!?:;]$/u.test(lines.at(-1)) && !/^#{1,6}\s/u.test(lines.at(-1)) &&
+        !readDefinition(line))
+      lines[lines.length - 1] += ' ' + line;
+    else lines.push(line);
+    joinable = true;
+  }
+  return [...new Set(lines.flatMap((line) => line.split(/(?<=[.!?])\s+/u))
     .map((line) => line.replace(/^\s*(?:[-*•#]+\s+|\d+[.)]\s+)/u, '').trim())
     .filter(Boolean))];
 }
@@ -74,27 +86,80 @@ function shuffle(items, random) {
   return result;
 }
 
-const STOP_WORDS = new Set('about above after again also among another because before being below between could during every first following from have into itself might other over should some such than that their them then there these they this those through under until used very were what when where which while will with without would'.split(' '));
+const STOP_WORDS = new Set(('about above after again also among another because before being below between could during every first following from have into itself might other over should some such than that their them then there these they this those through under until used very were what when where which while will with without would ' +
+  'came come comes gets give gives goes help helps keep keeps made make makes place take takes taken uses').split(' '));
+
+const isContent = (word) => word.length >= 4 && /^\p{L}/u.test(word) && !STOP_WORDS.has(word.toLowerCase());
+
+// Runs of adjacent content words (separated only by spaces) within a sentence.
+function contentRuns(sentence) {
+  const runs = [];
+  let run = [];
+  let end = -1;
+  for (const match of sentence.matchAll(/[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}'’-]*/gu)) {
+    const word = match[0];
+    const adjacent = run.length && /^ +$/u.test(sentence.slice(end, match.index));
+    if (!isContent(word) || !adjacent) { if (run.length) runs.push(run); run = []; }
+    if (isContent(word)) run.push({ word, first: match.index === sentence.search(/\S/u) });
+    end = match.index + word.length;
+  }
+  if (run.length) runs.push(run);
+  return runs;
+}
+
+// Cloze answers: whole multiword terms (repeated in the notes, or a proper-noun compound like
+// "Calvin cycle") and single words that do not end a longer phrase, so "carbon dioxide" is
+// never reduced to "dioxide".
+function clozeTerms(sentence, repeated) {
+  const terms = [];
+  for (const run of contentRuns(sentence)) {
+    const phrase = (i) => run[i + 1] && (repeated.has((run[i].word + ' ' + run[i + 1].word).toLowerCase()) ||
+      (/^\p{Lu}/u.test(run[i].word) && !run[i].first));
+    let start = 0;
+    for (let i = 0; i < run.length; i++) {
+      // Overlapping phrases ("absorb carbon dioxide") keep the rightmost, the head noun compound.
+      if (phrase(i) && !phrase(i + 1)) {
+        terms.push(run[i].word + ' ' + run[i + 1].word);
+        start = ++i + 1;
+      } else if (i === start) terms.push(run[i].word);
+    }
+  }
+  return terms;
+}
+
+function repeatedPairs(sentences) {
+  const counts = new Map();
+  for (const sentence of sentences) for (const run of contentRuns(sentence))
+    for (let i = 0; i + 1 < run.length; i++) {
+      const pair = (run[i].word + ' ' + run[i + 1].word).toLowerCase();
+      counts.set(pair, (counts.get(pair) ?? 0) + 1);
+    }
+  return new Set([...counts].filter(([, count]) => count > 1).map(([pair]) => pair));
+}
 
 export function generateOffline(notes, limit, random = Math.random) {
   const definitions = [];
   const clozes = [];
-  for (const sentence of noteSentences(notes)) {
+  const sentences = noteSentences(notes);
+  const repeated = repeatedPairs(sentences);
+  for (const sentence of sentences) {
     const definition = readDefinition(sentence);
     if (definition) {
       const { term, detail } = definition;
       definitions.push({ term, front: 'What is ' + term + '?', back: detail, question: 'Which term fits this description? ' + detail, explanation: sentence });
       continue;
     }
-    const words = [...sentence.matchAll(/\p{L}[\p{L}\p{M}-]{3,}/gu)]
-      .filter(([word]) => !STOP_WORDS.has(word.toLowerCase()));
-    const ranked = words.sort((a, b) => b[0].length - a[0].length);
-    for (const match of ranked.slice(0, 3)) {
-      const term = match[0];
-      const masked = sentence
-        .split(new RegExp('(?<![\\p{L}\\p{M}])' + term + '(?![\\p{L}\\p{M}])', 'iu'))
-        .join('___');
-      clozes.push({ term, front: masked, back: term });
+    const ranked = clozeTerms(sentence, repeated).sort((a, b) => b.length - a.length);
+    const find = (term) => new RegExp('(?<![\\p{L}\\p{M}\\p{N}])(?<![\\p{L}\\p{M}\\p{N}][\'’-])' + term.split(' ')
+      .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+') +
+      '(?![\\p{L}\\p{M}\\p{N}])(?![\'’-][\\p{L}\\p{M}\\p{N}])', 'giu');
+    // A single-word answer is not blanked inside a multiword answer ("Heat pumps heat buildings").
+    const spans = ranked.filter((term) => term.includes(' '))
+      .flatMap((term) => [...sentence.matchAll(find(term))].map((m) => [m.index, m.index + m[0].length]));
+    for (const term of ranked.slice(0, 3)) {
+      const masked = sentence.replace(find(term), (match, at) =>
+        spans.some(([from, to]) => to - from > match.length && at >= from && at + match.length <= to) ? match : '___');
+      if (masked.includes('___') && /[\p{L}\p{N}]/u.test(masked.replaceAll('___', ''))) clozes.push({ term, front: masked, back: term });
     }
   }
   const seen = new Set();
@@ -136,8 +201,8 @@ export async function generateStudySet(notes, { limit, provider = 'offline', dif
   if (provider === 'offline') return { ...generateOffline(notes, limit), source: 'offline' };
   try {
     return await requestCramlyAI({ kind: 'quiz', notes, difficulty, weakTopics }, token, fetcher);
-  } catch {
-    return { ...generateOffline(notes, limit), source: 'fallback' };
+  } catch (error) {
+    return { ...generateOffline(notes, limit), source: 'fallback', reason: tidy(error?.message) };
   }
 }
 

@@ -11,6 +11,7 @@ export type StudySet = {
     explanation: string;
   }[];
   source: string;
+  reason?: string;
 };
 export const defaultSettings: AISettings = {
   provider: "cloud",
