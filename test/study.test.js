@@ -126,3 +126,38 @@ test('redeems a valid code once on this browser for 31 days', async () => {
 test('escapes multiline CSV and neutralizes spreadsheet formulas', () => {
   assert.equal(exportCSV([{ front: 'What is "life"?', back: '=A1\nB' }]), '"Front","Back"\r\n"What is ""life""?","\'=A1\nB"');
 });
+
+test('keeps multiword answers whole and rejoins wrapped lines in local cloze cards', () => {
+  const wrapped = 'Chloroplasts are where photosynthesis happens in plant cells.\n' +
+    'Chlorophyll absorbs light energy. Plants use light energy, water, and carbon dioxide\n' +
+    'to make sugars and release oxygen. Light-dependent reactions take place in\n' +
+    'thylakoids. The Calvin cycle uses carbon dioxide to build sugar precursors.';
+  const { flashcards } = generateOffline(wrapped, 20, () => 0.5);
+  const answers = flashcards.map(({ back }) => back);
+  assert.ok(answers.includes('carbon dioxide'));
+  assert.ok(answers.includes('light energy'));
+  assert.ok(answers.includes('Calvin cycle'));
+  for (const fragment of ['dioxide', 'carbon', 'energy', 'cycle', 'precursors'])
+    assert.ok(!answers.includes(fragment), fragment);
+  assert.ok(flashcards.some(({ front, back }) => back === 'thylakoids' &&
+    front === 'Light-dependent reactions take place in ___.'));
+  assert.ok(flashcards.every(({ front, back }) => !front.includes('___') || !front.includes(back)));
+});
+
+test('keeps separate definition lines apart when rejoining wrapped text', () => {
+  const { quiz } = generateOffline('evaporation: liquid water turning into vapor\n' +
+    'condensation: vapor cooling into droplets\nrunoff: water flowing over land', 10, () => 0.5);
+  assert.deepEqual(quiz.map(({ choices, answerIndex }) => choices[answerIndex]).sort(),
+    ['condensation', 'evaporation', 'runoff']);
+});
+
+test('reports why Lernvane AI failed when it falls back to local generation', async () => {
+  const failed = await generateStudySet(notes, { limit: 3, provider: 'cloud', fetcher: async () => ({
+    ok: false, status: 502, json: async () => ({ error: 'Lernvane AI is unavailable right now.' }),
+  }) });
+  assert.equal(failed.source, 'fallback');
+  assert.equal(failed.reason, 'Lernvane AI is unavailable right now.');
+  const local = await generateStudySet(notes, { limit: 3, provider: 'offline' });
+  assert.equal(local.source, 'offline');
+  assert.equal(local.reason, undefined);
+});

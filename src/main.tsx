@@ -160,6 +160,8 @@ type FormSpec = {
   fields: Field[];
   save: (data: Record<string, string>) => void | Promise<string | void>;
   description?: string;
+  submitLabel?: string;
+  actions?: { label: string; run: () => void }[];
 };
 type AIUsage = Record<string, number | null>;
 type StudyDestination = { noteId?: string; day?: string; unitId?: string; subject: string };
@@ -197,6 +199,7 @@ type Context = {
     subject: string,
     title: string,
     adaptive?: boolean,
+    noteId?: string,
   ) => Promise<void>;
 };
 const Ctx = createContext<Context>(null!);
@@ -826,6 +829,7 @@ function App() {
     sub: string,
     title: string,
     adaptive = false,
+    noteId?: string,
   ) {
     if (!context.trim()) throw Error("Add study notes first.");
     try {
@@ -877,27 +881,84 @@ function App() {
         subject: sub,
         questions,
       };
+      const save = (keepQuiz: boolean) => {
+        if (identity !== workspace.current) return;
+        set((old) => ({
+          ...old,
+          cards: [
+            ...old.cards,
+            ...(pro
+              ? cards
+              : cards.slice(0, Math.max(0, 100 - old.cards.length))),
+          ],
+          quizzes:
+            keepQuiz && questions.length ? [...old.quizzes, quiz] : old.quizzes,
+        }));
+        go(keepQuiz && questions.length ? "Quizzes" : "Flashcards", {
+          subject: sub || "all",
+        });
+      };
       if (identity !== workspace.current) return;
-      set((old) => ({
-        ...old,
-        cards: [
-          ...old.cards,
-          ...(pro
-            ? cards
-            : cards.slice(0, Math.max(0, 100 - old.cards.length))),
+      const failed = result.source === "fallback";
+      if (questions.length && !failed) {
+        save(true);
+        notify(
+          cloud
+            ? "AI study set saved."
+            : "Local mode is on in Settings, so a rule-based study set was saved instead of AI output.",
+        );
+        return;
+      }
+      const plural = (n: number, word: string) =>
+        n + " " + word + (n === 1 ? "" : "s");
+      const keptCards = pro
+        ? cards.length
+        : Math.min(cards.length, Math.max(0, 100 - s.cards.length));
+      const quizReason = questions.length
+        ? `The local generator can make ${plural(questions.length, "quiz question")} and ${plural(keptCards, "flashcard")} from this note.`
+        : `From this note the local generator can make ${plural(keptCards, "flashcard")} but no quiz: multiple-choice questions need at least two defined terms, such as "Term: definition" or "X is Y" lines.`;
+      form({
+        title: failed
+          ? (adaptive ? "Personalized practice" : "AI study set") +
+            " could not be made"
+          : "Not enough material for a quiz",
+        description:
+          (failed
+            ? "Lernvane AI could not make this set" +
+              (result.reason ? ": " + result.reason : ".") +
+              " Nothing has been saved yet. "
+            : "Local mode is on in Settings, so Lernvane AI was not used. ") +
+          quizReason,
+        fields: [],
+        submitLabel: questions.length
+          ? "Keep local set"
+          : keptCards
+            ? "Keep " + plural(keptCards, "card")
+            : "Close",
+        save: () => {
+          if (keptCards || questions.length) save(true);
+        },
+        actions: [
+          ...(failed
+            ? [
+                {
+                  label: "Retry AI",
+                  run: () =>
+                    void makeSet(context, sub, title, adaptive, noteId).catch(
+                      (e) => notify((e as Error).message),
+                    ),
+                },
+              ]
+            : []),
+          ...(noteId && !questions.length
+            ? [
+                {
+                  label: "Add to note",
+                  run: () => go("Notes", { noteId, subject: "all" }),
+                },
+              ]
+            : []),
         ],
-        quizzes: questions.length ? [...old.quizzes, quiz] : old.quizzes,
-      }));
-      notify(
-        (cloud
-          ? "AI study set saved."
-          : "Cloud AI unavailable or Local selected; a local rule-based study set was saved, not AI output.") +
-          (!questions.length
-            ? " Notes did not provide enough distinct terms for a quiz."
-            : ""),
-      );
-      go(questions.length ? "Quizzes" : "Flashcards", {
-        subject: sub || "all",
       });
     } finally {
       if (settings.provider === "cloud") void refreshAIUsage();
@@ -1638,8 +1699,20 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
           <button type="button" onClick={close}>
             Cancel
           </button>
+          {spec.actions?.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              onClick={() => {
+                close();
+                action.run();
+              }}
+            >
+              {action.label}
+            </button>
+          ))}
           <button className="primary" type="submit">
-            Save
+            {spec.submitLabel || "Save"}
           </button>
         </div>
       </form>
@@ -2480,7 +2553,8 @@ function Notes({ initialId }: { initialId: string }) {
     }
     setBusy(kind);
     try {
-      if (kind === "quiz") await makeSet(note.body, note.subject, note.title);
+      if (kind === "quiz")
+        await makeSet(note.body, note.subject, note.title, false, note.id);
       else {
         const result = await runAI(kind, note.body, "");
         const guide = {
@@ -2742,7 +2816,7 @@ function Studio() {
     setOutput("");
     try {
       if (tool === "practice") {
-        await makeSet(note!.body, note!.subject, note!.title, true);
+        await makeSet(note!.body, note!.subject, note!.title, true, note!.id);
       } else {
         const history =
           tool === "tutor"
