@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { aiBucket, AI_LIMITS } from "../docs/ai-policy.js";
 import { parseStudySet, studySetPrompt } from "../docs/generator.js";
 import { aiUsageStore } from "./ai-usage.js";
@@ -11,6 +12,13 @@ export const aiBodyLimit = 512 * 1024;
 const unavailable = "Lernvane AI is unavailable right now. Please try again later.";
 const identityPrompt = "You are Lernvane AI, a study assistant. Refer to yourself as Lernvane AI.";
 const outputLimits = { quiz: 4096, tutor: 2048, writing: 3072 };
+const failures = {
+  provider_timeout: [504, "Lernvane AI took too long to respond. Please retry."],
+  provider_rejected: [502, "Lernvane AI is unavailable because the provider rejected the request. Please retry."],
+  provider_unreachable: [502, "Lernvane AI could not reach the provider. Please retry."],
+  provider_invalid_output: [502, "Lernvane AI did not return a complete response. Please retry."],
+  server_error: [503, unavailable],
+};
 const quotaErrors = {
   daily: "Daily Lernvane AI limit reached. It resets at midnight UTC.",
   burst: "Too many Lernvane AI requests. Try again in a minute.",
@@ -62,6 +70,14 @@ export async function handleAI(request, env = process.env, deps = {}) {
     !(context.trim() || message.trim())
   )) return json({ error: "Invalid study request." }, 400);
 
+  const requestId = randomUUID();
+  const fail = (code, providerStatus) => {
+    console.warn("Lernvane AI request failed", {
+      requestId, kind, code, ...(providerStatus === undefined ? {} : { providerStatus }),
+    });
+    const [status, error] = failures[code];
+    return json({ error, code, requestId }, status);
+  };
   let account = "guest";
   const auth = request.headers.get("authorization");
   if (auth !== null) {
@@ -77,7 +93,7 @@ export async function handleAI(request, env = process.env, deps = {}) {
   const key = env.CRAMLY_AI_API_KEY?.trim();
   const budget = Number(env.CRAMLY_AI_MONTHLY_TOKENS ?? 1_000_000);
   if (!key || !env.CRAMLY_DATABASE_URL || !Number.isSafeInteger(budget) || budget <= 0 || budget > 1_000_000_000)
-    return json({ error: unavailable }, 503);
+    return fail("server_error");
   try {
     const store = deps.usage ?? aiUsageStore(env);
     let plan = account === "guest" ? "free" : await (
@@ -104,6 +120,10 @@ export async function handleAI(request, env = process.env, deps = {}) {
 
     let tokens = null;
     let output;
+    let failure = "provider_unreachable";
+    let providerStatus;
+    const extendedWriting = kind === "guide" || kind === "essay";
+    const signal = AbortSignal.timeout(extendedWriting ? 30_000 : 18_000);
     try {
       const response = await (deps.fetch ?? fetch)("https://freemodel.in/v1/chat/completions", {
         method: "POST",
@@ -117,27 +137,35 @@ export async function handleAI(request, env = process.env, deps = {}) {
           ],
           max_tokens: maxTokens,
         }),
-        signal: AbortSignal.timeout(18000),
+        signal,
       });
+      providerStatus = response.status;
       if (response.status === 429 || response.status === 401 || response.status === 403) tokens = 0;
       if (response.ok) {
+        failure = "provider_invalid_output";
         const data = await response.json();
-        const reported = data.usage?.total_tokens;
+        const reported = data?.usage?.total_tokens;
         if (Number.isInteger(reported) && reported > 0 && reported <= 1_000_000)
           tokens = reported;
-        const text = data.choices?.[0]?.message?.content;
-        if (typeof text === "string" && text.trim()) {
+        const choice = data?.choices?.[0];
+        const text = choice?.message?.content;
+        const incomplete = extendedWriting &&
+          ["length", "content_filter"].includes(choice?.finish_reason);
+        if (!incomplete && typeof text === "string" && text.trim()) {
           output = bucket === "quiz"
             ? { ...parseStudySet(text, items, notes), source: "cloud" }
             : { text };
         }
+      } else {
+        failure = response.status === 408 || response.status === 504
+          ? "provider_timeout" : "provider_rejected";
       }
     } catch {
-      // A missing usage report keeps the reservation in the shared budget.
+      if (signal.aborted) failure = "provider_timeout";
     }
     await store.settle(reservation.id, !!output, tokens);
-    return output ? json(output) : json({ error: unavailable }, 502);
+    return output ? json(output) : fail(failure, providerStatus);
   } catch {
-    return json({ error: unavailable }, 503);
+    return fail("server_error");
   }
 }

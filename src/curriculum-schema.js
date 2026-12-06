@@ -14,6 +14,8 @@ export function validCurriculum(v) {
       "sourceName",
       "currentTopic",
     ].every((k) => bounded(v[k], 300)) &&
+    (v.subjectId === undefined ||
+      (typeof v.subjectId === "string" && !!v.subjectId.trim())) &&
     bounded(v.sourceUrl, 2000) &&
     (!v.sourceUrl || /^https?:\/\/\S+$/i.test(v.sourceUrl)) &&
     bounded(v.material, 40000) &&

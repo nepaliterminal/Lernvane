@@ -120,7 +120,7 @@ export default function CurriculumCoach({
   const [importLabel, setImportLabel] = useState("");
   const questionInput = useRef<HTMLTextAreaElement>(null);
   const p = safe;
-  const courseSubject = p ? forecastSubject(p.course, subjects) : null;
+  const courseSubject = p ? forecastSubject(p.course, subjects, p.subjectId) : null;
   const defaultPacket = packets
     .filter((packet) => packet.testDate >= day && (!p || packet.subject === courseSubject))
     .sort((a, b) => a.testDate.localeCompare(b.testDate))[0];
@@ -183,8 +183,9 @@ export default function CurriculumCoach({
       setBusy(false);
     }
   }
-  function edit() {
-    setDraft(p ?? emptyCurriculum(day));
+  function edit(subjectId?: string) {
+    const next = p ?? emptyCurriculum(day);
+    setDraft(subjectId ? { ...next, subjectId } : next);
     setError("");
     setImportLabel("");
     setEditing(true);
@@ -231,7 +232,7 @@ export default function CurriculumCoach({
               </button>
             </div>
           ) : (
-            <button onClick={edit} disabled={busy || editing || changingOrder}>
+            <button onClick={() => edit()} disabled={busy || editing || changingOrder}>
               <Settings2 size={16} /> Edit curriculum & pacing
             </button>
           )}
@@ -275,8 +276,17 @@ export default function CurriculumCoach({
         phoneUser={phoneUser}
       />
 
-      {(p || !!packets.length) && !showEditor && !changingOrder && (
-        <NextTestForecast profile={p} today={day} subjects={subjects} mistakes={mistakes} packets={packets} preferredPacket={coachPacket} />
+      {(p || !!packets.length) && (
+        <NextTestForecast
+          profile={p}
+          today={day}
+          subjects={subjects}
+          mistakes={mistakes}
+          packets={packets}
+          preferredPacket={coachPacket}
+          linkCourse={edit}
+          hidden={showEditor || changingOrder}
+        />
       )}
 
       {showEditor && (
@@ -392,6 +402,20 @@ export default function CurriculumCoach({
                   placeholder="e.g. Algebra I"
                 />
               </label>
+              {!!subjects.length && (
+                <label>
+                  Linked workspace subject
+                  <select
+                    value={subjects.some(({ id }) => id === draft.subjectId) ? draft.subjectId : ""}
+                    onChange={(e) => update("subjectId", e.target.value || undefined)}
+                  >
+                    <option value="">Auto · match course name</option>
+                    {subjects.map(({ id, name }) => (
+                      <option key={id} value={id}>{name}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
           </fieldset>
           <fieldset disabled={importing || busy}>
@@ -846,7 +870,7 @@ export default function CurriculumCoach({
                       ? "Set your current quarter and week to resume."
                       : "Map a topic to this week, tell us what your class is learning, or ask the coach to help interpret your syllabus."}
                   </p>
-                  <button onClick={edit}>
+                  <button onClick={() => edit()}>
                     Update this week <ArrowRight size={15} />
                   </button>
                 </>
@@ -926,7 +950,7 @@ export default function CurriculumCoach({
                 }
                 runAI={runAI}
                 unavailable={offline || allowance === 0}
-                editCurriculum={edit}
+                editCurriculum={() => edit()}
               />
             </div>}
             <div

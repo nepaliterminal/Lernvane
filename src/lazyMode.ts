@@ -109,7 +109,7 @@ function likelyTopics(state: LazyState, test: LazyTest, today: string) {
   if (
     profile &&
     validCurriculum(profile) &&
-    forecastSubject(profile.course, state.subjects) === test.subject
+    forecastSubject(profile.course, state.subjects, profile.subjectId) === test.subject
   ) {
     for (const topic of nextTestForecast({
       profile,

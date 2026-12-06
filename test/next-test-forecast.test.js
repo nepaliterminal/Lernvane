@@ -98,6 +98,31 @@ test("both pacing modes honor the saved teacher reorder, including the new retur
   }
 });
 
+test("an unrelated subject needs a matching packet or an explicitly chosen curriculum", () => {
+  const subjects = [{ id: "math", name: "Algebra" }];
+  const courseSubject = forecastSubject(profile.course, subjects);
+  const selection = { courseSubject, subject: "math" };
+  const mismatch = forecast(selection);
+  assert.equal(mismatch.subjectMismatch, true);
+  assert.match(mismatch.message, /not linked to your saved course, Algebra I/);
+  assert.deepEqual(mismatch.topics, []);
+
+  const packet = {
+    id: "packet",
+    subject: "math",
+    testDate: "2026-11-16",
+    topics: ["Teacher review topics"],
+  };
+  assert.equal(forecast({ ...selection, packet }).topics[0].title, "Teacher review topics");
+  assert.ok(forecast({ courseSubject, subject: courseSubject }).topics.length);
+
+  const linked = { ...profile, subjectId: "math" };
+  const linkedSubject = forecastSubject(linked.course, subjects, linked.subjectId);
+  assert.equal(linkedSubject, "math");
+  assert.ok(forecast({ profile: linked, ...selection, courseSubject: linkedSubject }).topics.length);
+  assert.equal(forecastSubject(linked.course, [], linked.subjectId), null);
+});
+
 test("the plan revisits weak in-scope topics instead of predicting out-of-scope or resolved mistakes", () => {
   const mistakes = [
     miss("How does slope and rate of change appear in a graph?"),

@@ -7,7 +7,7 @@ export default function PhotoStudy({
   generate,
   provider,
 }: {
-  generate: (text: string) => Promise<void>;
+  generate: (text: string) => Promise<unknown>;
   provider: string | null;
 }) {
   const [open, setOpen] = useState(false);

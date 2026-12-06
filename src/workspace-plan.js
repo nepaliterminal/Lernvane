@@ -11,3 +11,14 @@ export function workspacePlanLabel({
   if (billingError) return "Plan not verified";
   return "Free plan";
 }
+
+export function proAccessCodeStatus({
+  codeExpiresAt,
+  managed,
+  billingLoading,
+  billingError,
+}) {
+  if (codeExpiresAt === null || managed) return null;
+  if (billingLoading || billingError) return "Active via access code";
+  return "Active via access code; no subscription";
+}

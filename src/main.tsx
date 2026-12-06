@@ -84,6 +84,7 @@ import {
 import { AI_LIMITS, aiBucket } from "../docs/ai-policy.js";
 import { requestCramlyAI } from "../docs/generator.js";
 import { AISettings, defaultSettings, priority, studyAI, textAI } from "./ai";
+import { studioRequest, type StudioTool } from "./studioAI";
 import { FIREBASE_CONFIG } from "../docs/firebase-config.js";
 import { isPro, exportCSV } from "../docs/study-data.js";
 import { readStudyFile } from "./studyFile";
@@ -126,7 +127,9 @@ import { securityRequest, lockWebsite } from "./security";
 import { reportActiveWeek } from "../docs/usage.js";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
-import { workspacePlanLabel } from "./workspace-plan.js";
+import { proAccessCodeStatus, workspacePlanLabel } from "./workspace-plan.js";
+import { countLabel } from "./countLabel";
+import { attemptLabels, quizOutcome } from "./quizOutcome";
 import { replaceWorkspace, saveWorkspace } from "./workspace-storage.js";
 import {
   finishTimer,
@@ -161,6 +164,9 @@ type FormSpec = {
   fields: Field[];
   save: (data: Record<string, string>) => void | Promise<string | void>;
   description?: string;
+  submitLabel?: string;
+  actions?: { label: string; run: () => void }[];
+  cancel?: () => void;
 };
 type AIUsage = Record<string, number | null>;
 type StudyDestination = { noteId?: string; day?: string; unitId?: string; subject: string };
@@ -198,7 +204,8 @@ type Context = {
     subject: string,
     title: string,
     adaptive?: boolean,
-  ) => Promise<void>;
+    noteId?: string,
+  ) => Promise<boolean>;
 };
 const Ctx = createContext<Context>(null!);
 const useApp = () => useContext(Ctx);
@@ -827,7 +834,8 @@ function App() {
     sub: string,
     title: string,
     adaptive = false,
-  ) {
+    noteId?: string,
+  ): Promise<boolean> {
     if (!context.trim()) throw Error("Add study notes first.");
     try {
       const recent = s.attempts.filter((a) => a.subject === sub).slice(-3);
@@ -853,7 +861,7 @@ function App() {
         weak,
         settings.provider === "cloud" ? await billingUser?.getIdToken() : undefined,
       );
-      if (identity !== workspace.current) return;
+      if (identity !== workspace.current) return false;
       const cloud = !["offline", "fallback"].includes(result.source);
       const questions: Question[] = result.quiz.map((q: any) => ({
         id: uid(),
@@ -886,28 +894,88 @@ function App() {
         subject: sub,
         questions,
       };
-      if (identity !== workspace.current) return;
-      set((old) => ({
-        ...old,
-        cards: [
-          ...old.cards,
-          ...(pro
-            ? cards
-            : cards.slice(0, Math.max(0, 100 - old.cards.length))),
+      const save = (keepQuiz: boolean) => {
+        if (identity !== workspace.current) return;
+        set((old) => ({
+          ...old,
+          cards: [
+            ...old.cards,
+            ...(pro
+              ? cards
+              : cards.slice(0, Math.max(0, 100 - old.cards.length))),
+          ],
+          quizzes:
+            keepQuiz && questions.length ? [...old.quizzes, quiz] : old.quizzes,
+        }));
+        go(keepQuiz && questions.length ? "Quizzes" : "Flashcards", {
+          subject: sub || "all",
+        });
+      };
+      if (identity !== workspace.current) return false;
+      const failed = result.source === "fallback";
+      if (questions.length && !failed) {
+        save(true);
+        notify(
+          cloud
+            ? "AI study set saved."
+            : "Local mode is on in Settings, so a rule-based study set was saved instead of AI output.",
+        );
+        return true;
+      }
+      const plural = (n: number, word: string) =>
+        n + " " + word + (n === 1 ? "" : "s");
+      const keptCards = pro
+        ? cards.length
+        : Math.min(cards.length, Math.max(0, 100 - s.cards.length));
+      const quizReason = questions.length
+        ? `The local generator can make ${plural(questions.length, "quiz question")} and ${plural(keptCards, "flashcard")} from this note.`
+        : `From this note the local generator can make ${plural(keptCards, "flashcard")} but no quiz: multiple-choice questions need at least two defined terms, such as "Term: definition" or "X is Y" lines.`;
+      return await new Promise<boolean>((resolve) => form({
+        title: failed
+          ? (adaptive ? "Personalized practice" : "AI study set") +
+            " could not be made"
+          : "Not enough material for a quiz",
+        description:
+          (failed
+            ? "Lernvane AI could not make this set" +
+              (result.reason ? ": " + result.reason : ".") +
+              " Nothing has been saved yet. "
+            : "Local mode is on in Settings, so Lernvane AI was not used. ") +
+          quizReason,
+        fields: [],
+        submitLabel: questions.length
+          ? "Keep local set"
+          : keptCards
+            ? "Keep " + plural(keptCards, "card")
+            : "Close",
+        save: () => {
+          if (keptCards || questions.length) save(true);
+          resolve(Boolean(keptCards || questions.length));
+        },
+        cancel: () => resolve(false),
+        actions: [
+          ...(failed
+            ? [
+                {
+                  label: "Retry AI",
+                  run: () =>
+                    resolve(makeSet(context, sub, title, adaptive, noteId)),
+                },
+              ]
+            : []),
+          ...(noteId && !questions.length
+            ? [
+                {
+                  label: "Add to note",
+                  run: () => {
+                    go("Notes", { noteId, subject: "all" });
+                    resolve(false);
+                  },
+                },
+              ]
+            : []),
         ],
-        quizzes: questions.length ? [...old.quizzes, quiz] : old.quizzes,
       }));
-      notify(
-        (cloud
-          ? "AI study set saved."
-          : "Cloud AI unavailable or Local selected; a local rule-based study set was saved, not AI output.") +
-          (!questions.length
-            ? " Notes did not provide enough distinct terms for a quiz."
-            : ""),
-      );
-      go(questions.length ? "Quizzes" : "Flashcards", {
-        subject: sub || "all",
-      });
     } finally {
       if (settings.provider === "cloud") void refreshAIUsage();
     }
@@ -1257,10 +1325,7 @@ function App() {
               <div className="avatar">{displayName[0].toUpperCase()}</div>
               <div>
                 <strong>{account ? displayName : demo ? s.name + " · sample" : "Your workspace"}</strong>
-                <span>
-                  {planLabel} ·
-                  on this device
-                </span>
+                <span>{planLabel}</span>
               </div>
               <button
                 className="icon-button"
@@ -1562,6 +1627,10 @@ function App() {
 }
 function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
   const [error, setError] = useState("");
+  const dismiss = () => {
+    spec.cancel?.();
+    close();
+  };
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const opener = document.activeElement;
@@ -1576,7 +1645,7 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
     <dialog
       ref={ref}
       className="dialog"
-      onCancel={close}
+      onCancel={dismiss}
       aria-labelledby="form-dialog-title"
     >
       <form
@@ -1598,7 +1667,7 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
             type="button"
             className="icon-button"
             aria-label="Close dialog"
-            onClick={close}
+            onClick={dismiss}
           >
             <X size={20} />
           </button>
@@ -1644,11 +1713,23 @@ function FormDialog({ spec, close }: { spec: FormSpec; close: () => void }) {
         ))}
         {error && <p role="alert">{error}</p>}
         <div className="dialog-actions">
-          <button type="button" onClick={close}>
+          <button type="button" onClick={dismiss}>
             Cancel
           </button>
+          {spec.actions?.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              onClick={() => {
+                close();
+                action.run();
+              }}
+            >
+              {action.label}
+            </button>
+          ))}
           <button className="primary" type="submit">
-            Save
+            {spec.submitLabel || "Save"}
           </button>
         </div>
       </form>
@@ -1676,6 +1757,7 @@ function Overview({
     .filter((x) => !x.done)
     .sort((a, b) => a.due.localeCompare(b.due));
   const due = s.cards.filter((x) => isCardDue(x.due, today())).length;
+  const streakDays = wallet?.streak ?? streak(s.sessions);
   const progress = Math.min(100, (minutes / s.goal) * 100);
   const recent = recentNotes(s.notes);
   const unit = findStudyUnit(s.libraryUnit);
@@ -1755,8 +1837,8 @@ function Overview({
               </span>
               <p>{wallet ? "Crams streak" : "Current streak"}</p>
               <strong>
-                {wallet?.streak ?? streak(s.sessions)}
-                <small> days</small>
+                {streakDays}
+                <small> {streakDays === 1 ? "day" : "days"}</small>
               </strong>
               <span>Consecutive study days</span>
             </div>
@@ -1767,7 +1849,7 @@ function Overview({
               <p>Cards to review</p>
               <strong>
                 {due}
-                <small> cards</small>
+                <small> {due === 1 ? "card" : "cards"}</small>
               </strong>
               <button className="text-link" onClick={() => go("Flashcards")}>
                 Keep them fresh <ArrowUpRight size={13} />
@@ -1795,9 +1877,8 @@ function Overview({
                   </span>
                   <h3>{x.name}</h3>
                   <p>
-                    {s.notes.filter((n) => n.subject === x.id).length} notes ·{" "}
-                    {s.cards.filter((c) => c.subject === x.id).length}{" "}
-                    flashcards
+                    {countLabel(s.notes.filter((n) => n.subject === x.id).length, "note")} ·{" "}
+                    {countLabel(s.cards.filter((c) => c.subject === x.id).length, "flashcard")}
                   </p>
                   <span className="subject-card-bottom">
                     {x.exam ? "Exam " + dateLabel(x.exam) : "Review your cards"}
@@ -2124,10 +2205,8 @@ function MobileHome({
               <span>
                 <strong>{subject.name}</strong>
                 <small>
-                  {s.notes.filter((note) => note.subject === subject.id).length}{" "}
-                  notes ·{" "}
-                  {s.cards.filter((card) => card.subject === subject.id).length}{" "}
-                  cards
+                  {countLabel(s.notes.filter((note) => note.subject === subject.id).length, "note")} ·{" "}
+                  {countLabel(s.cards.filter((card) => card.subject === subject.id).length, "card")}
                 </small>
               </span>
               <ChevronRight size={18} aria-hidden="true" />
@@ -2208,9 +2287,9 @@ function Subjects() {
             <BookOpen size={24} />
             <h2>{x.name}</h2>
             <p>
-              {s.notes.filter((n) => n.subject === x.id).length} notes ·{" "}
-              {s.cards.filter((n) => n.subject === x.id).length} cards ·{" "}
-              {s.quizzes.filter((n) => n.subject === x.id).length} quizzes
+              {countLabel(s.notes.filter((n) => n.subject === x.id).length, "note")} ·{" "}
+              {countLabel(s.cards.filter((n) => n.subject === x.id).length, "card")} ·{" "}
+              {countLabel(s.quizzes.filter((n) => n.subject === x.id).length, "quiz", "quizzes")}
             </p>
             <p>{x.exam ? "Exam: " + dateLabel(x.exam) : "No exam scheduled"}</p>
             <div className="row">
@@ -2489,7 +2568,8 @@ function Notes({ initialId }: { initialId: string }) {
     }
     setBusy(kind);
     try {
-      if (kind === "quiz") await makeSet(note.body, note.subject, note.title);
+      if (kind === "quiz")
+        await makeSet(note.body, note.subject, note.title, false, note.id);
       else {
         const result = await runAI(kind, note.body, "");
         const guide = {
@@ -2704,10 +2784,12 @@ function Studio() {
     settings,
     demo,
   } = useApp();
-  const [tool, setTool] = useState("tutor");
+  const [tool, setTool] = useState<StudioTool>("tutor");
   const [noteId, setNoteId] = useState("");
   const [message, setMessage] = useState("");
+  const [hintMode, setHintMode] = useState(false);
   const [output, setOutput] = useState("");
+  const [writingError, setWritingError] = useState<{ tool: string; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [chat, setChat] = useState<{ role: string; text: string }[]>([]);
   const chatLog = useRef<HTMLDivElement>(null);
@@ -2749,23 +2831,17 @@ function Studio() {
     }
     setBusy(true);
     setOutput("");
+    setWritingError(null);
     try {
       if (tool === "practice") {
-        await makeSet(note!.body, note!.subject, note!.title, true);
+        await makeSet(note!.body, note!.subject, note!.title, true, note!.id);
       } else {
-        const history =
-          tool === "tutor"
-            ? chat
-                .slice(-8)
-                .map((c) => c.role + ": " + c.text)
-                .join("\n")
-            : "";
-        const context =
-          (tool === "essay" ? "" : note?.body || "") +
-          (pro ? "\nStudent weak topics: " + weak.join(", ") : "") +
-          "\nRecent conversation:\n" +
-          history;
-        const answer = await runAI(tool, context, message);
+        const request = studioRequest(
+          tool, note?.body || "", message, chat, hintMode, pro ? weak : [],
+        );
+        const answer = await runAI(
+          request.kind, request.context, request.message,
+        );
         if (tool === "tutor") {
           setChat((c) => [
             ...c,
@@ -2794,7 +2870,9 @@ function Studio() {
         }
       }
     } catch (e) {
-      notify((e as Error).message);
+      if (tool === "guide" || tool === "essay")
+        setWritingError({ tool, message: (e as Error).message });
+      else notify((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -2932,6 +3010,17 @@ function Studio() {
                   />
                 </label>
               )}
+              {tool === "tutor" && (
+                <label className="row studio-hint-mode">
+                  <input
+                    type="checkbox"
+                    checked={hintMode}
+                    disabled={busy}
+                    onChange={(e) => setHintMode(e.target.checked)}
+                  />
+                  Hint mode
+                </label>
+              )}
               <div className="toolbar">
                 <span className="muted small">
                   {allowance === null ? "No fixed daily cap" : allowance !== undefined
@@ -2955,6 +3044,9 @@ function Studio() {
                 <div className="ai-output" aria-live="polite">
                   <AnswerMarkdown>{output}</AnswerMarkdown>
                 </div>
+              )}
+              {writingError?.tool === tool && (
+                <p className="notice small" role="alert">{writingError.message}</p>
               )}
               {busy && tool !== "tutor" && (
                 <TypingIndicator label="Lernvane is preparing your response" />
@@ -3114,6 +3206,7 @@ function Plans({
   removeCodeAccess: () => Promise<void>;
 }) {
   const { pro, max, preview, setPreview, notify, go } = useApp();
+  const codeStatus = proAccessCodeStatus({ codeExpiresAt, managed, billingLoading, billingError });
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (isTrialLink()) recordTrialVisit(); }, []);
@@ -3249,6 +3342,7 @@ function Plans({
         <section className="pricing-card pro-price">
           <Tag color="peach">A more personal way to learn</Tag>
           <h2>Lernvane Pro</h2>
+          {codeStatus && <p className="small">Stripe Pro subscription pricing</p>}
           <div className="price">
             $5.99<span>/ month</span>
           </div>
@@ -3266,7 +3360,7 @@ function Plans({
             {managed
               ? "Manage subscription"
               : pro
-                ? preview
+                ? preview && !codeStatus
                   ? "Trying Pro tools"
                   : "Pro active"
                 : !billingEnabled
@@ -3277,12 +3371,21 @@ function Plans({
                       ? "Subscribe with Stripe"
                       : "Sign in to subscribe"}
           </button>
-          <p className="muted small">
-            {billingError ||
-              (billingEnabled
-                ? (isTrialLink() ? "First subscription: 7 days free, then $5.99/month. Card required. Cancel in Plans before the trial ends to avoid a charge." : "$5.99 billed monthly starting at checkout. Cancel in Plans.")
-                : "You can still activate Pro with a code from the site owner.")}
-          </p>
+          {codeStatus ? (
+            <>
+              <p className="muted small">{codeStatus}</p>
+              {billingEnabled && isTrialLink() && (
+                <p className="muted small">New Stripe Pro subscriptions start with 7 days free, then $5.99/month. Card required.</p>
+              )}
+            </>
+          ) : (
+            <p className="muted small">
+              {billingError ||
+                (billingEnabled
+                  ? (isTrialLink() ? "First subscription: 7 days free, then $5.99/month. Card required. Cancel in Plans before the trial ends to avoid a charge." : "$5.99 billed monthly starting at checkout. Cancel in Plans.")
+                  : "You can still activate Pro with a code from the site owner.")}
+            </p>
+          )}
           <strong>Everything in Free, plus:</strong>
           <ul>
             {proFeatures.map((f) => (
@@ -3862,72 +3965,6 @@ function Flashcards() {
     </>
   );
 }
-function quizOutcome(quiz: Quiz, answers: (number | null)[]) {
-  const right = quiz.questions.reduce(
-    (n, q, i) => n + Number(q.answer === answers[i]),
-    0,
-  );
-  const wrong = quiz.questions.flatMap((q, i) =>
-    q.answer === answers[i]
-      ? []
-      : [
-          {
-            id: uid(),
-            subject: quiz.subject,
-            question: q.prompt,
-            answer: q.options[q.answer],
-            options: q.options,
-            explanation: q.explanation,
-            resolved: false,
-          },
-        ],
-  );
-  const attempt: Attempt = {
-    id: uid(),
-    quiz: quiz.id,
-    subject: quiz.subject,
-    date: today(),
-    correct: right,
-    total: quiz.questions.length,
-    topics: quiz.questions.map((q, i) => ({
-      topic: resolveQuestionTopic(
-        {
-          topic: q.topic,
-          prompt: q.prompt,
-          answer: q.options[q.answer],
-          explanation: q.explanation,
-        },
-        quiz.title,
-      ),
-      correct: q.answer === answers[i],
-    })),
-  };
-  const missed: MissedQuestion[] = quiz.questions.flatMap((q, i) =>
-    q.answer === answers[i]
-      ? []
-      : [
-          {
-            id: q.id,
-            topic: resolveQuestionTopic(
-              {
-                topic: q.topic,
-                prompt: q.prompt,
-                answer: q.options[q.answer],
-                explanation: q.explanation,
-              },
-              quiz.title,
-            ),
-            prompt: q.prompt,
-            options: q.options,
-            answerIndex: q.answer,
-            chosenIndex: answers[i] ?? null,
-            explanation: q.explanation,
-          },
-        ],
-  );
-  return { attempt, wrong, missed };
-}
-
 function LibraryPage({ unit }: { unit?: StudyUnit }) {
   const { s, set, go, quizExit } = useApp();
   const [mode, setMode] = useState<"lesson" | "practice" | "follow-up" | "result">("lesson");
@@ -3976,7 +4013,7 @@ function LibraryPage({ unit }: { unit?: StudyUnit }) {
           if (mode === "follow-up") {
             setResult({ correct: Number(answers[0] === currentUnit.followUp.answer), total: 1, practiceAgain: false });
           } else {
-            const { attempt, wrong } = quizOutcome(quiz, answers);
+            const { attempt, wrong } = quizOutcome(quiz, answers, currentUnit);
             set((old) => ({
               ...old,
               attempts: [...old.attempts, attempt],
@@ -5627,21 +5664,26 @@ function Insights() {
             {attempts
               .slice(-15)
               .reverse()
-              .map((a) => (
-                <div className="grade-row" key={a.id}>
-                  <strong>
-                    {s.quizzes.find((q) => q.id === a.quiz)?.title ||
-                      "Previous quiz"}
-                  </strong>
-                  <span>
-                    {subjectName(s, a.subject)} · {dateLabel(a.date)}
-                  </span>
-                  <strong>
-                    {a.correct}/{a.total} ·{" "}
-                    {Math.round((a.correct / a.total) * 100)}%
-                  </strong>
-                </div>
-              ))}
+              .map((a) => {
+                const { title, subject } = attemptLabels(
+                  a,
+                  s.quizzes.find((q) => q.id === a.quiz)?.title,
+                  subjectName(s, a.subject),
+                  findStudyUnit(a.quiz),
+                );
+                return (
+                  <div className="grade-row" key={a.id}>
+                    <strong>{title}</strong>
+                    <span>
+                      {subject} · {dateLabel(a.date)}
+                    </span>
+                    <strong>
+                      {a.correct}/{a.total} ·{" "}
+                      {Math.round((a.correct / a.total) * 100)}%
+                    </strong>
+                  </div>
+                );
+              })}
           </div>
           {!attempts.length && (
             <p className="muted">Your quiz results will appear here.</p>

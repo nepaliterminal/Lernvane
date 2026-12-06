@@ -22,17 +22,21 @@ export default function NextTestForecast({
   mistakes,
   packets,
   preferredPacket,
+  linkCourse,
+  hidden,
 }: {
   profile?: CurriculumProfile;
   today: string;
   packets: ReviewPacket[];
   preferredPacket?: ReviewPacket;
+  linkCourse: (subjectId: string) => void;
+  hidden?: boolean;
 } & Pick<State, "subjects" | "mistakes">) {
   const heading = useId();
   const [pickedDate, setDate] = useState<string>();
   const [pickedSubject, setBankSubject] = useState<string>();
-  const [test, setTest] = useState<{ date: string; bankSubject: string }>();
-  const courseSubject = profile ? forecastSubject(profile.course, subjects) : null;
+  const [test, setTest] = useState<{ date: string; bankSubject: string; curriculumOnly?: boolean }>();
+  const courseSubject = profile ? forecastSubject(profile.course, subjects, profile.subjectId) : null;
   const defaultSubject = pickedSubject || courseSubject;
   const defaultPacket =
     pickedSubject === undefined && preferredPacket && preferredPacket.testDate >= today
@@ -46,20 +50,21 @@ export default function NextTestForecast({
   const bankSubject = pickedSubject ?? (defaultPacket?.subject === courseSubject ? "" : defaultPacket?.subject ?? "");
   const date = pickedDate ?? defaultPacket?.testDate ?? "";
   const subject = test?.bankSubject || courseSubject;
-  const packet = test && matchingPacket(packets, subject, test.date);
+  const packet = test && !test.curriculumOnly ? matchingPacket(packets, subject, test.date) : undefined;
   const result =
     test &&
     nextTestForecast({
-      profile: !subject || courseSubject === subject ? profile : undefined,
+      profile,
       today,
       testDate: test.date,
       mistakes,
       subject,
+      courseSubject,
       packet,
     });
 
   return (
-    <section className="panel next-test" aria-labelledby={heading}>
+    <section className="panel next-test" aria-labelledby={heading} hidden={hidden}>
       <header className="section-head next-test-heading">
         <div className="next-test-heading-title">
           <span className="launchpad-icon sage">
@@ -127,6 +132,23 @@ export default function NextTestForecast({
         <p className="next-test-notice" role="status">
           {result.message}
         </p>
+      )}
+      {test && result?.subjectMismatch && (
+        <div className="row">
+          <button
+            type="button"
+            onClick={() => {
+              setDate(test.date);
+              setBankSubject("");
+              setTest({ date: test.date, bankSubject: "", curriculumOnly: true });
+            }}
+          >
+            Use current curriculum
+          </button>
+          <button type="button" onClick={() => linkCourse(test.bankSubject)}>
+            Link a course
+          </button>
+        </div>
       )}
       {test && result && result.topics.length > 0 && (
         <>
