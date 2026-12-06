@@ -23,12 +23,14 @@ export default function NextTestForecast({
   packets,
   preferredPacket,
   linkCourse,
+  hidden,
 }: {
   profile?: CurriculumProfile;
   today: string;
   packets: ReviewPacket[];
   preferredPacket?: ReviewPacket;
   linkCourse: (subjectId: string) => void;
+  hidden?: boolean;
 } & Pick<State, "subjects" | "mistakes">) {
   const heading = useId();
   const [pickedDate, setDate] = useState<string>();
@@ -62,7 +64,7 @@ export default function NextTestForecast({
     });
 
   return (
-    <section className="panel next-test" aria-labelledby={heading}>
+    <section className="panel next-test" aria-labelledby={heading} hidden={hidden}>
       <header className="section-head next-test-heading">
         <div className="next-test-heading-title">
           <span className="launchpad-icon sage">

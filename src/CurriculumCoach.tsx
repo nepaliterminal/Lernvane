@@ -276,8 +276,17 @@ export default function CurriculumCoach({
         phoneUser={phoneUser}
       />
 
-      {(p || !!packets.length) && !showEditor && !changingOrder && (
-        <NextTestForecast profile={p} today={day} subjects={subjects} mistakes={mistakes} packets={packets} preferredPacket={coachPacket} linkCourse={edit} />
+      {(p || !!packets.length) && (
+        <NextTestForecast
+          profile={p}
+          today={day}
+          subjects={subjects}
+          mistakes={mistakes}
+          packets={packets}
+          preferredPacket={coachPacket}
+          linkCourse={edit}
+          hidden={showEditor || changingOrder}
+        />
       )}
 
       {showEditor && (
