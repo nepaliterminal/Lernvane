@@ -150,11 +150,14 @@ export function generateOffline(notes, limit, random = Math.random) {
       continue;
     }
     const ranked = clozeTerms(sentence, repeated).sort((a, b) => b.length - a.length);
+    const find = (term) => new RegExp('(?<![\\p{L}\\p{M}])' + term.split(' ')
+      .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+') + '(?![\\p{L}\\p{M}])', 'giu');
+    // A single-word answer is not blanked inside a multiword answer ("Heat pumps heat buildings").
+    const spans = ranked.filter((term) => term.includes(' '))
+      .flatMap((term) => [...sentence.matchAll(find(term))].map((m) => [m.index, m.index + m[0].length]));
     for (const term of ranked.slice(0, 3)) {
-      const pattern = term.split(' ').map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+');
-      const masked = sentence
-        .split(new RegExp('(?<![\\p{L}\\p{M}])' + pattern + '(?![\\p{L}\\p{M}])', 'iu'))
-        .join('___');
+      const masked = sentence.replace(find(term), (match, at) =>
+        spans.some(([from, to]) => to - from > match.length && at >= from && at + match.length <= to) ? match : '___');
       if (/[\p{L}\p{N}]/u.test(masked.replaceAll('___', ''))) clozes.push({ term, front: masked, back: term });
     }
   }

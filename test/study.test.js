@@ -192,3 +192,9 @@ test('keeps cloze cards whose only clue is a number', () => {
   const { flashcards } = generateOffline('Carbon = 6', 20, () => 0.5);
   assert.deepEqual(flashcards, [{ front: '___ = 6', back: 'Carbon' }]);
 });
+
+test('does not blank a single-word answer inside a multiword answer', () => {
+  const { flashcards } = generateOffline('Heat pumps heat buildings. Heat pumps save energy.', 20, () => 0.5);
+  assert.ok(flashcards.some(({ front, back }) => back === 'heat' && front === 'Heat pumps ___ buildings.'));
+  assert.ok(flashcards.some(({ front, back }) => back === 'Heat pumps' && front === '___ heat buildings.'));
+});
