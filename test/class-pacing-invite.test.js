@@ -123,9 +123,11 @@ test("owners can turn off an invite, issue a fresh link and remove a member", as
   });
   let page;
   const user = { uid: "owner", getIdToken: async () => "test-only-token" };
+  const expiryInput = { validity: { badInput: true } };
   await renderer.act(async () => {
     page = renderer.create(
       React.createElement(ClassPacing, { user, quizzes: [], signIn() {}, authBusy: false }),
+      { createNodeMock: ({ props }) => props.type === "datetime-local" ? expiryInput : null },
     );
   });
   const link = () => page.root.findAllByProps({ "aria-label": "Class invite link" })[0];
@@ -135,8 +137,13 @@ test("owners can turn off an invite, issue a fresh link and remove a member", as
     );
   try {
     assert.match(link().props.value, /#invite=original$/);
+    await click("Rotate link");
+    assert.equal(actions.length, 0);
+    assert.match(page.root.findByProps({ role: "alert" }).children.join(""), /complete invite expiry/);
+    assert.match(link().props.value, /#invite=original$/);
     await click("Turn off link");
     assert.equal(link(), undefined);
+    expiryInput.validity.badInput = false;
     const expiry = "2099-12-31T17:30";
     renderer.act(() =>
       page.root.findByProps({ type: "datetime-local" }).props.onChange({ target: { value: expiry } }),

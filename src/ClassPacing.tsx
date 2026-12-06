@@ -287,6 +287,7 @@ function OwnerControls({
   onInviteChange,
 }: Invite & { user: User; id: string; onInviteChange: (invite: Invite) => void }) {
   const link = invite ? shareUrl(invite) : null;
+  const expiryInput = useRef<HTMLInputElement>(null);
   const [expires, setExpires] = useState("");
   const [inviteBusy, setInviteBusy] = useState(false);
   const [inviteStatus, setInviteStatus] = useState("");
@@ -318,9 +319,13 @@ function OwnerControls({
   }, [user, id, refresh]);
 
   async function changeInvite(action: "rotate-invite" | "revoke-invite") {
+    setInviteStatus("");
+    if (action === "rotate-invite" && expiryInput.current?.validity.badInput) {
+      setInviteError("Enter a complete invite expiry date and time, or clear the field.");
+      return;
+    }
     setInviteBusy(true);
     setInviteError("");
-    setInviteStatus("");
     try {
       const { invite, inviteExpiresAt } = await request<Invite>(user, {
         action,
@@ -399,6 +404,7 @@ function OwnerControls({
         <label>
           Expiry for the new link (optional, local time)
           <input
+            ref={expiryInput}
             type="datetime-local"
             value={expires}
             disabled={inviteBusy}
