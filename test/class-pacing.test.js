@@ -219,14 +219,23 @@ test(
         weeks: [{ week: weekStart, active: "1", signups: "1", invitesAccepted: "1" }],
       });
       const getView = (view) => handleUsage(new Request(origin + "/api/usage?view=" + view), env, usageDeps);
-      const signup = () => handleUsage(new Request(origin + "/api/usage?event=signups", {
-        method: "POST", headers: { origin, authorization: "Bearer member" },
-      }), env, usageDeps);
-      assert.equal((await signup()).status, 200);
+      const signup = (email = "joined@example.test") => handleUsage(
+        new Request(origin + "/api/usage?event=signups", {
+          method: "POST",
+          headers: { origin, authorization: "Bearer member", cookie: "cramly_usage_signup=1" },
+        }),
+        env,
+        { ...usageDeps, verifySignup: async () => email },
+      );
+      const signups = await Promise.all([signup(), signup("another@example.test"), signup("another@example.test")]);
+      assert.ok(signups.every((response) => response.status === 200));
       assert.deepEqual(await (await getView("signup-emails")).json(), {
-        total: "1",
-        entries: [{ email: "joined@example.test", created_at: weekStart + "T12:00:00+00:00" }],
+        total: "2",
+        entries: ["another@example.test", "joined@example.test"].map((email) => ({
+          email, created_at: weekStart + "T12:00:00+00:00",
+        })),
       });
+      assert.equal((await (await handleUsage(new Request(origin + "/api/usage"), env, usageDeps)).json()).signups, "2");
       const tab = "8e17a9a9-5649-4f77-9cec-7bd7475db4c7";
       const heartbeat = () => handleUsage(new Request(origin + "/api/usage?event=heartbeat", {
         method: "POST", headers: { origin, authorization: "Bearer member", "x-cramly-tab": tab },
@@ -243,7 +252,7 @@ test(
       await db.query("DROP TABLE usage_presence, usage_signup_emails");
       assert.equal((await heartbeat()).status, 503);
       assert.equal((await getView("signup-emails")).status, 503);
-      assert.equal((await signup()).status, 200);
+      assert.equal((await signup()).status, 503);
       assert.equal((await handleUsage(new Request(origin + "/api/usage"), env, usageDeps)).status, 200);
       assert.deepEqual((await call("member", { action: "list" })).classes, [
         { id, name: "Biology", owner: false },
