@@ -18,6 +18,7 @@ import { lockWebsite, securityRequest } from "./security";
 import BrandMark from "./BrandMark";
 import SupportQueue from "./SupportQueue";
 import AdminUsage from "./AdminUsage";
+import AdminLiveUsage from "./AdminLiveUsage";
 import AdminAudit from "./AdminAudit";
 import { HOSTING_SETTINGS_URL } from "../docs/firebase-config.js";
 
@@ -219,6 +220,7 @@ export default function Admin() {
           </div>
         </div>
         {status?.admin && <AdminUsage />}
+        {status?.admin && <AdminLiveUsage />}
         {status?.admin && <TrialCampaignReport />}
         {status?.admin && <SupportQueue onReply={() => setAuditVersion((version) => version + 1)} />}
         {status?.admin && <AdminAudit refreshKey={auditVersion} />}
