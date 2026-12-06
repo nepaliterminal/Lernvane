@@ -158,7 +158,7 @@ export function generateOffline(notes, limit, random = Math.random) {
     for (const term of ranked.slice(0, 3)) {
       const masked = sentence.replace(find(term), (match, at) =>
         spans.some(([from, to]) => to - from > match.length && at >= from && at + match.length <= to) ? match : '___');
-      if (/[\p{L}\p{N}]/u.test(masked.replaceAll('___', ''))) clozes.push({ term, front: masked, back: term });
+      if (masked.includes('___') && /[\p{L}\p{N}]/u.test(masked.replaceAll('___', ''))) clozes.push({ term, front: masked, back: term });
     }
   }
   const seen = new Set();

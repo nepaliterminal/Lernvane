@@ -198,3 +198,9 @@ test('does not blank a single-word answer inside a multiword answer', () => {
   assert.ok(flashcards.some(({ front, back }) => back === 'heat' && front === 'Heat pumps ___ buildings.'));
   assert.ok(flashcards.some(({ front, back }) => back === 'Heat pumps' && front === '___ heat buildings.'));
 });
+
+test('every cloze card has a blank', () => {
+  const { flashcards } = generateOffline('Heat pumps heat pumps. Heat pumps heat buildings.', 20, () => 0.5);
+  assert.ok(flashcards.length);
+  assert.ok(flashcards.every(({ front, back }) => front.includes('___') || front.startsWith('What is')), JSON.stringify(flashcards));
+});
