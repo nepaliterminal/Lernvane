@@ -169,3 +169,9 @@ test('prefers the rightmost phrase when repeated multiword terms overlap', () =>
   assert.ok(answers.includes('carbon dioxide'));
   for (const fragment of ['absorb carbon', 'dioxide']) assert.ok(!answers.includes(fragment), fragment);
 });
+
+test('does not join lowercase prose onto an unpunctuated Markdown heading', () => {
+  const { flashcards } = generateOffline('## Photosynthesis: overview\nplants convert sunlight into sugar.', 20, () => 0.5);
+  assert.ok(flashcards.some(({ front, back }) => front === 'What is Photosynthesis?' && back === 'overview'));
+  assert.ok(flashcards.some(({ front }) => front === '___ convert sunlight into sugar.'));
+});

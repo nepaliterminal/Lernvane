@@ -12,7 +12,8 @@ function noteSentences(notes) {
     const line = raw.trim();
     if (!line) { joinable = false; continue; }
     // Rejoin a sentence that was hard-wrapped onto the next line.
-    if (joinable && /^\p{Ll}/u.test(line) && !/[.!?:;]$/u.test(lines.at(-1)) && !readDefinition(line))
+    if (joinable && /^\p{Ll}/u.test(line) && !/[.!?:;]$/u.test(lines.at(-1)) && !/^#{1,6}\s/u.test(lines.at(-1)) &&
+        !readDefinition(line))
       lines[lines.length - 1] += ' ' + line;
     else lines.push(line);
     joinable = true;
