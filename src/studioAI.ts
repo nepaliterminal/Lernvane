@@ -1,5 +1,21 @@
 type StudioTool = "tutor" | "guide" | "summary" | "essay" | "practice";
 type ChatTurn = { role: string; text: string };
+const contextLimit = 60000;
+const historyHeading = "\n\nRecent conversation:\n";
+
+function recentConversation(chat: ChatTurn[]) {
+  const lines: string[] = [];
+  let remaining = contextLimit - historyHeading.length;
+  for (const { role, text } of chat.slice(-8).reverse()) {
+    const prefix = role + ": ";
+    const space = remaining - prefix.length - Number(lines.length > 0);
+    if (space <= 0) break;
+    lines.unshift(prefix + text.slice(-space));
+    if (text.length >= space) break;
+    remaining = space - text.length;
+  }
+  return lines.length ? historyHeading + lines.join("\n") : "";
+}
 
 export function studioRequest(
   tool: Exclude<StudioTool, "practice">,
@@ -20,15 +36,14 @@ export function studioRequest(
     case "essay":
       return { kind: tool, context: weakContext, message };
     case "tutor": {
-      const history = chat
-        .slice(-8)
-        .map((turn) => turn.role + ": " + turn.text.slice(0, 2000))
-        .join("\n");
-      const conversation = history ? "\n\nRecent conversation:\n" + history : "";
-      const topics = weakContext.slice(0, 60000 - conversation.length);
+      const conversation = recentConversation(chat);
+      const topics = weakContext.slice(0, contextLimit - conversation.length);
       return {
         kind: hintMode ? "tutor-hint" : tool,
-        context: note.slice(0, 60000 - topics.length - conversation.length) + topics + conversation,
+        context:
+          note.slice(0, contextLimit - topics.length - conversation.length) +
+          topics +
+          conversation,
         message,
       };
     }

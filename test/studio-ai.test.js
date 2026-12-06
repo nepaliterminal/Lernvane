@@ -104,3 +104,19 @@ test("regular tutor mode also handles a written hint request and keeps the lates
   assert.match(prompt, /If they ask for another hint, do not reveal the answer even after an attempt/);
   assert.ok(prompt.endsWith("\nSTUDENT:\n" + message));
 });
+
+test("hint-mode follow-ups see a student's attempt after a long pasted problem", async () => {
+  const problem = "Compare runoff from a parking lot and a meadow.";
+  const attempt = "My attempt: less water soaks into the parking lot.";
+  const posted = problem.padEnd(11000, " ") + "\n" + attempt;
+  const chat = [
+    { role: "You", text: "Earlier exercise".padEnd(12000, ".") },
+    ...Array.from({ length: 6 }, () => ({ role: "You", text: "x".repeat(12000) })),
+    { role: "You", text: posted },
+  ];
+  const request = studioRequest("tutor", note, "Is my reasoning right?", chat, true);
+  assert.equal(request.context.length, 60000);
+  assert.doesNotMatch(request.context, /Earlier exercise/);
+  const prompt = await providerPrompt(request, "free", "tutor", 10);
+  assert.ok(prompt.includes("You: " + posted + "\nSTUDENT:\n"));
+});
