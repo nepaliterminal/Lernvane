@@ -9,6 +9,7 @@ export type StudySet = {
     choices: string[];
     answerIndex: number;
     explanation: string;
+    topic?: string;
   }[];
   source: string;
   reason?: string;

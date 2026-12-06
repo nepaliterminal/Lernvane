@@ -1,4 +1,5 @@
 import { today, uid, type Attempt, type Quiz } from "./model.ts";
+import { resolveQuestionTopic, type MissedQuestion } from "./quizDebrief.ts";
 
 export function quizOutcome(
   quiz: Quiz,
@@ -24,6 +25,18 @@ export function quizOutcome(
           },
         ],
   );
+  const topicFor = (q: Quiz["questions"][number]) =>
+    libraryLesson
+      ? q.topic
+      : resolveQuestionTopic(
+          {
+            topic: q.topic,
+            prompt: q.prompt,
+            answer: q.options[q.answer],
+            explanation: q.explanation,
+          },
+          quiz.title,
+        );
   const attempt: Attempt = {
     id: uid(),
     quiz: quiz.id,
@@ -32,7 +45,7 @@ export function quizOutcome(
     correct: right,
     total: quiz.questions.length,
     topics: quiz.questions.map((q, i) => ({
-      topic: q.topic,
+      topic: topicFor(q),
       correct: q.answer === answers[i],
     })),
     ...(libraryLesson && {
@@ -42,7 +55,22 @@ export function quizOutcome(
       },
     }),
   };
-  return { attempt, wrong };
+  const missed: MissedQuestion[] = quiz.questions.flatMap((q, i) =>
+    q.answer === answers[i]
+      ? []
+      : [
+          {
+            id: q.id,
+            topic: topicFor(q),
+            prompt: q.prompt,
+            options: q.options,
+            answerIndex: q.answer,
+            chosenIndex: answers[i] ?? null,
+            explanation: q.explanation,
+          },
+        ],
+  );
+  return { attempt, wrong, missed };
 }
 
 export function attemptLabels(

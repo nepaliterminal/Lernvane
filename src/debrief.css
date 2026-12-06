@@ -47,3 +47,43 @@
 .quiz-debrief .panel button {
   margin-top: 14px;
 }
+.quiz-debrief .debrief-lead {
+  font-size: 16px;
+}
+.quiz-debrief .debrief-takeaway {
+  color: var(--muted);
+}
+.quiz-debrief .debrief-next {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.quiz-debrief .debrief-next h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--muted);
+}
+.quiz-debrief .debrief-choices {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.quiz-debrief .debrief-choice {
+  margin-top: 0;
+  text-align: left;
+  justify-content: flex-start;
+}
+.quiz-debrief .debrief-choice.is-right {
+  border-color: var(--good, #2e7d32);
+  background: color-mix(in srgb, var(--good, #2e7d32) 12%, transparent);
+}
+.quiz-debrief .debrief-choice.is-wrong {
+  border-color: var(--bad, #b42318);
+  background: color-mix(in srgb, var(--bad, #b42318) 12%, transparent);
+}
+.quiz-debrief .debrief-feedback {
+  margin-top: 10px;
+  font-weight: 500;
+}

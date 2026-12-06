@@ -116,6 +116,7 @@ import PracticeSheet from "./PracticeSheet";
 import CardMatch from "./CardMatch";
 import ReviewForecast from "./ReviewForecast";
 import QuizDebrief from "./QuizDebrief.tsx";
+import { resolveQuestionTopic, type MissedQuestion } from "./quizDebrief";
 import PhotoStudy from "./PhotoStudy";
 import GradedTestImport from "./GradedTestImport";
 import FocusReader from "./FocusReader";
@@ -868,7 +869,15 @@ function App() {
         options: q.choices,
         answer: q.answerIndex,
         explanation: q.explanation,
-        topic: title,
+        topic: resolveQuestionTopic(
+          {
+            topic: q.topic,
+            prompt: q.question,
+            answer: q.choices?.[q.answerIndex],
+            explanation: q.explanation,
+          },
+          title,
+        ),
       }));
       const cards: Card[] = result.flashcards.map((c: any) => ({
         id: uid(),
@@ -4054,9 +4063,9 @@ function Quizzes() {
     exam: boolean;
     minutes: number;
   } | null>(null);
-  const [result, setResult] = useState<(Attempt & { bonusId?: string }) | null>(
-    null,
-  );
+  const [result, setResult] = useState<
+    (Attempt & { bonusId?: string; missed?: MissedQuestion[] }) | null
+  >(null);
   const [adaptive, setAdaptive] = useState(false);
   const quizzes = s.quizzes.filter(
     (x) => subject === "all" || x.subject === subject,
@@ -4120,20 +4129,43 @@ function Quizzes() {
     });
   }
   function start(quiz: Quiz, exam = false, minutes = 10) {
-    const rates = mastery(s.attempts);
+    const norm = (t: string) => t.trim().toLowerCase();
+    const rateForTopic = (topic: string) => {
+      const target = norm(topic);
+      if (!target) return null;
+      let right = 0;
+      let total = 0;
+      for (const a of s.attempts) {
+        for (const t of a.topics) {
+          if (norm(t.topic) === target) {
+            total++;
+            if (t.correct) right++;
+          }
+        }
+      }
+      return total ? Math.round((right / total) * 100) : null;
+    };
+    const rateFor = (q: Question) => {
+      const resolved = resolveQuestionTopic(
+        {
+          topic: q.topic,
+          prompt: q.prompt,
+          answer: q.options[q.answer],
+          explanation: q.explanation,
+        },
+        quiz.title,
+      );
+      return rateForTopic(resolved) ?? rateForTopic(q.topic) ?? 50;
+    };
     const questions =
       adaptive && pro
-        ? [...quiz.questions].sort(
-            (a, b) =>
-              (rates.find((t) => t.topic === a.topic)?.value ?? 50) -
-              (rates.find((t) => t.topic === b.topic)?.value ?? 50),
-          )
+        ? [...quiz.questions].sort((a, b) => rateFor(a) - rateFor(b))
         : quiz.questions;
     setResult(null);
     setActive({ quiz: { ...quiz, questions }, exam, minutes });
   }
   function complete(quiz: Quiz, answers: (number | null)[]) {
-    const { attempt, wrong } = quizOutcome(quiz, answers);
+    const { attempt, wrong, missed } = quizOutcome(quiz, answers);
     set((old) => ({
       ...old,
       attempts: [...old.attempts, attempt],
@@ -4141,6 +4173,7 @@ function Quizzes() {
     }));
     setResult({
       ...attempt,
+      missed,
       bonusId:
         answers.length && answers.every((answer) => answer !== null)
           ? quiz.id
@@ -4162,14 +4195,15 @@ function Quizzes() {
   const bonus = wallet && result?.bonusId ? (
     <QuizBonus key={result.bonusId} id={result.bonusId} act={walletAction} />
   ) : null;
-  if (pro && result && (subject === "all" || subject === result.subject))
+  if (pro && result && (subject === "all" || subject === result.subject)) {
+    const resultQuiz = s.quizzes.find((q) => q.id === result.quiz);
     return (
       <QuizDebrief
         attempt={result}
         bonus={bonus}
-        title={
-          s.quizzes.find((q) => q.id === result.quiz)?.title ?? "Quiz result"
-        }
+        title={resultQuiz?.title ?? "Quiz result"}
+        missed={result.missed}
+        questions={resultQuiz?.questions}
         plans={s.plans}
         add={(plan) =>
           set((old) =>
@@ -4184,6 +4218,7 @@ function Quizzes() {
         close={() => setResult(null)}
       />
     );
+  }
   const latest = new Map(s.attempts.map((a) => [a.quiz, a]));
   return (
     <>
