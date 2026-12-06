@@ -161,3 +161,11 @@ test('reports why Lernvane AI failed when it falls back to local generation', as
   assert.equal(local.source, 'offline');
   assert.equal(local.reason, undefined);
 });
+
+test('prefers the rightmost phrase when repeated multiword terms overlap', () => {
+  const { flashcards } = generateOffline('Leaves absorb carbon dioxide from air. Roots never absorb carbon dioxide at night.',
+    20, () => 0.5);
+  const answers = flashcards.map(({ back }) => back);
+  assert.ok(answers.includes('carbon dioxide'));
+  for (const fragment of ['absorb carbon', 'dioxide']) assert.ok(!answers.includes(fragment), fragment);
+});
