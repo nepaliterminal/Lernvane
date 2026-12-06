@@ -181,3 +181,9 @@ test('still makes a card for the word after a multiword answer', () => {
   const answers = flashcards.map(({ back }) => back);
   for (const answer of ['Neural networks', 'classify', 'detect']) assert.ok(answers.includes(answer), answer);
 });
+
+test('skips cloze cards that would leave no clue, such as a one-word heading', () => {
+  const { flashcards } = generateOffline('## Photosynthesis\nplants convert sunlight into sugar.', 20, () => 0.5);
+  assert.ok(flashcards.length);
+  assert.ok(flashcards.every(({ front }) => /\p{L}/u.test(front.replaceAll('___', ''))));
+});
