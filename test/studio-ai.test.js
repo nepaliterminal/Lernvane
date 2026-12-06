@@ -121,19 +121,21 @@ test("hint-mode follow-ups see a student's attempt after a long pasted problem",
   assert.ok(prompt.includes("You: " + posted + "\nSTUDENT:\n"));
 });
 
-test("a selected passage and the latest student attempt take priority over a long tutor history", async () => {
+test("a selected passage, the latest attempt, and the tutor's guiding question survive long history", async () => {
   const passage = "Lesson transcript:".padEnd(48000, " ") + note;
   const attempt = "My attempt: less water soaks into the parking lot.";
   const posted = "Compare a parking lot and a meadow.".padEnd(11000, " ") + attempt;
+  const question = "Where would a puddle stay longer?";
   const chat = [
     { role: "You", text: "Older problem".padEnd(12000, ".") },
     { role: "You", text: posted },
-    { role: "Lernvane", text: "Previous feedback".padEnd(4000, ".") },
+    { role: "Lernvane", text: "Previous feedback".padEnd(4000, ".") + "\n" + question },
   ];
   const request = studioRequest("tutor", passage, "Is my reasoning right?", chat, true);
   assert.ok(request.context.length <= 60000);
   assert.doesNotMatch(request.context, /Older problem/);
   const prompt = await providerPrompt(request, "free", "tutor", 10);
   assert.ok(prompt.includes("\nCONTEXT:\n" + passage + "\n"));
-  assert.ok(prompt.includes("You: " + posted));
+  assert.ok(prompt.includes(attempt + "\nLernvane: "));
+  assert.ok(prompt.endsWith(question + "\nSTUDENT:\nIs my reasoning right?"));
 });
