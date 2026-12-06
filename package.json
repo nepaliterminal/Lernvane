@@ -36,6 +36,14 @@
     "unified": "11.0.5",
     "unist-util-visit": "5.2.0"
   },
+  "overrides": {
+    "kokoro-js": {
+      "@huggingface/transformers": {
+        "onnxruntime-node": "1.29.0"
+      }
+    },
+    "sharp": "0.35.6"
+  },
   "devDependencies": {
     "@types/hast": "3.0.5",
     "@types/qrcode": "1.5.5",
