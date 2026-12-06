@@ -4093,13 +4093,25 @@ function Quizzes() {
   }
   function start(quiz: Quiz, exam = false, minutes = 10) {
     const rates = mastery(s.attempts);
+    const rateFor = (q: Question) => {
+      const resolved = resolveQuestionTopic(
+        {
+          topic: q.topic,
+          prompt: q.prompt,
+          answer: q.options[q.answer],
+          explanation: q.explanation,
+        },
+        quiz.title,
+      );
+      return (
+        rates.find((t) => t.topic === resolved)?.value ??
+        rates.find((t) => t.topic === q.topic)?.value ??
+        50
+      );
+    };
     const questions =
       adaptive && pro
-        ? [...quiz.questions].sort(
-            (a, b) =>
-              (rates.find((t) => t.topic === a.topic)?.value ?? 50) -
-              (rates.find((t) => t.topic === b.topic)?.value ?? 50),
-          )
+        ? [...quiz.questions].sort((a, b) => rateFor(a) - rateFor(b))
         : quiz.questions;
     setResult(null);
     setActive({ quiz: { ...quiz, questions }, exam, minutes });
