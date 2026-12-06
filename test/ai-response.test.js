@@ -102,3 +102,32 @@ test("AI replies, quota errors and usage remain intact", async () => {
     /Daily Lernvane AI limit reached/,
   );
 });
+
+test("AI failures surface a shareable application or hosting request ID, not raw error details", async () => {
+  const appId = "21235179-65d5-43a0-9a33-f927aaa10000";
+  const hostId = "pdx1::pdx1::test-123abc";
+  await assert.rejects(
+    requestCramlyAI(request, undefined, async () =>
+      Response.json({
+        error: "Lernvane AI took too long to respond. Please retry.",
+        code: "provider_timeout",
+        requestId: appId,
+      }, { status: 504, headers: { "x-vercel-id": hostId } }),
+    ),
+    { message: "Lernvane AI took too long to respond. Please retry. Request ID: " + appId },
+  );
+  await assert.rejects(
+    requestCramlyAI(request, undefined, async () =>
+      new Response("Internal hosting details", {
+        status: 502,
+        headers: { "x-vercel-id": hostId },
+      }),
+    ),
+    (error) => {
+      assert.match(error.message, /HTTP 502/);
+      assert.ok(error.message.endsWith("Request ID: " + hostId));
+      assert.doesNotMatch(error.message, /Internal hosting details/);
+      return true;
+    },
+  );
+});
