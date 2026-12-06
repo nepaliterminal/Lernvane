@@ -144,7 +144,7 @@ test(
         invite,
         revision,
       } = await call("owner", schedule, 201, true);
-      for (const account of ["first", "second", "expired"])
+      for (const account of ["first", "second", "expired", "removed"])
         await call(account, { action: "join", invite }, 200, true);
       const publish = {
         action: "publish",
@@ -229,6 +229,32 @@ test(
         ],
       );
       assert.ok(results.standings.every((r) => !("account" in r)));
+      assert.equal(
+        (await call("removed", { ...start, nickname: "RemovedRacer" })).battle.phase,
+        "racing",
+      );
+      assert.equal((await call("removed", read)).battle.questions.length, questions.length);
+      const { memberId } = await call(
+        "removed",
+        { action: "get", id: classId },
+        200,
+        true,
+      );
+      await call("owner", { action: "revoke-invite", id: classId }, 200, true);
+      await call("owner", { action: "remove-member", id: classId, memberId }, 200, true);
+      await call("removed", { action: "join", invite }, 404, true);
+      for (const action of [read, start, finish, publish]) {
+        assert.deepEqual(await call("removed", action, 404), {
+          error: "Class schedule not found.",
+        });
+      }
+      const { rows } = await db.query(
+        "SELECT score FROM quiz_battle_racers WHERE battle_id = $1 AND account = $2",
+        [battle.id, "removed"],
+      );
+      assert.deepEqual(rows, [{ score: null }]);
+      assert.deepEqual((await call("first", read)).battle.standings, results.standings);
+      assert.equal((await call("owner", read)).battle.id, battle.id);
       await call("expired", { ...start, nickname: "TooSlow" });
       now += battleDurationMs;
       await call("expired", finish, 409);

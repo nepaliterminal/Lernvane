@@ -5,7 +5,7 @@
       "main": true
     }
   },
-  "buildCommand": "npm run build",
+  "buildCommand": "npm run db:check && npm run build",
   "outputDirectory": "docs",
   "functions": {
     "api/ai.js": { "maxDuration": 60 }
