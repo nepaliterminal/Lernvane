@@ -73,7 +73,9 @@ export function sharedLimiter({ prefix, limit, windowMs, maxEntries = 10000 }) {
                SELECT bucket FROM cramly_rate_limits
                WHERE reset_at <= COALESCE($1::timestamptz, clock_timestamp())
                LIMIT 100
-             )`,
+               FOR UPDATE SKIP LOCKED
+             )
+             AND reset_at <= COALESCE($1::timestamptz, clock_timestamp())`,
             [nowIso],
           )
           .catch(() => {});
