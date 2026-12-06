@@ -125,6 +125,7 @@ import LazyMode from "./LazyMode";
 import { blankSelection, addClozeCard } from "./clozeCard";
 import { securityRequest, lockWebsite } from "./security";
 import { reportActiveWeek } from "../docs/usage.js";
+import { watchPresence } from "../docs/presence.js";
 import { billingRequest } from "../docs/billing.js";
 import { useBilling } from "./useBilling";
 import { proAccessCodeStatus, workspacePlanLabel } from "./workspace-plan.js";
@@ -487,6 +488,9 @@ function App() {
     account && account.uid === authSDK?.instance.currentUser?.uid
       ? authSDK.instance.currentUser
       : null;
+  useEffect(() => {
+    if (billingUser && !demo) return watchPresence(billingUser);
+  }, [billingUser, demo]);
   const { billing, refresh: refreshBilling } = useBilling(billingEnabled, billingUser);
   const crams = useCrams(cramsEnabled, billingUser);
   const reward = useCallback<Context["reward"]>(

@@ -120,6 +120,8 @@ Reapply `scripts/class-pacing.sql` before deploying the owner-only **Usage** rep
 
 Keep the existing public `VITE_FIREBASE_API_KEY` and `VITE_FIREBASE_PROJECT_ID` available at server runtime so the signup counter can verify recent account creation with Firebase. If verification is unavailable, sign-in still works but that signup is not counted.
 
+Reapply `scripts/class-pacing.sql` in one transaction to enable **Online right now** and **Sign-up emails**. Presence stores a random ID for each visible signed-in tab plus its last heartbeat, never the account or email. It counts tabs seen within two minutes; new heartbeats sweep rows older than five minutes. Installations that require cleanup when nobody is online can schedule `DELETE FROM usage_presence WHERE last_seen < now() - interval '5 minutes';`. The owner-only email list stores the normalized Firebase email and account creation date only for new sign-ups after rollout, with no backfill. The original Usage report still uses only aggregate counts.
+
 ### Hosted AI
 
 Lernvane AI uses FreeModel through the protected `/api/ai` route. Set the server-only `CRAMLY_AI_API_KEY` in the hosting environment and deploy. The default model is `deepseek-v4.1-flash-1017`; optionally set `CRAMLY_AI_MODEL` to another model enabled on your account. Apply `scripts/ai-usage.sql` to the same PostgreSQL database as the Crams wallet before deployment. AI requests fail closed when the usage database is unavailable. Test cloud generation locally with the protected server (`npm run build` followed by `node --env-file=.env.local server/serve.mjs`).

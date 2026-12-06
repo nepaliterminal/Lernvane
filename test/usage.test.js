@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { generateKeyPair, SignJWT } from "jose";
 import { signToken } from "../server/security.js";
+import { firebaseSignupEmail } from "../server/firebase-account.js";
 import { handleUsage } from "../server/usage.js";
 import { usageWeek } from "../docs/usage.js";
 
@@ -29,8 +31,8 @@ const post = (event, cookie, extra = {}) =>
     method: "POST",
     headers: { origin, cookie, authorization: "Bearer fixture", ...extra },
   });
-const read = (cookie) =>
-  new Request(origin + "/api/usage", { headers: { cookie } });
+const read = (cookie, view) =>
+  new Request(origin + "/api/usage" + (view ? "?view=" + view : ""), { headers: { cookie } });
 
 test("usage weeks roll over on Monday UTC, including across New Year's", () => {
   assert.equal(usageWeek(new Date("2026-01-04T23:59:59Z")), "2025-12-29");
@@ -99,7 +101,7 @@ test("a signup needs a recently created Firebase account and only counts once in
   let createdAt = String(now.getTime() - 600_000);
   const deps = {
     now: () => now,
-    verify: async () => "account-identity-never-written",
+    verifySignup: async () => "new-signup@example.test",
     fetch: async (url, options) => {
       assert.equal(
         url.origin + url.pathname,
@@ -148,14 +150,72 @@ test("a signup needs a recently created Firebase account and only counts once in
     200,
   );
   assert.equal(lookups, 4);
-  assert.deepEqual(writes, [["signups", "2026-01-05"]]);
+  assert.deepEqual(writes, [
+    ["signups", "2026-01-05"],
+    ["new-signup@example.test", new Date(now.getTime() - 30_000)],
+  ]);
+  const withoutEmailTable = await handleUsage(post("signups", site), env, {
+    ...deps,
+    db: { query: async (sql) => {
+      if (sql.includes("usage_signup_emails")) throw Error("Table not migrated");
+    } },
+  });
+  assert.equal(withoutEmailTable.status, 200);
   const unavailable = await handleUsage(post("signups", site), env, {
     ...deps,
     fetch: async () => Response.json({}, { status: 500 }),
   });
   assert.equal(unavailable.status, 503);
   assert.equal(unavailable.headers.get("set-cookie"), null);
-  assert.equal(writes.length, 1);
+  assert.equal(writes.length, 2);
+});
+
+test("signup email comes from a project-verified Firebase token and supports password sign-ups", async () => {
+  const { privateKey, publicKey } = await generateKeyPair("RS256");
+  const token = await new SignJWT({
+    email: "Signup@EXAMPLE.test",
+    firebase: { sign_in_provider: "password" },
+    auth_time: Math.floor(Date.now() / 1000),
+  }).setProtectedHeader({ alg: "RS256" }).setIssuedAt().setExpirationTime("5m")
+    .setSubject("fixture").setAudience("usage-test")
+    .setIssuer("https://securetoken.google.com/usage-test").sign(privateKey);
+  assert.equal(await firebaseSignupEmail(token, "usage-test", publicKey), "signup@example.test");
+  await assert.rejects(firebaseSignupEmail(token, "other-project", publicKey));
+});
+
+test("live reads reject ordinary site sessions and keep admin responses private", async () => {
+  const readError = { db: { query: async () => { throw Error("Missing table"); } } };
+  for (const view of ["online", "signup-emails"]) {
+    assert.equal((await handleUsage(read(await signed("site"), view), env, readError)).status, 403);
+    const response = await handleUsage(read(await signed("admin"), view), env, readError);
+    assert.equal(response.status, 503);
+    assert.match(response.headers.get("cache-control"), /private, no-store/);
+  }
+});
+
+test("heartbeats require a same-origin signed-in request, valid UUID and rate capacity", async () => {
+  const writes = [];
+  const deps = {
+    verify: async (token) => assert.equal(token, "fixture"),
+    db: { query: async (_sql, values) => writes.push(values) },
+  };
+  const site = await signed("site");
+  const tabId = "8e17a9a9-5649-4f77-9cec-7bd7475db4c7";
+  const headers = { "x-cramly-tab": tabId };
+  for (const [request, status] of [
+    [post("heartbeat", site, { ...headers, origin: "https://elsewhere.example" }), 403],
+    [post("heartbeat", "", headers), 401],
+    [post("heartbeat", site, { ...headers, authorization: "Bearer invalid" }), 401],
+    [post("heartbeat", site), 400],
+  ]) {
+    assert.equal((await handleUsage(request, env, deps)).status, status);
+  }
+  assert.equal((await handleUsage(post("heartbeat", site, headers), env, {
+    ...deps, allowReport: () => false,
+  })).status, 429);
+  assert.deepEqual(writes, []);
+  assert.equal((await handleUsage(post("heartbeat", site, headers), env, deps)).status, 204);
+  assert.deepEqual(writes, [[tabId], undefined]);
 });
 
 test("usage reports have a per-instance rate limit with no identity storage", async () => {

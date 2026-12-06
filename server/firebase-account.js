@@ -35,6 +35,12 @@ export async function firebaseAccount(token, project, keys = googleKeys) {
   return (await verifiedFirebaseIdentity(token, project, keys)).account;
 }
 
+export async function firebaseSignupEmail(token, project, keys = googleKeys) {
+  const { payload } = await verifiedFirebaseIdentity(token, project, keys);
+  const email = typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
+  return email.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(email) ? email : null;
+}
+
 export async function firebaseAdminAccount(token, project, keys = googleKeys) {
   const { account, payload } = await verifiedFirebaseIdentity(token, project, keys);
   if (

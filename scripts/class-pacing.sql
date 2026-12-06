@@ -64,3 +64,15 @@ DROP TRIGGER IF EXISTS count_class_pacing_invite ON class_pacing_members;
 CREATE TRIGGER count_class_pacing_invite
 AFTER INSERT ON class_pacing_members
 FOR EACH ROW EXECUTE FUNCTION count_class_pacing_invite();
+
+CREATE TABLE IF NOT EXISTS usage_presence (
+  tab_id uuid PRIMARY KEY,
+  last_seen timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS usage_presence_by_last_seen ON usage_presence (last_seen);
+
+CREATE TABLE IF NOT EXISTS usage_signup_emails (
+  email text PRIMARY KEY,
+  created_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS usage_signup_emails_by_created_at ON usage_signup_emails (created_at DESC, email);

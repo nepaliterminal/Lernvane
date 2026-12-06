@@ -1,5 +1,6 @@
 import { FIREBASE_CONFIG } from './firebase-config.js';
 import { reportActiveWeek } from './usage.js';
+import { watchPresence } from './presence.js';
 
 async function loadFirebase() {
   const [app, auth] = await Promise.all([
@@ -35,6 +36,7 @@ export async function mountAuth(document, {
     const provider = new sdk.GoogleAuthProvider();
     let uid;
     let activeUser;
+    let stopPresence = () => {};
     const reportUsage = () => {
       if (activeUser) void reportActiveWeek(activeUser, { browser: document.defaultView, request });
     };
@@ -88,6 +90,7 @@ export async function mountAuth(document, {
     }
 
     sdk.onAuthStateChanged(auth, async (user) => {
+      stopPresence();
       activeUser = null;
       const previousUid = uid;
       uid = user?.uid ?? null;
@@ -127,6 +130,7 @@ export async function mountAuth(document, {
       if (previousUid === null) $('main').focus();
       activeUser = user;
       reportUsage();
+      stopPresence = watchPresence(user, { browser: document.defaultView, document, request });
     });
   } catch {
     status.textContent = 'Google sign-in is unavailable. Reload the page to try again.';
