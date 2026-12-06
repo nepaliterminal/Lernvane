@@ -29,6 +29,8 @@ Use the [Netlify deployment checklist](NETLIFY.md). Do **not** upload `docs/` to
 
 Only pushes to `main` trigger a Git deployment. Test feature branches locally or in GitHub Actions; don't start manual Vercel previews for routine PR checks.
 
+Vercel checks the target database schema before building. Set the server-only `CRAMLY_DATABASE_URL` in the Vercel build environment. A missing URL, an unreachable database, or missing Class Pacing invite or shared rate-limit schema fails the build with a diagnostic. Apply [`scripts/class-pacing.sql`](scripts/class-pacing.sql) and [`scripts/rate-limits.sql`](scripts/rate-limits.sql) to the target database before deploying, with the deployment owner's approval for production. The check only reads schema metadata; it does not apply migrations. Run `npm run db:check` with the target environment's database URL for an explicit preflight. Plain local `npm run build` does not need a database.
+
 To ship several PRs in one production deployment:
 
 1. Create a shared `release/<name>` branch from current `main`. Update older feature branches with the main-only deploy policy before pushing more changes.
