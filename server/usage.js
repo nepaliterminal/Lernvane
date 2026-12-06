@@ -1,5 +1,6 @@
 import { database } from "./database.js";
 import { firebaseAccount, firebaseSignupEmail } from "./firebase-account.js";
+import { sharedLimiter } from "./rate-limit.js";
 import { privateHeaders, readCookie, sessions } from "./security.js";
 import { usageWeek } from "../docs/usage.js";
 
@@ -11,23 +12,16 @@ const json = (body, status = 200, headers) =>
   Response.json(body, { status, headers: privateHeaders(headers) });
 const unavailable = () => json({ error: "Usage counts are unavailable." }, 503);
 
-function rateLimit(limit) {
-  let minute = -1;
-  let reports = 0;
-  return (now) => {
-    const current = Math.floor(now.getTime() / 60_000);
-    if (minute !== current) {
-      minute = current;
-      reports = 0;
-    }
-    if (reports >= limit) return false;
-    reports++;
-    return true;
-  };
-}
-
-const allowReport = rateLimit(60);
-const allowHeartbeat = rateLimit(600);
+const allowReport = sharedLimiter({
+  prefix: "usage",
+  limit: 60,
+  windowMs: 60_000,
+});
+const allowHeartbeat = sharedLimiter({
+  prefix: "usage",
+  limit: 600,
+  windowMs: 60_000,
+});
 
 async function recentlyCreated(token, apiKey, now, request) {
   if (!apiKey) throw Error("Firebase API key is not configured");
@@ -98,7 +92,14 @@ export async function handleUsage(request, env = process.env, deps = {}) {
       (metric === "signups" && readCookie(request, signupCookie) === "1")
     )
       return json({ week });
-    if (!(deps.allowReport ?? (metric === "heartbeat" ? allowHeartbeat : allowReport))(now))
+    const allowed = deps.allowReport
+      ? await deps.allowReport(now)
+      : await (metric === "heartbeat" ? allowHeartbeat : allowReport)(
+          metric === "heartbeat" ? "heartbeat" : "report",
+          env,
+          { now: deps.now ? now : undefined },
+        );
+    if (!allowed)
       return json({ error: "Too many usage reports." }, 429);
   }
   try {

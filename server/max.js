@@ -1,9 +1,10 @@
-import { billingLimiter, firebaseAccount } from "./billing.js";
+import { firebaseAccount } from "./billing.js";
 import { verifiedPlan } from "./entitlements.js";
 import { walletStore } from "./cram-store.js";
+import { sharedLimiter } from "./rate-limit.js";
 import { configuration, privateHeaders, sessions } from "./security.js";
 
-const allow = billingLimiter();
+const allow = sharedLimiter({ prefix: "max", limit: 20, windowMs: 60_000 });
 const deny = (error, status) => ({
   response: Response.json({ error }, { status, headers: privateHeaders() }),
 });
@@ -36,7 +37,10 @@ export async function requireMax(request, env = process.env, deps = {}) {
   } catch {
     return deny("Sign in with Google to use Max tools.", 401);
   }
-  if (!(deps.allow ?? allow)(account))
+  const allowed = deps.allow
+    ? await deps.allow(account)
+    : await allow(account, env);
+  if (!allowed)
     return deny("Too many requests. Try again shortly.", 429);
   try {
     const store = env.CRAMLY_DATABASE_URL && (deps.store ?? walletStore(env));

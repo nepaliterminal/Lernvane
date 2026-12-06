@@ -1,3 +1,4 @@
+import { readBoundedBytes } from "./body-limit.js";
 import { requireMax } from "./max.js";
 import { privateHeaders } from "./security.js";
 import { cloudStore } from "./cloud-store.js";
@@ -31,12 +32,10 @@ export async function handleCloudHistory(
       },
       413,
     );
-  if (Number(request.headers.get("content-length")) > BACKUP_REQUEST_BYTES)
-    return large();
   let body;
   try {
-    const bytes = await request.arrayBuffer();
-    if (bytes.byteLength > BACKUP_REQUEST_BYTES) return large();
+    const bytes = await readBoundedBytes(request, BACKUP_REQUEST_BYTES);
+    if (bytes === null) return large();
     body = JSON.parse(new TextDecoder().decode(bytes));
     if (!body || typeof body !== "object") throw Error();
   } catch {
