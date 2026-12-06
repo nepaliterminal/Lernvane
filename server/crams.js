@@ -1,12 +1,19 @@
 import Stripe from "stripe";
 import { PACKS } from "../src/cramCatalog.js";
-import { billingLimiter, firebaseAccount } from "./billing.js";
+import {
+  CRAMS_BODY_LIMIT,
+  CRAMS_WEBHOOK_BODY_LIMIT,
+  readBoundedBytes,
+  readBoundedText,
+} from "./body-limit.js";
+import { firebaseAccount } from "./billing.js";
+import { sharedLimiter } from "./rate-limit.js";
 import { configuration, sessions, privateHeaders } from "./security.js";
 import { walletStore } from "./cram-store.js";
 import { mutateWallet, summary, WalletError } from "./cram-economy.js";
 import { verifiedPlan } from "./entitlements.js";
 
-const allow = billingLimiter();
+const allow = sharedLimiter({ prefix: "crams", limit: 20, windowMs: 60_000 });
 const json = (value, status = 200) =>
   Response.json(value, { status, headers: privateHeaders() });
 const stripeClient = (env) =>
@@ -60,11 +67,13 @@ export async function handleCramsWebhook(
   if (request.method !== "POST") return json({ error: "POST required." }, 405);
   if (!env.CRAMLY_DATABASE_URL || !stripeConfigured(env))
     return json({ error: "Not configured." }, 503);
+  const raw = await readBoundedBytes(request, CRAMS_WEBHOOK_BODY_LIMIT);
+  if (raw === null) return json({ error: "Request too large." }, 413);
   const stripe = deps.stripe ?? stripeClient(env);
   let event;
   try {
     event = await stripe.webhooks.constructEventAsync(
-      new Uint8Array(await request.arrayBuffer()),
+      raw,
       request.headers.get("stripe-signature"),
       env.STRIPE_CRAMS_WEBHOOK_SECRET,
     );
@@ -117,12 +126,15 @@ export async function handleCrams(request, env = process.env, deps = {}) {
   } catch {
     return json({ error: "Sign in with Google to use crams." }, 401);
   }
-  if (!(deps.allow ?? allow)(account))
+  const allowed = deps.allow
+    ? await deps.allow(account)
+    : await allow(account, env);
+  if (!allowed)
     return json({ error: "Too many requests. Try again in a minute." }, 429);
   let body;
   try {
-    const raw = await request.text();
-    if (raw.length > 1024) return json({ error: "Request too large." }, 413);
+    const raw = await readBoundedText(request, CRAMS_BODY_LIMIT);
+    if (raw === null) return json({ error: "Request too large." }, 413);
     body = JSON.parse(raw);
     if (!body || typeof body !== "object") throw Error();
   } catch {

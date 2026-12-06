@@ -1,6 +1,8 @@
 import { firebaseAccount, firebaseAdminAccount } from "./firebase-account.js";
 import { adminClientIp, adminStore } from "./admin-store.js";
 import { decodeTotpSecret, matchingTotpSteps } from "./admin-totp.js";
+import { SMALL_JSON_BODY_LIMIT, readBoundedText } from "./body-limit.js";
+import { hashRateLimitKey, sharedLimiter } from "./rate-limit.js";
 import { SignJWT, jwtVerify } from "jose";
 import { randomUUID, createHash, timingSafeEqual } from "node:crypto";
 
@@ -13,8 +15,11 @@ export const cookies = {
 const issuer = "cramly";
 const proCodePrefix = "LERNVANE-PRO-";
 const legacyProCodePrefix = "CRAMLY-PRO-";
-const attempts = new Map();
-const encoder = new TextEncoder();
+const siteLoginLimiter = sharedLimiter({
+  prefix: "site-login",
+  limit: 10,
+  windowMs: 10 * 60_000,
+});
 const adminMaxAge = 1800;
 
 function adminEmails(env) {
@@ -185,19 +190,16 @@ function json(value, status = 200, extra = {}) {
   return Response.json(value, { status, headers: privateHeaders(extra) });
 }
 
-function throttle(request, clientIp) {
-  const ip = clientIp ||
-    request.headers.get("x-vercel-forwarded-for") ||
-    request.headers.get("x-real-ip") ||
-    "local";
-  const now = Date.now();
-  for (const [id, value] of attempts)
-    if (value.until <= now) attempts.delete(id);
-  if (attempts.size > 10000) return false;
-  const previous = attempts.get(ip) || { count: 0, until: now + 10 * 60000 };
-  previous.count++;
-  attempts.set(ip, previous);
-  return previous.count <= 10;
+function siteClientIp(request, clientIp) {
+  const forwarded = request.headers
+    .get("x-vercel-forwarded-for")
+    ?.split(",")[0]
+    ?.trim();
+  return clientIp || forwarded || request.headers.get("x-real-ip") || "local";
+}
+
+function throttle(request, clientIp, env) {
+  return siteLoginLimiter(hashRateLimitKey(siteClientIp(request, clientIp)), env);
 }
 
 export async function handleSecurity(
@@ -259,8 +261,8 @@ export async function handleSecurity(
     return json({ error: "JSON required." }, 415);
   let body;
   try {
-    const raw = await request.text();
-    if (encoder.encode(raw).byteLength > 8192)
+    const raw = await readBoundedText(request, SMALL_JSON_BODY_LIMIT);
+    if (raw === null)
       return json({ error: "Request is too large." }, 413);
     body = JSON.parse(raw);
     if (!body || typeof body !== "object" || Array.isArray(body)) throw Error();
@@ -312,7 +314,7 @@ export async function handleSecurity(
     }
   }
   if (action === "site-login") {
-    if (!throttle(request, clientIp))
+    if (!(await throttle(request, clientIp, env)))
       return json(
         { error: "Too many sign-in attempts. Try again in 10 minutes." },
         429,

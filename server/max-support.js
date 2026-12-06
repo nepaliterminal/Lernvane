@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { adminClientIp } from "./admin-store.js";
+import { SMALL_JSON_BODY_LIMIT, readBoundedText } from "./body-limit.js";
 import { database } from "./database.js";
 import { requireMax } from "./max.js";
 import { privateHeaders, sessions } from "./security.js";
@@ -33,8 +34,8 @@ export async function handleSupport(request, env = process.env, deps = {}) {
   let body;
   if (action === "reply" || action === "send") {
     try {
-      const raw = await request.text();
-      if (Buffer.byteLength(raw) > 8192)
+      const raw = await readBoundedText(request, SMALL_JSON_BODY_LIMIT);
+      if (raw === null)
         return json({ error: "Message too large." }, 413);
       body = JSON.parse(raw);
       if (

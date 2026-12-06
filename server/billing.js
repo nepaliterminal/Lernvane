@@ -4,6 +4,7 @@ import {
   subscriptionState,
 } from "./entitlements.js";
 import { walletStore } from "./cram-store.js";
+import { sharedLimiter } from "./rate-limit.js";
 import {
   configuration,
   sessions,
@@ -31,7 +32,11 @@ export function billingLimiter() {
     return true;
   };
 }
-const allowRequest = billingLimiter();
+const allowRequest = sharedLimiter({
+  prefix: "billing",
+  limit: 20,
+  windowMs: 60_000,
+});
 
 export async function handleBilling(request, env = process.env, deps = {}) {
   if (
@@ -87,7 +92,10 @@ export async function handleBilling(request, env = process.env, deps = {}) {
     return json({ error: "This monthly plan is unavailable." }, 503);
   if (!["status", "checkout", "portal", "cancel"].includes(action))
     return json({ error: "Unknown billing action." }, 400);
-  if (!(deps.allowRequest ?? allowRequest)(account))
+  const allowed = deps.allowRequest
+    ? await deps.allowRequest(account)
+    : await allowRequest(account, env);
+  if (!allowed)
     return json(
       { error: "Too many billing requests. Try again in a minute." },
       429,
