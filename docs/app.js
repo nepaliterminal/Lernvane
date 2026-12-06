@@ -288,7 +288,9 @@ $('notes-form').addEventListener('submit', async (event) => {
     resetStudy({ ...set, title: notes.split(/\r?\n/u)[0].slice(0, 72), id: crypto.randomUUID() });
     const source = { fallback: 'Cloud generator unavailable; generated locally', offline: 'Generated locally',
       cloud: 'Generated with Lernvane AI' };
-    status.textContent = source[set.source] + ': ' + set.flashcards.length + ' flashcards, ' + set.quiz.length + ' quiz questions.' +
+    const cards = set.flashcards.length;
+    const questions = set.quiz.length;
+    status.textContent = `${source[set.source]}: ${cards} flashcard${cards === 1 ? '' : 's'}, ${questions} quiz question${questions === 1 ? '' : 's'}.` +
       (retained ? '' : ' Browser storage is unavailable.');
   } catch (error) {
     status.textContent = error.message || 'Could not create a study set.';

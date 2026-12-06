@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { countNoun } from "./countLabel";
 
 type UsageReport = {
   trackingSince: string | null;
@@ -42,11 +43,12 @@ export default function AdminUsage() {
       {report && (
         <>
           <p>
-            <strong>{formatCount(report.signups)}</strong> sign-ups recorded ·{" "}
-            <strong>{formatCount(report.invitesAccepted)}</strong> class pacing
-            invites accepted since tracking began ·{" "}
-            <strong>{formatCount(report.currentMemberships)}</strong> current
-            class memberships
+            <strong>{formatCount(report.signups)}</strong>{" "}
+            {countNoun(BigInt(report.signups), "sign-up")} recorded ·{" "}
+            <strong>{formatCount(report.invitesAccepted)}</strong>{" "}
+            {countNoun(BigInt(report.invitesAccepted), "class pacing invite")} accepted since tracking began ·{" "}
+            <strong>{formatCount(report.currentMemberships)}</strong>{" "}
+            {countNoun(BigInt(report.currentMemberships), "current class membership")}
           </p>
           <p className="muted">
             Weekly active students are estimated from signed-in browsers, not

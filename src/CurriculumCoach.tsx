@@ -16,6 +16,7 @@ import {
   Upload,
 } from "lucide-react";
 import AnswerMarkdown from "./AnswerMarkdown";
+import { countLabel } from "./countLabel";
 import NextTestForecast from "./NextTestForecast";
 import ReviewPackets from "./ReviewPackets";
 import type { PacketPhoneUser } from "./PacketPhoneTransfer";
@@ -892,7 +893,7 @@ export default function CurriculumCoach({
                 ? "No daily tutor cap"
                 : allowance === undefined
                   ? "Uses your shared AI tutor allowance"
-                  : `${allowance} shared tutor messages left today`}
+                  : `${countLabel(allowance, "shared tutor message")} left today`}
               .{" "}
               {offline
                 ? offlineHint

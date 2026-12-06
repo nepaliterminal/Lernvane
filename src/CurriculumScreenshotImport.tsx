@@ -7,6 +7,7 @@ import {
 } from "./curriculum-import";
 import { readCurriculumScreenshot } from "./curriculum-screenshot";
 import { uid } from "./model";
+import { countLabel } from "./countLabel";
 
 export default function CurriculumScreenshotImport({
   draft,
@@ -129,8 +130,8 @@ export default function CurriculumScreenshotImport({
             />
           </label>
           <p className="small muted">
-            Found {Object.keys(parsed!.fields).length} labeled details and{" "}
-            {parsed!.units.length} weekly topics. Check recognition errors, then
+            Found {countLabel(Object.keys(parsed!.fields).length, "labeled detail")} and{" "}
+            {countLabel(parsed!.units.length, "weekly topic")}. Check recognition errors, then
             edit any filled fields or add more topics below. Nothing is saved
             until you save your curriculum.
           </p>
@@ -160,7 +161,7 @@ export default function CurriculumScreenshotImport({
                   setPreview(null);
                   setError("");
                   setStatus(
-                    `Screenshot added: ${result.filled} details filled and ${result.added} topics added.${result.updated ? ` Objectives updated on ${result.updated} existing topics.` : ""} Review your curriculum, add anything missing, then save. ${result.warnings.join(" ")}`,
+                    `Screenshot added: ${countLabel(result.filled, "detail")} filled and ${countLabel(result.added, "topic")} added.${result.updated ? ` Objectives updated on ${countLabel(result.updated, "existing topic")}.` : ""} Review your curriculum, add anything missing, then save. ${result.warnings.join(" ")}`,
                   );
                 } catch (e) {
                   setError((e as Error).message);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { countNoun } from "./countLabel";
 
 export function TrialCampaignReport() {
   const [report, setReport] = useState<{visits:number; trials:number}>();
@@ -19,7 +20,7 @@ export function TrialCampaignReport() {
   return <section className="panel">
     <h2>Seven-day trial campaign</h2>
     <p>Share <a href={link}>{link}</a></p>
-    {report && <p><strong>{report.visits}</strong> unique browsers · <strong>{report.trials}</strong> trials started</p>}
+    {report && <p><strong>{report.visits}</strong> {countNoun(report.visits, "unique browser")} · <strong>{report.trials}</strong> {countNoun(report.trials, "trial")} started</p>}
     {error && <p role="alert">{error}</p>}
     <button disabled={busy} onClick={refresh}>{busy ? "Loading…" : "Refresh totals"}</button>
   </section>;

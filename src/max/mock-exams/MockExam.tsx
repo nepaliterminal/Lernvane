@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Clock3 } from "lucide-react";
 import type { MaxToolProps } from "../../maxTools";
+import { countLabel } from "../../countLabel";
 import {
   chooseAnswer,
   examBank,
@@ -63,7 +64,7 @@ export default function MockExamPanel({ s, set, subject, go }: Props) {
                   {questions.length <= maxQuestions
                     ? "Full bank"
                     : "Full paper"}{" "}
-                  · {limit} questions
+                  · {countLabel(limit, "question")}
                 </option>
                 {[10, 25, 50]
                   .filter((n) => n < limit)
@@ -73,7 +74,7 @@ export default function MockExamPanel({ s, set, subject, go }: Props) {
                     </option>
                   ))}
                 {length !== "full" && Number(length) >= limit && (
-                  <option value={length}>{limit} questions</option>
+                  <option value={length}>{countLabel(limit, "question")}</option>
                 )}
               </select>
             </label>

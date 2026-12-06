@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Coins, Flame, Palette } from "lucide-react";
 import { PACKS, REWARDS, SHOP } from "./cramCatalog.js";
 import type { useCrams } from "./useCrams";
+import { countNoun } from "./countLabel";
 const money = (cents: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(
     cents / 100,
@@ -60,7 +61,7 @@ export default function Crams({
           </p>
           <h2>
             {wallet
-              ? wallet.balance.toLocaleString() + " crams"
+              ? wallet.balance.toLocaleString() + " " + countNoun(wallet.balance, "cram")
               : "Study earns crams."}
           </h2>
           <p>

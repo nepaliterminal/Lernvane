@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bell, CalendarPlus, Moon, Sun } from "lucide-react";
 import { today, type Subject } from "../../model";
 import type { MaxToolProps } from "../../maxTools";
+import { countLabel } from "../../countLabel";
 import {
   cramPlan,
   dailyPlan,
@@ -180,7 +181,7 @@ function PlanDetails({
               })}
             </strong>
             <span className="tag sage">
-              {total} minutes{saved.length ? " · Saved" : ""}
+              {countLabel(total, "minute")}{saved.length ? " · Saved" : ""}
             </span>
           </div>
           {cram && !saved.length && <p className="muted">{cram.reason}</p>}

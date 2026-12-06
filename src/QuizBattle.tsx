@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Flag, Timer, Trophy } from "lucide-react";
 import type { Quiz } from "./model";
+import { countLabel } from "./countLabel";
 import {
   battleDurationMs,
   battleQuestions,
@@ -360,7 +361,7 @@ export function ClassQuizBattle({
                     <option value="">Choose one of your quizzes</option>
                     {options.map((item) => (
                       <option key={item.id} value={item.id}>
-                        {item.title} · {item.questions.length} questions
+                        {item.title} · {countLabel(item.questions.length, "question")}
                       </option>
                     ))}
                   </select>
@@ -385,7 +386,7 @@ export function ClassQuizBattle({
       ) : (
         <>
           <p>
-            <strong>{battle.title}</strong> · {battle.questionCount} questions ·{" "}
+            <strong>{battle.title}</strong> · {countLabel(battle.questionCount, "question")} ·{" "}
             {battleDurationMs / 1000}s
           </p>
           {battle.phase === "ready" && !owner && (
@@ -474,7 +475,7 @@ export function DemoQuizBattle({ quiz, topic }: { quiz: Quiz; topic: string }) {
     <section className="panel quiz-battle" aria-label="Quiz Battle">
       <BattleHeader topic={topic} demo />
       <p>
-        <strong>{quiz.title}</strong> · {questions.length} questions ·{" "}
+        <strong>{quiz.title}</strong> · {countLabel(questions.length, "question")} ·{" "}
         {battleDurationMs / 1000}s
       </p>
       {started === undefined ? (

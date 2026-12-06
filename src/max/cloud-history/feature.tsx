@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Archive, CloudUpload, History } from "lucide-react";
 import type { MaxToolProps } from "../../maxTools";
+import { countLabel } from "../../countLabel";
 import { studySnapshot } from "./snapshot";
 import { scheduleBackup } from "./expiry.js";
 import {
@@ -279,7 +280,7 @@ function ArchivePanel({ s, user, restoreBackup }: MaxToolProps) {
                 <div className="grade-row" key={row.id}>
                   <strong>{new Date(row.createdAt).toLocaleString()}</strong>
                   <span>
-                    {row.notes} notes · {row.cards} cards
+                    {countLabel(row.notes, "note")} · {countLabel(row.cards, "card")}
                   </span>
                   <button
                     disabled={busy}
