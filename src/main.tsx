@@ -2919,7 +2919,7 @@ function Studio() {
                 </label>
               )}
               {tool === "tutor" && (
-                <label className="row">
+                <label className="row studio-hint-mode">
                   <input
                     type="checkbox"
                     checked={hintMode}
