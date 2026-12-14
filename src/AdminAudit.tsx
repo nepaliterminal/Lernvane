@@ -16,6 +16,8 @@ const actionNames: Record<string, string> = {
   login_lockout: "Sign-in locked",
   logout: "Signed out",
   generate_codes: "Generated Pro codes",
+  generate_max_codes: "Generated Max codes",
+  revoke_max_code: "Revoked Max code",
   support_reply: "Replied to support ticket",
 };
 
@@ -81,7 +83,7 @@ export default function AdminAudit({ refreshKey }: { refreshKey: number }) {
                   <td>{event.ip}</td>
                   <td>{actionNames[event.action] ?? event.action}</td>
                   <td>
-                    {event.target && event.action === "generate_codes" ? (
+                    {event.target && ["generate_codes", "generate_max_codes"].includes(event.action) ? (
                       <details>
                         <summary>Code IDs</summary>
                         {event.target.split(", ").map((id) => (

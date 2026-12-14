@@ -499,6 +499,7 @@ function App() {
     const saved = readJSON("cramly:access", legacy().access);
     return saved?.remote ? null : saved;
   });
+  const [maxCodeGrant, setMaxCodeGrant] = useState<{ uid: string; expiresAt: number } | null>(null);
   const [verifiedRemote, setVerifiedRemote] = useState(false);
   const [sessionTick, setSessionTick] = useState(0);
   const [billingEnabled, setBillingEnabled] = useState(false);
@@ -535,12 +536,19 @@ function App() {
     setAccess((old: any) => (old?.remote ? null : old));
     async function refreshAccess() {
       try {
-        const response = await fetch("/api/security", { cache: "no-store" });
+        const token = await billingUser?.getIdToken().catch(() => null);
+        if (!live) return;
+        const response = await fetch("/api/security", {
+          cache: "no-store",
+          headers: token ? { Authorization: "Bearer " + token } : undefined,
+        });
         if (!response.ok) return;
         const result = await response.json();
         if (!live || !result.configured) return;
         setBillingEnabled(!!result.billingEnabled);
         setMaxCheckout(!!result.maxCheckoutEnabled);
+        setMaxCodeGrant(account?.uid && result.maxCodeExpiresAt > Date.now()
+          ? { uid: account.uid, expiresAt: result.maxCodeExpiresAt } : null);
         setCramsEnabled(!!result.cramsEnabled);
         if (!result.site) {
           // Demo visitors have no account session; keep them in the sample workspace.
@@ -586,17 +594,20 @@ function App() {
   );
   const [now, setNow] = useState(Date.now());
   // The demo shows the Free plan so visitors cannot use paid tools without an account.
-  const max = !demo && billing?.plan === "max" && billing.expiresAt > now;
+  const maxCodeExpiresAt = !demo && maxCodeGrant && account?.uid === maxCodeGrant.uid &&
+    maxCodeGrant.expiresAt > now ? maxCodeGrant.expiresAt : null;
+  const max = !demo && (maxCodeExpiresAt !== null || (billing?.plan === "max" && billing.expiresAt > now));
   const pro =
     !demo &&
     ((isPro(access, now) && (!access?.remote || verifiedRemote)) ||
       (billing?.expiresAt ?? 0) > now ||
+      max ||
       preview);
   const codeAccess = !demo && isPro(access, now) && (!access?.remote || verifiedRemote);
   const paidPlan = billing && billing.expiresAt > now ? billing.plan : null;
   const billingLoading = billingEnabled && !!billingUser && !billing;
   const planLabel = workspacePlanLabel({
-    demo, paidPlan, codeAccess, preview, billingLoading,
+    demo, paidPlan, codeAccess, preview, billingLoading, maxCodeAccess: maxCodeExpiresAt !== null,
     billingError: !!billing?.error,
   });
   const persist = useCallback(
@@ -1186,6 +1197,14 @@ function App() {
       <Plans
         access={isPro(billing, now) ? billing : access}
         codeExpiresAt={codeAccess ? access.expiresAt : null}
+        maxCodeExpiresAt={maxCodeExpiresAt}
+        maxCodeToken={() => billingUser?.getIdToken() ?? Promise.reject(Error("Sign in to redeem a Max code."))}
+        setMaxCodeExpiresAt={(expiresAt) => {
+          if (account?.uid && authSDK?.instance.currentUser?.uid === account.uid) {
+            setMaxCodeGrant({ uid: account.uid, expiresAt });
+            setSessionTick((tick) => tick + 1);
+          }
+        }}
         removeCodeAccess={async () => {
           await securityRequest("remove-code-access");
           setAccess(null);
@@ -3253,6 +3272,9 @@ function Plans({
   cancelBilling,
   cancelScheduled,
   codeExpiresAt,
+  maxCodeExpiresAt,
+  maxCodeToken,
+  setMaxCodeExpiresAt,
   removeCodeAccess,
 }: {
   access: any;
@@ -3268,6 +3290,9 @@ function Plans({
   cancelBilling: () => Promise<void>;
   cancelScheduled: boolean;
   codeExpiresAt: number | null;
+  maxCodeExpiresAt: number | null;
+  maxCodeToken: () => Promise<string>;
+  setMaxCodeExpiresAt: (expiresAt: number) => void;
   removeCodeAccess: () => Promise<void>;
 }) {
   const { pro, max, preview, setPreview, notify, go } = useApp();
@@ -3308,13 +3333,19 @@ function Plans({
     e.preventDefault();
     setBusy(true);
     try {
-      if (isPro(access))
+      const isMaxCode = code.trim().startsWith("LERNVANE-MAX-");
+      if (!isMaxCode && isPro(access))
         throw Error("Pro is already active. Keep your code for renewal.");
-      if (!/^(?:LERNVANE|CRAMLY)-PRO-/.test(code.trim()))
-        throw Error("Enter a Pro unlock code from the site owner.");
-      const result = await securityRequest("redeem", { code: code.trim() });
-      setAccess(result.access);
+      if (!isMaxCode && !/^(?:LERNVANE|CRAMLY)-PRO-/.test(code.trim()))
+        throw Error("Enter a Pro or Max unlock code from the site owner.");
+      const result = await securityRequest("redeem", { code: code.trim() }, isMaxCode ? await maxCodeToken() : undefined);
       setCode("");
+      if (result.plan === "max") {
+        setMaxCodeExpiresAt(result.expiresAt);
+        notify(`Max unlocked for ${countLabel(result.days, "day")} on your Lernvane account.`);
+        return;
+      }
+      setAccess(result.access);
       try {
         localStorage.setItem("cramly:access", JSON.stringify(result.access));
       } catch {
@@ -3467,8 +3498,8 @@ function Plans({
           <div className="price">$11.99<span>/ month</span></div>
           <p>Keep asking, keep practicing. Your tutor and quizzes have no daily Lernvane cap.</p>
           <button className="primary wide" onClick={() => bill("max")}
-            disabled={busy || billingLoading || !!billingError || !billingEnabled || (!maxCheckout && !max)}>
-            {!billingEnabled || (!maxCheckout && !max) ? "Max checkout unavailable" : billingLoading ? "Checking subscription…" : billingError ? "Subscription status unavailable" : managed ? max ? "Manage Max subscription" : "Change plan in Stripe" : signedIn ? "Subscribe to Max" : "Sign in for Max"}
+            disabled={busy || billingLoading || !!billingError || !billingEnabled || (!maxCheckout && !max) || (!managed && maxCodeExpiresAt !== null)}>
+            {!managed && maxCodeExpiresAt !== null ? "Max active via access code" : !billingEnabled || (!maxCheckout && !max) ? "Max checkout unavailable" : billingLoading ? "Checking subscription…" : billingError ? "Subscription status unavailable" : managed ? max ? "Manage Max subscription" : "Change plan in Stripe" : signedIn ? "Subscribe to Max" : "Sign in for Max"}
           </button>
           <p className="small">{isTrialLink() ? "First subscription: 7 days free, then $11.99/month. Card required. Cancel in Plans before the trial ends to avoid a charge." : "$11.99 billed monthly starting at checkout. Cancel in Plans."}</p>
           <strong>Everything in Pro, plus:</strong>
@@ -3490,9 +3521,12 @@ function Plans({
               />
             </label>
             <button className="primary" disabled={busy}>
-              {busy ? "Checking…" : "Unlock Pro"}
+              {busy ? "Checking…" : "Redeem access code"}
             </button>
           </form>
+          {maxCodeExpiresAt !== null && (
+            <p className="muted">Max access code active on this account until {new Date(maxCodeExpiresAt).toLocaleString()}.</p>
+          )}
           {codeExpiresAt !== null && (
             <p className="muted">
               Active until {new Date(codeExpiresAt).toLocaleDateString()} on
@@ -3505,7 +3539,7 @@ function Plans({
             Your workspace is stored in this browser. Stripe subscriptions follow your Lernvane account across devices. A Pro access code only unlocks the browser where you redeem it. Shared AI capacity and burst limits apply to every plan.
           </p>
           <p className="muted small">
-            You can redeem the same code in another browser before its activation deadline. The Pro preview is also local to this browser.
+            You can redeem the same code in another browser before its activation deadline. Max codes can only be redeemed once and follow the account that redeems them. The Pro preview is local to this browser.
           </p>
           {import.meta.env.VITE_ENABLE_PRO_PREVIEW === "true" && (
             <button

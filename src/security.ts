@@ -1,10 +1,11 @@
 export async function securityRequest(
   action: string,
   values: Record<string, unknown> = {},
+  token?: string,
 ) {
   const response = await fetch("/api/security", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
     credentials: "same-origin",
     body: JSON.stringify({ action, ...values }),
   });

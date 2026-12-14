@@ -1,3 +1,4 @@
+import { maxCodeExpiresAt } from "./max-codes.js";
 import Stripe from "stripe";
 import { readCookie, verifyToken } from "./security.js";
 
@@ -103,6 +104,7 @@ export async function subscriptionState(
 }
 
 export async function verifiedPlan(request, account, env, stripe, store) {
+  if (await maxCodeExpiresAt(env, account).catch(() => 0)) return "max";
   if (!env.STRIPE_SECRET_KEY || !env.STRIPE_PRICE_ID) return "free";
   const client = stripe ?? stripeClient(env);
   const customer = await billingCustomer(request, account, env, client, store);
