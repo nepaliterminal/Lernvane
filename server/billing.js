@@ -1,3 +1,4 @@
+import { maxCodeExpiresAt } from "./max-codes.js";
 import {
   billingCustomer,
   stripeClient,
@@ -105,7 +106,8 @@ export async function handleBilling(request, env = process.env, deps = {}) {
     // Metadata is written only by this server. Never match customers by an email or ID supplied by the browser.
     const store = env.CRAMLY_DATABASE_URL && (deps.store ?? walletStore(env));
     let customer = await billingCustomer(request, account, env, stripe, store);
-    const codeCoversPlan = !!(auth.pro && auth.account === account && plan === "pro");
+    const maxCodeActive = action === "checkout" && !!(await maxCodeExpiresAt(env, account));
+    const codeCoversPlan = maxCodeActive || !!(auth.pro && auth.account === account && plan === "pro");
     if (
       (!customer || customer.deleted) &&
       action === "checkout" &&
@@ -145,7 +147,9 @@ export async function handleBilling(request, env = process.env, deps = {}) {
       return json(
         {
           error:
-            "You already have Pro access or an existing subscription. Refresh Plans.",
+            maxCodeActive
+              ? "Max is already active through an access code. Refresh Plans."
+              : "You already have Pro access or an existing subscription. Refresh Plans.",
         },
         409,
       );

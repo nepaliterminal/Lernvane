@@ -1,3 +1,4 @@
+import { issueMaxCodes, maxCodeExpiresAt, maxCodePrefix, maxCodesEnabled, redeemMaxCode, revokeMaxCode } from "./max-codes.js";
 import { firebaseAccount, firebaseAdminAccount } from "./firebase-account.js";
 import { adminClientIp, adminStore } from "./admin-store.js";
 import { decodeTotpSecret, matchingTotpSteps } from "./admin-totp.js";
@@ -220,6 +221,15 @@ export async function handleSecurity(
       503,
     );
   const auth = await sessions(request, env);
+  const sameAccount = async () => {
+    const token = request.headers.get("authorization")?.match(/^Bearer (\S{1,8192})$/)?.[1];
+    if (!token || !auth.account || !env.VITE_FIREBASE_PROJECT_ID) return false;
+    try {
+      return await verifyAccount(token, env.VITE_FIREBASE_PROJECT_ID) === auth.account;
+    } catch {
+      return false;
+    }
+  };
   if (request.method === "GET")
     return json({
       configured: true,
@@ -236,6 +246,10 @@ export async function handleSecurity(
       demo: auth.demo && !auth.site,
       ...(auth.admin ? { adminExpiresAt: auth.adminExpiresAt } : {}),
       access: auth.site ? auth.pro : null,
+      ...(maxCodesEnabled(env) && await sameAccount() ? {
+        maxCodeExpiresAt: await maxCodeExpiresAt(env, auth.account).catch(() => 0),
+      } : {}),
+      ...(auth.admin ? { maxCodesEnabled: maxCodesEnabled(env) } : {}),
       ...(auth.admin
         ? {
             security: {
@@ -364,9 +378,24 @@ export async function handleSecurity(
       return json({ error: "The admin activity log is temporarily unavailable." }, 503);
     }
   }
+  if (action === "revoke-max-code") {
+    if (!auth.admin) return json({ error: "Admin sign-in required." }, 403);
+    if (!maxCodesEnabled(env)) return json({ error: "Max codes are not enabled." }, 503);
+    if (typeof body.id !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.id))
+      return json({ error: "Enter the Max code ID, not the unlock code." }, 400);
+    try {
+      const revoked = await revokeMaxCode(env, {
+        email: auth.adminEmail, ip: adminClientIp(request, clientIp),
+      }, body.id);
+      return revoked ? json({ ok: true }) : json({ error: "Code not found or already revoked." }, 404);
+    } catch {
+      return json({ error: "Could not revoke the Max code. Try again shortly." }, 503);
+    }
+  }
   if (action === "generate") {
     if (!auth.admin) return json({ error: "Admin sign-in required." }, 403);
-    const { count, days, redeemDays, label = "" } = body;
+    const { count, days, redeemDays, label = "", plan = "pro" } = body;
+    if (plan !== "pro" && plan !== "max") return json({ error: "Choose Pro or Max." }, 400);
     if (
       ![count, days, redeemDays].every(Number.isInteger) ||
       count < 1 ||
@@ -381,10 +410,21 @@ export async function handleSecurity(
       return json(
         {
           error:
-            "Choose 1–20 codes, 1–365 Pro days and a 1–90 day activation window.",
+            "Choose 1–20 codes, 1–365 access days and a 1–90 day activation window.",
         },
         400,
       );
+    if (plan === "max") {
+      if (!maxCodesEnabled(env)) return json({ error: "Max codes are not enabled." }, 503);
+      try {
+        const codes = await issueMaxCodes(env, {
+          email: auth.adminEmail, ip: adminClientIp(request, clientIp),
+        }, { count, days, redeemDays, label: label.trim() });
+        return json({ codes });
+      } catch {
+        return json({ error: "Could not issue Max codes. Check the Max codes database setup." }, 503);
+      }
+    }
     const expiresAt = Date.now() + redeemDays * 86400000;
     const ids = Array.from({ length: count }, () => randomUUID());
     const codes = await Promise.all(
@@ -424,12 +464,23 @@ export async function handleSecurity(
   if (action === "redeem") {
     if (!auth.account)
       return json({ error: "Sign in to Lernvane first." }, 401);
+    const code = typeof body.code === "string" ? body.code.trimEnd() : "";
+    if (code.startsWith(maxCodePrefix)) {
+      if (!maxCodesEnabled(env)) return json({ error: "Max codes are not enabled." }, 503);
+      if (!(await sameAccount())) return json({ error: "Sign in again to redeem a Max code." }, 401);
+      try {
+        const grant = await redeemMaxCode(env, auth.account, code);
+        return grant ? json({ plan: "max", ...grant }) :
+          json({ error: "That Max code is invalid, expired, or already used." }, 400);
+      } catch {
+        return json({ error: "Could not redeem the Max code. Try again shortly." }, 503);
+      }
+    }
     if (auth.pro)
       return json(
         { error: "Pro is already active. Keep your code for renewal." },
         409,
       );
-    const code = typeof body.code === "string" ? body.code.trimEnd() : "";
     const prefix = [proCodePrefix, legacyProCodePrefix].find((value) =>
       code.startsWith(value),
     );

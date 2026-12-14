@@ -25,6 +25,8 @@ import { HOSTING_SETTINGS_URL } from "../docs/firebase-config.js";
 
 type UnlockCode = {
   code: string;
+  id?: string;
+  plan?: "max";
   label: string;
   days: number;
   expiresAt: number;
@@ -38,6 +40,8 @@ export default function Admin() {
   const [codes, setCodes] = useState<UnlockCode[]>([]);
   const [visible, setVisible] = useState(false);
   const [label, setLabel] = useState("");
+  const [plan, setPlan] = useState<"pro" | "max">("pro");
+  const [revokeId, setRevokeId] = useState("");
   const [count, setCount] = useState(1);
   const [days, setDays] = useState(31);
   const [redeemDays, setRedeemDays] = useState(7);
@@ -103,6 +107,7 @@ export default function Admin() {
     setNotice("");
     try {
       const result = await securityRequest("generate", {
+        plan,
         count,
         days,
         redeemDays,
@@ -114,6 +119,25 @@ export default function Admin() {
       setNotice(
         `${result.codes.length} code${result.codes.length === 1 ? "" : "s"} created. Copy or download this batch before leaving.`,
       );
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function revoke(event: React.FormEvent) {
+    event.preventDefault();
+    if (!confirm("Revoke this Max code? This also ends access granted by this code.")) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await securityRequest("revoke-max-code", { id: revokeId.trim() });
+      setCodes((batch) => batch.filter((code) => code.id !== revokeId.trim()));
+      setRevokeId("");
+      setAuditVersion((version) => version + 1);
+      setNotice("Max code revoked.");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -139,12 +163,14 @@ export default function Admin() {
       value.replaceAll('"', '""') +
       '"';
     const csv = [
-      ["Label", "Code", "Pro days", "Activate before"],
+      ["Label", "Code", "Plan", "Access days", "Activate before", "Revocation ID"],
       ...codes.map((code) => [
         code.label,
         code.code,
+        code.plan === "max" ? "Max" : "Pro",
         String(code.days),
         new Date(code.expiresAt).toISOString(),
+        code.id || "",
       ]),
     ]
       .map((row) => row.map(field).join(","))
@@ -188,7 +214,7 @@ export default function Admin() {
           <em>A lot of possibility.</em>
         </h1>
         <p className="subtitle">
-          Create Pro unlock codes and look after your study space.
+          Create unlock codes and look after your study space.
         </p>
         {error && (
           <div className="notice admin-error" role="alert">
@@ -231,13 +257,22 @@ export default function Admin() {
               <h2>
                 <KeyRound size={19} /> Create unlock codes
               </h2>
-              <span className="tag peach">Pro access</span>
+              <span className="tag peach">{plan === "max" ? "Max access" : "Pro access"}</span>
             </div>
             <p className="muted">
               Give students a little more room to grow. A code activates the
-              selected number of Pro days when redeemed.
+              selected number of access days when redeemed.
             </p>
             <form onSubmit={generate}>
+              {status?.maxCodesEnabled && (
+                <label className="field">
+                  Plan
+                  <select value={plan} onChange={(e) => setPlan(e.target.value === "max" ? "max" : "pro")}>
+                    <option value="pro">Pro · this browser</option>
+                    <option value="max">Max · one redemption, account-wide</option>
+                  </select>
+                </label>
+              )}
               <label className="field">
                 Batch label{" "}
                 <span className="muted">
@@ -264,7 +299,7 @@ export default function Admin() {
                   />
                 </label>
                 <label className="field">
-                  Pro days per activation
+                  Access days per activation
                   <input
                     type="number"
                     min={1}
@@ -341,7 +376,7 @@ export default function Admin() {
                         <strong>
                           {code.label || "Unlock code"} {index + 1}
                         </strong>
-                        <span className="tag sage">{countLabel(code.days, "Pro day")}</span>
+                        <span className="tag sage">{countLabel(code.days, code.plan === "max" ? "Max day" : "Pro day")}</span>
                       </div>
                       <label className="field">
                         Unlock code {index + 1}
@@ -366,6 +401,7 @@ export default function Admin() {
                           Copy
                         </button>
                       </div>
+                      {code.id && <small className="muted">Revocation ID: {code.id}</small>}
                     </article>
                   ))}
                 </div>
@@ -379,6 +415,20 @@ export default function Admin() {
             )}
           </section>
         </div>
+        {status?.maxCodesEnabled && (
+          <section className="panel">
+            <h2>Revoke a Max code</h2>
+            <p className="muted">Use the revocation ID from the generated batch or its CSV, not the unlock code.</p>
+            <form onSubmit={revoke}>
+              <label className="field">
+                Revocation ID
+                <input value={revokeId} onChange={(e) => setRevokeId(e.target.value)}
+                  autoComplete="off" spellCheck={false} required maxLength={36} />
+              </label>
+              <button type="submit" disabled={busy}>Revoke Max code</button>
+            </form>
+          </section>
+        )}
         <section className="panel">
           <div className="section-head">
             <h2>Access & website tools</h2>

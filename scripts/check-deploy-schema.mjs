@@ -7,7 +7,7 @@ const rateLimitFile = "rate-limits.sql";
 const readMigration = (file) =>
   readFile(new URL(file, import.meta.url), "utf8");
 
-async function requirements() {
+async function requirements(includeMaxCodes) {
   const [pacing, rateLimits] = await Promise.all([
     readMigration(pacingFile),
     readMigration(rateLimitFile),
@@ -34,11 +34,21 @@ async function requirements() {
     throw Error("Schema requirements could not be read from the migrations.");
   for (const [, table] of rateTables)
     tables.set(table, { file: rateLimitFile, columns: [] });
+  if (includeMaxCodes) {
+    const file = "max-access-codes.sql";
+    const migration = await readMigration(file);
+    const columns = [...migration.matchAll(/^  (\w+) (?:uuid|text|integer|timestamptz)\b([^\n]*)/gm)]
+      .map(([, column, definition]) => ({
+        column, nullable: /\b(?:NOT NULL|PRIMARY KEY)\b/.test(definition) ? "NO" : "YES",
+      }));
+    if (!columns.length) throw Error("Max access-code schema is unreadable.");
+    tables.set("cramly_max_access_codes", { file, columns });
+  }
   return tables;
 }
 
-export async function schemaProblems(db) {
-  const required = await requirements();
+export async function schemaProblems(db, { includeMaxCodes = false } = {}) {
+  const required = await requirements(includeMaxCodes);
   const { rows } = await db.query(
     `WITH resolved AS (
        SELECT DISTINCT ON (table_name) table_catalog, table_schema, table_name, table_type
@@ -104,10 +114,12 @@ async function main() {
       query_timeout: 5_000,
       max: 1,
     });
-    const problems = await schemaProblems(db);
+    const problems = await schemaProblems(db, {
+      includeMaxCodes: process.env.CRAMLY_MAX_CODES_ENABLED === "true",
+    });
     if (problems.length) return report(...problems);
     console.log(
-      "Database schema check passed (Class Pacing invites and shared rate limits).",
+      "Database schema check passed for the enabled features.",
     );
     return 0;
   } catch {

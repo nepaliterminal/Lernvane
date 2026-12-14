@@ -197,7 +197,7 @@ The manifest and icons are available before sign-in; study pages, scripts, runti
 
 ## Billing and preview
 
-Plans uses Stripe-hosted Checkout for **Pro ($5.99/month)** and **Max ($11.99/month)**. Both use the same Google account across devices. Max includes Pro, removes Lernvane's daily AI caps, doubles earned crams, and opens the black-and-gold Max desk. Provider limits still apply. Pro access codes remain independent of Stripe and do not grant Max.
+Plans uses Stripe-hosted Checkout for **Pro ($5.99/month)** and **Max ($11.99/month)**. Both use the same Google account across devices. Max includes Pro, removes Lernvane's daily AI caps, doubles earned crams, and opens the black-and-gold Max desk. Provider limits still apply. Pro access codes remain independent of Stripe and do not grant Max. Owners can optionally issue separate Max access codes as described below.
 
 1. In Stripe, create a Lernvane Pro product with a fixed, licensed US $5.99 recurring monthly price. Enable payment method updates and subscription cancellation in a customer portal configuration.
 2. In Vercel, set server-only `STRIPE_SECRET_KEY` and `STRIPE_PRICE_ID`. Set `STRIPE_PORTAL_CONFIGURATION_ID` for a dedicated portal, or configure the account’s default portal. The key, price and portal must be in the same Stripe account and mode. Use test mode in preview, live mode only in production. Firebase project settings must be configured for Google sign-in.
@@ -206,6 +206,8 @@ Plans uses Stripe-hosted Checkout for **Pro ($5.99/month)** and **Max ($11.99/mo
 For Max, create a second product with a fixed, licensed US $11.99 monthly price. Set server-only `STRIPE_MAX_PRICE_ID` and allow the two prices in the portal's subscription update settings. Existing subscribers switch plans in the portal rather than buying twice. Without a Max price, Pro billing and codes still work.
 
 The server verifies Firebase ID tokens and matches a project-scoped account hash in Stripe customer metadata. Stripe is the source of truth: on sign-in, focus and periodic refresh, the server reads the subscription directly; no webhook endpoint or separate billing database is needed. Active subscriptions unlock through the paid period; overdue, paused and canceled subscriptions do not. The return URL itself never grants access.
+
+**Owner-issued Max access codes (optional).** Apply [`scripts/max-access-codes.sql`](scripts/max-access-codes.sql) to the same PostgreSQL database as the admin audit log, then set the server-only `CRAMLY_MAX_CODES_ENABLED=true`. Leave it unset until the migration is applied and verified on staging. In `/admin` → Create unlock codes, select Max. Share the code privately and retain the revocation ID. Max codes are single-use, must be redeemed before their activation deadline, and grant time-limited Max to the signed-in account across devices. Revoke a code by its ID in the admin panel to invalidate an unused code or end the grant immediately on the server. Max codes do not start, modify, or cancel a Stripe subscription. Legacy Pro codes keep their existing behavior. The database stores a code digest, not the raw code. Turning off the flag hides the controls and suspends code-based Max access without affecting Stripe.
 
 Billing is limited to 20 Stripe-backed requests per signed-in account per minute per server instance. For a distributed limit, configure a hosting firewall rule for `/api/billing`.
 

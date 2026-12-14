@@ -1,3 +1,4 @@
+import { maxCodesEnabled } from "./max-codes.js";
 import { firebaseAccount } from "./billing.js";
 import { verifiedPlan } from "./entitlements.js";
 import { walletStore } from "./cram-store.js";
@@ -13,7 +14,7 @@ export async function requireMax(request, env = process.env, deps = {}) {
   if (
     !configuration(env).ready ||
     !env.VITE_FIREBASE_PROJECT_ID ||
-    !env.STRIPE_SECRET_KEY
+    (!env.STRIPE_SECRET_KEY && !maxCodesEnabled(env))
   )
     return deny("Max verification is unavailable.", 503);
   if (request.method !== "POST") return deny("POST required.", 405);
@@ -48,7 +49,7 @@ export async function requireMax(request, env = process.env, deps = {}) {
       (await verifiedPlan(request, account, env, deps.stripe, store)) === "max"
     )
       return { account };
-    return deny("An active Lernvane Max subscription is required.", 403);
+    return deny("Active Lernvane Max access is required.", 403);
   } catch {
     return deny("Could not verify Max access. Try again shortly.", 503);
   }
