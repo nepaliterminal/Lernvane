@@ -31,7 +31,7 @@ export function finishTimer(state, deadline, now) {
     now < deadline
   )
     return state;
-  const { rewardId, ...finished } = timer;
+  const { rewardId, planSubject, ...finished } = timer;
   return {
     ...state,
     ...(timer.mode === "focus" && rewardId

@@ -94,6 +94,7 @@ export type State = {
     remainingMs: number;
     deadline: number | null;
     rewardId?: string;
+    planSubject?: string;
   };
   pendingFocusReward?: string;
   name: string;

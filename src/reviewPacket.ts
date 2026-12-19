@@ -1,4 +1,9 @@
 import {
+  packetQuestions,
+  questionTopic,
+  starredQuestions,
+} from "./packetQuestions.ts";
+import {
   packetLimit,
   packetTitleLimit,
   packetTopicLimit,
@@ -89,21 +94,30 @@ export function packetTopics(text: string) {
 }
 
 export function suggestPacketTopics(text: string) {
-  return packetTopics(
-    text
-      .split(/\r?\n/)
-      .map(
-        (line) =>
-          /^\s*(?:[-*•]+|\d{1,2}[.)]|#{1,6})\s+(.+)/.exec(line)?.[1] ?? "",
-      )
-      .filter((line) => line.length <= packetTitleLimit)
-      .join("\n"),
-  ).slice(0, packetTopicLimit);
+  const labels = packetQuestions(text)
+    .filter(
+      (q) =>
+        q.starred ||
+        q.numbered ||
+        /^(?:[-*•]+|#{1,6})\s+/.test(q.label) ||
+        q.label.includes("?"),
+    )
+    .sort((a, b) => Number(b.starred) - Number(a.starred))
+    .map((q) => questionTopic(q.label).slice(0, packetTitleLimit));
+  return packetTopics(labels.join("\n")).slice(0, packetTopicLimit);
 }
 
 export function packetCoachContext(packet: ReviewPacket, subjectName: string) {
   const textBudget = 23_000;
   let text = packet.text;
+  const stars = starredQuestions(text);
+  // Reserve space for priorities even if a late page falls outside the excerpt.
+  const priorities: string[] = [];
+  for (const question of stars) {
+    const sample = question.slice(0, 1000);
+    if (JSON.stringify([...priorities, sample]).length > 6500) break;
+    priorities.push(sample);
+  }
   const serialize = () =>
     JSON.stringify({
       studentProvidedReviewPacket: {
@@ -111,6 +125,9 @@ export function packetCoachContext(packet: ReviewPacket, subjectName: string) {
         subject: subjectName.slice(0, 200),
         testDate: packet.testDate,
         confirmedTopics: packet.topics,
+        ...(stars.length
+          ? { starredQuestions: priorities, starredCount: stars.length }
+          : {}),
         text,
         excerpt: text.length < packet.text.length,
       },

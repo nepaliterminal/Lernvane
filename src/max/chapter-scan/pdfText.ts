@@ -1,3 +1,4 @@
+import type { PacketLine } from "./packetStars.ts";
 import type { PDFPageProxy, OPS } from "pdfjs-dist";
 import { unwrapPage } from "../../photo.ts";
 
@@ -5,6 +6,7 @@ export async function readPageText(
   page: PDFPageProxy,
   ops: typeof OPS,
   ocr: () => Promise<string>,
+  packet?: (lines: PacketLine[]) => Promise<string>,
 ) {
   const { items } = await page.getTextContent();
   const viewport = page.getViewport({ scale: 1 });
@@ -12,20 +14,42 @@ export async function readPageText(
     header = "",
     footer = "",
     body = false;
+  // Keep worksheet rows separate and retain locations for margin notes.
+  const lines: PacketLine[] = [];
   for (const item of items) {
     if (!("str" in item)) continue;
     const run = item.str + (item.hasEOL ? "\n" : " ");
     text += run;
-    const [, y] = viewport.convertToViewportPoint(
+    const [x, y] = viewport.convertToViewportPoint(
       item.transform[4],
       item.transform[5],
     );
+    if (packet && item.str.trim()) {
+      const h = item.height || 10;
+      const last = lines.at(-1);
+      if (
+        last &&
+        Math.abs(last.bbox.y1 - y) < h * 0.45 &&
+        x >= last.bbox.x0 &&
+        x - last.bbox.x1 < 5 * h
+      ) {
+        last.text += (x - last.bbox.x1 > h * 0.12 ? " " : "") + item.str;
+        last.bbox.x1 = Math.max(last.bbox.x1, x + item.width);
+      } else {
+        lines.push({
+          text: item.str,
+          bbox: { x0: x, y0: y - h, x1: x + item.width, y1: y },
+        });
+      }
+    }
     if (y <= viewport.height * 0.15) header += run;
     else if (y >= viewport.height * 0.85) footer += run;
     else if (item.str.trim()) body = true;
   }
-  if (!text.trim()) return unwrapPage(await ocr());
-  if (body) return unwrapPage(text);
+  const format = packet ? (s: string) => s.trim() : unwrapPage;
+  const selectable = () => (packet ? packet(lines) : unwrapPage(text));
+  if (!text.trim()) return format(await ocr());
+  if (body) return selectable();
 
   const { fnArray } = await page.getOperatorList();
   const images = new Set([
@@ -37,7 +61,7 @@ export async function readPageText(
     ops.paintImageMaskXObjectGroup,
     ops.paintImageMaskXObjectRepeat,
   ]);
-  if (!fnArray.some((op) => images.has(op))) return unwrapPage(text);
+  if (!fnArray.some((op) => images.has(op))) return selectable();
 
   // Never mask pixels or remove words from OCR. Only omit our extra copy of a
   // margin when OCR reproduced it as complete lines at the corresponding edge.
@@ -54,7 +78,7 @@ export async function readPageText(
   if (hasHead && scanned !== head)
     scanned = head + "\n\n" + scanned.slice(head.length).trimStart();
   return [hasHead ? "" : head, scanned, hasFoot ? "" : foot]
-    .map(unwrapPage)
+    .map(format)
     .filter(Boolean)
     .join("\n\n");
 }

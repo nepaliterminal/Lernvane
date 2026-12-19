@@ -1,3 +1,4 @@
+import { starredQuestions } from "./packetQuestions";
 import React, { useRef, useState } from "react";
 import {
   ArrowRight,
@@ -17,7 +18,7 @@ import {
 } from "lucide-react";
 import AnswerMarkdown from "./AnswerMarkdown";
 import { countLabel } from "./countLabel";
-import NextTestForecast from "./NextTestForecast";
+import NextTestForecast from "./NextTestForecast.tsx";
 import ReviewPackets from "./ReviewPackets";
 import type { PacketPhoneUser } from "./PacketPhoneTransfer";
 import { forecastSubject } from "./nextTestForecast";
@@ -128,6 +129,7 @@ export default function CurriculumCoach({
   const coachPacket = packetId === undefined
     ? defaultPacket ?? (p ? undefined : packets[0])
     : packets.find((packet) => packet.id === packetId) ?? (p ? undefined : defaultPacket ?? packets[0]);
+  const starCount = coachPacket ? starredQuestions(coachPacket.text).length : 0;
   const chat = sameReviewPacket(conversation.packet, coachPacket) ? conversation.messages : [];
   const setChat = (messages: Message[]) => setConversation({ packet: coachPacket, messages });
   const showEditor = editing || (!p && !coachPacket);
@@ -967,12 +969,13 @@ export default function CurriculumCoach({
                     <GraduationCap size={32} />
                   </span>
                   <h3>{coachPacket ? "Ready to practice for your test?" : "What are we learning this week?"}</h3>
-                  {coachPacket ? <p>Study the topics in “{coachPacket.title}” with your coach.</p> : <p>
+                  {starCount > 0 ? <p>★ {starCount} starred in “{coachPacket?.title}”. We’ll start there.</p> : coachPacket ? <p>Study the topics in “{coachPacket.title}” with your coach.</p> : <p>
                     I’ll use your course, quarter and shared curriculum to help
                     you understand what’s next.
                   </p>}
                   <div className="curriculum-prompts">
                     {(coachPacket ? [
+                      ...(starCount ? ["Help me with my starred questions one at a time"] : []),
                       "Make a study plan from this packet",
                       "Explain the main concepts in this packet",
                       "Quiz me on the review packet",

@@ -1,5 +1,6 @@
 import type { Worker } from "tesseract.js";
-import { preparePage, unwrapPage } from "../../photo";
+import { markPacketLines, type PacketLine } from "./packetStars";
+import { pageCanvas, preparePage, unwrapPage } from "../../photo";
 import { chapterError, collectPages, isPdf } from "./limits";
 import { readPageText } from "./pdfText";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
@@ -9,6 +10,7 @@ export async function scanChapter(
   signal: AbortSignal,
   progress: (text: string) => void,
   characters?: number,
+  options?: { packet: true; skipped: (page: number) => void },
 ) {
   const error = chapterError(files);
   if (error) throw Error(error);
@@ -23,6 +25,15 @@ export async function scanChapter(
   };
   signal.addEventListener("abort", dispose, { once: true });
   try {
+    function mark(lines: PacketLine[], canvas: HTMLCanvasElement) {
+      signal.throwIfAborted();
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return lines.map((l) => l.text).join("\n");
+      return markPacketLines(
+        lines,
+        ctx.getImageData(0, 0, canvas.width, canvas.height),
+      );
+    }
     async function recognize(image: Blob | HTMLCanvasElement) {
       signal.throwIfAborted();
       if (!worker) {
@@ -43,6 +54,12 @@ export async function scanChapter(
         {},
         { text: true, blocks: true },
       );
+      if (options?.packet && image instanceof HTMLCanvasElement) {
+        const lines = data.blocks?.flatMap((b) =>
+          b.paragraphs.flatMap((p) => p.lines),
+        );
+        return lines?.length ? mark(lines, image) : data.text;
+      }
       return (
         data.blocks
           ?.flatMap((b) => b.paragraphs.map((p) => p.text.trim()))
@@ -54,12 +71,15 @@ export async function scanChapter(
         files.length,
         async (n) => {
           progress("Scanning page " + n + " of " + files.length + "…");
+          if (options?.packet)
+            return recognize(await pageCanvas(files[n - 1], signal));
           return unwrapPage(
             await recognize(await preparePage(files[n - 1], signal)),
           );
         },
         signal,
         characters,
+        options?.skipped,
       );
     }
 
@@ -75,7 +95,7 @@ export async function scanChapter(
         progress("Reading PDF page " + n + " of " + doc.numPages + "…");
         const page = await doc.getPage(n);
         try {
-          return await readPageText(page, pdfjs.OPS, async () => {
+          const render = async () => {
             signal.throwIfAborted();
             progress("Scanning PDF page " + n + " of " + doc.numPages + "…");
             const size = page.getViewport({ scale: 1 });
@@ -89,14 +109,43 @@ export async function scanChapter(
             if (!canvasContext)
               throw Error("This browser cannot read scanned PDFs.");
             await page.render({ canvasContext, viewport }).promise;
-            return recognize(canvas);
-          });
+            return { canvas, scale: viewport.scale };
+          };
+          return await readPageText(
+            page,
+            pdfjs.OPS,
+            async () => recognize((await render()).canvas),
+            options?.packet
+              ? async (lines) => {
+                  try {
+                    const { canvas, scale } = await render();
+                    return mark(
+                      lines.map(({ text, bbox: { x0, y0, x1, y1 } }) => ({
+                        text,
+                        bbox: {
+                          x0: x0 * scale,
+                          x1: x1 * scale,
+                          y0: y0 * scale,
+                          y1: y1 * scale,
+                        },
+                      })),
+                      canvas,
+                    );
+                  } catch {
+                    signal.throwIfAborted();
+                    // A missing PDF font or a rendering failure needn't lose usable text.
+                    return lines.map((line) => line.text).join("\n");
+                  }
+                }
+              : undefined,
+          );
         } finally {
           page.cleanup();
         }
       },
       signal,
       characters,
+      options?.skipped,
     );
   } finally {
     signal.removeEventListener("abort", dispose);

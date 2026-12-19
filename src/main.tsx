@@ -115,7 +115,7 @@ import QuizDebrief from "./QuizDebrief.tsx";
 import { resolveQuestionTopic, type MissedQuestion } from "./quizDebrief";
 import FocusReader from "./FocusReader";
 import FocusRoom from "./FocusRoom";
-import LazyMode from "./LazyMode";
+import LazyMode from "./LazyMode.tsx";
 import LazyStudyTool, { LazyStudyToolQuizExit } from "./LazyStudyTool";
 import { blankSelection, addClozeCard } from "./clozeCard";
 import { securityRequest, lockWebsite } from "./security";
@@ -127,13 +127,8 @@ import { proAccessCodeStatus, workspacePlanLabel } from "./workspace-plan.js";
 import { countLabel, countNoun } from "./countLabel";
 import { attemptLabels, quizOutcome } from "./quizOutcome";
 import { replaceWorkspace, saveWorkspace } from "./workspace-storage.js";
-import {
-  finishTimer,
-  idleTimer,
-  timerRemaining,
-  toggleTimer,
-  withoutTimer,
-} from "./focus-timer.js";
+import { finishTimer, withoutTimer } from "./focus-timer.js";
+import { FocusTimerProvider, useFocusTimer, type FocusReward } from "./FocusTimer";
 import { useCrams } from "./useCrams";
 import QuizBonus from "./QuizBonus";
 import {
@@ -196,16 +191,10 @@ type Context = {
   addNoteFile: (id: string, text: string) => void;
   wallet: ReturnType<typeof useCrams>["wallet"];
   walletAction: ReturnType<typeof useCrams>["act"];
-  reward: (
-    action: "focus-start" | "focus-finished",
-    id: string,
-    minutes?: number,
-  ) => Promise<boolean>;
   s: State;
   saveLabel: string;
   workspaceKey: string;
   set: (fn: (s: State) => State) => void;
-  onFocusElapsed: (deadline: number, time: number) => void;
   pro: boolean;
   max: boolean;
   demo: boolean;
@@ -514,7 +503,7 @@ function App() {
   }, [billingUser, demo]);
   const { billing, refresh: refreshBilling } = useBilling(billingEnabled, billingUser);
   const crams = useCrams(cramsEnabled, billingUser);
-  const reward = useCallback<Context["reward"]>(
+  const reward = useCallback<FocusReward>(
     async (action, id, minutes) => {
       if (!cramsEnabled || !billingUser) return false;
       try {
@@ -1068,7 +1057,6 @@ function App() {
       });
     },
     wallet: crams.wallet,
-    reward,
     walletAction: crams.act,
     s,
     saveLabel:
@@ -1076,7 +1064,6 @@ function App() {
         ? "Changes not saved. Back up in Settings before leaving."
         : "Saved on this device",
     set,
-    onFocusElapsed,
     pro,
     max,
     demo,
@@ -1431,9 +1418,8 @@ function App() {
           {demo && (
             <div className="demo-banner" role="region" aria-label="Demo workspace">
               <p>
-                <strong>Demo workspace.</strong> View-only sample data for {s.name}, a tenth
-                grader, on the Free plan. Practice quizzes and flashcards here; create an
-                account to add your own material and use Pro, Lernvane AI and cloud tools.
+                <strong>{s.name}’s demo workspace.</strong> Practice with sample
+                material on this device. Create a free account to add your own.
               </p>
               <div className="demo-banner-actions">
                 <button onClick={() => go("Class pacing")}>Try Quiz Battle</button>
@@ -1626,12 +1612,14 @@ function App() {
                 </span>
               </div>
             )}
-            <LazyStudyTool key={page}>
-              {page !== "Focus" && (views[page] || views.Overview)}
-            </LazyStudyTool>
-            <div hidden={page !== "Focus"}>
-              <Focus key={key} />
-            </div>
+            <FocusTimerProvider s={s} set={set} reward={reward} onFocusElapsed={onFocusElapsed}>
+              <LazyStudyTool key={page}>
+                {page !== "Focus" && (views[page] || views.Overview)}
+              </LazyStudyTool>
+              <div hidden={page !== "Focus"}>
+                <Focus />
+              </div>
+            </FocusTimerProvider>
           </main>
           <footer>
             Lernvane study workspace.
@@ -5084,59 +5072,16 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
   );
 }
 function Focus() {
-  const { s, set, onFocusElapsed, reward, pro, saveLabel, workspaceKey } =
-    useApp();
-  const pendingStart = useRef<string | null>(null);
-  const [starting, setStarting] = useState(false);
-  const timer: NonNullable<State["focusTimer"]> = s.focusTimer ?? idleTimer();
-  const { mode, duration, deadline } = timer;
-  const [now, setNow] = useState(Date.now);
-  const seconds = Math.ceil(timerRemaining(timer, now) / 1000);
+  const { s, pro, saveLabel, workspaceKey } = useApp();
+  const { timer, seconds, starting, toggle, reset } = useFocusTimer();
+  const { mode, duration, deadline, planSubject } = timer;
   const completedToday = s.sessions.filter((x) => x.date === today()).length;
   const [sub, setSub] = useState(s.subjects[0]?.id || "");
   useEffect(() => {
-    if (deadline === null) return;
-    let finished = false;
-    const tick = () => {
-      const time = Date.now();
-      setNow(time);
-      if (time >= deadline && !finished) {
-        finished = true;
-        onFocusElapsed(deadline, time);
-      }
-    };
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [deadline, onFocusElapsed]);
-  function reset(nextMode: "focus" | "break" = mode, nextDuration = duration) {
-    pendingStart.current = null;
-    set((old) => ({ ...old, focusTimer: idleTimer(nextMode, nextDuration) }));
-  }
-  async function toggle() {
-    if (starting) return;
-    let rewardId = timer.rewardId;
-    if (deadline === null && mode === "focus" &&
-        (timer.remainingMs === 0 || timer.remainingMs === duration * 60_000) && !rewardId) {
-      const id = uid();
-      pendingStart.current = id;
-      setStarting(true);
-      // Starting a new server timer replaces the previous one. Claim that one first.
-      const ready = !s.pendingFocusReward || await reward("focus-finished", s.pendingFocusReward);
-      if (pendingStart.current === id && ready && await reward("focus-start", id, duration)) rewardId = id;
-      setStarting(false);
-      if (pendingStart.current !== id) return;
-      pendingStart.current = null;
-    }
-    const time = Date.now();
-    setNow(time);
-    set((old) => old.focusTimer !== s.focusTimer ? old : ({
-      ...old,
-      focusTimer: toggleTimer(rewardId ? { ...timer, rewardId } : timer, time),
-    }));
-  }
+    if (planSubject !== undefined) setSub(planSubject);
+  }, [planSubject]);
   const timerControl = (
-    <button className="primary" disabled={starting} onClick={toggle}>
+    <button className="primary" disabled={starting} onClick={() => toggle()}>
       {deadline ? <Pause size={18} /> : <Play size={18} />}{" "}
       {starting ? "Starting…" : deadline
         ? "Pause"

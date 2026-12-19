@@ -1,3 +1,4 @@
+import { questionTopic, starredQuestions } from "./packetQuestions.ts";
 import { curriculumPeriod, unitPeriodLabel } from "./curriculum.ts";
 import type { CurriculumProfile, CurriculumUnit } from "./curriculum.ts";
 import type { Mistake, Subject } from "./model.ts";
@@ -171,7 +172,11 @@ export function nextTestForecast({
 
   const leadDays = (test - start) / DAY;
   if (packet && packet.testDate === testDate && packet.subject === subject && packet.topics.length) {
-    const coverage = packet.topics.map((title, index) => ({
+    const priorities = starredQuestions(packet.text ?? "").map(q => questionTopic(q).slice(0,120));
+    const labels = new Map<string, string>();
+    for (const title of [...priorities, ...packet.topics]) labels.set(title.toLowerCase(), title);
+    const stars = new Set(priorities.map(t => t.toLowerCase()));
+    const coverage = Array.from(labels.values()).map((title, index) => ({
       id: `${packet.id}/${index}`,
       title,
       detail: "",
@@ -182,11 +187,12 @@ export function nextTestForecast({
       return {
         id,
         title,
-        pacing: "In your review packet",
+        starred: stars.has(title.toLowerCase()),
+        pacing: stars.has(title.toLowerCase()) ? "★ You asked for help" : "In your review packet",
         mistakeCount: bank?.count ?? 0,
         weight: 4 * (bank?.count ?? 0) + (bank?.recency ?? 0),
       };
-    }).sort((a, b) => b.weight - a.weight);
+    }).sort((a, b) => Number(b.starred) - Number(a.starred) || b.weight - a.weight);
     return forecastPlan(start, leadDays, topics);
   }
   if (!profile)

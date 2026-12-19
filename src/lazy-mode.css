@@ -146,15 +146,47 @@
   cursor: pointer;
 }
 .lazy-steps .text-link {
+  display: flex;
   margin-top: 6px;
 }
+.lazy-timer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+.lazy-timer button {
+  min-height: 44px;
+}
+.lazy-launch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lazy-launch > .lazy-launch-actions {
+  flex: 0 0 auto;
+}
+.lazy-listen {
+  margin: 12px 0 0 12px;
+  min-height: 44px;
+}
 @media (max-width: 760px) {
+  .lazy-launch > .lazy-launch-actions {
+    flex-basis: 100%;
+  }
+  .lazy-launch-actions button {
+    flex: 1 1 112px;
+    min-height: 44px;
+    padding-inline: 6px;
+  }
   .lazy-launch {
     flex-wrap: wrap;
   }
-  .lazy-launch button {
-    width: 100%;
-    justify-content: center;
+  .lazy-listen {
+    display: flex;
+    margin: 8px 0 0;
   }
   .lazy-body {
     grid-template-columns: minmax(0, 1fr);
