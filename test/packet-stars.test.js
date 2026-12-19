@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import { createWorker, OEM } from "tesseract.js";
 import { fileURLToPath } from "node:url";
 import { markPacketLines } from "../src/max/chapter-scan/packetStars.ts";
@@ -24,7 +24,13 @@ test("printed worksheet with a pen star, a circle and a check goes through actua
   ctx.fillStyle = "white";
   ctx.fillRect(0, 0, 1450, 720);
   ctx.fillStyle = "black";
-  ctx.font = "38px sans-serif";
+  // Headless Linux may not provide a usable default sans-serif font.
+  const font = fileURLToPath(new URL(
+    "../node_modules/pdfjs-dist/standard_fonts/LiberationSans-Regular.ttf",
+    import.meta.url,
+  ));
+  assert.ok(GlobalFonts.registerFromPath(font, "Worksheet"));
+  ctx.font = "38px Worksheet";
   [
     "1. What is a cell?",
     "2. Explain photosynthesis.",
