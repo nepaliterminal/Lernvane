@@ -1,3 +1,4 @@
+import { evening, eveningStyle } from "./sunset.js";
 import { accountEntry, adminEntry } from "./account-entry.js";
 import { homePage } from "./home-page.js";
 import { packetUploadPage } from "./packet-upload-page.js";
@@ -154,7 +155,7 @@ export function loginPage(
   const authHost = /^[a-z0-9.-]+$/i.test(env.VITE_FIREBASE_AUTH_DOMAIN || "")
     ? " https://" + env.VITE_FIREBASE_AUTH_DOMAIN
     : "";
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f3eee3">
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#191824">
 <meta name="application-name" content="Lernvane">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -166,7 +167,22 @@ export function loginPage(
 ${indexable ? `<link rel="canonical" href="${new URL("signin", siteUrl).href}">` : ""}
 <title>${admin ? "Admin sign-in" : "Welcome"} · Lernvane</title><style nonce="${nonce}">*{box-sizing:border-box}body{margin:0;background:#f3eee3;color:#312e28;font:16px/1.6 system-ui,sans-serif;min-height:100svh;display:grid;place-items:center;padding:24px}.card{width:100%;max-width:440px;background:#fffcf5;border:1px solid #ded8cc;border-radius:22px;padding:38px;box-shadow:0 18px 70px #594b2710}a{color:#a65035}
 .brand{display:inline-flex;align-items:center;gap:9px;color:inherit;font:600 27px/1 Georgia,serif;letter-spacing:-1.2px;text-decoration:none}
-.eyebrow{font-size:11px;letter-spacing:2px;color:#897b66;margin-top:32px}h1{font:34px/1.2 Georgia,serif;margin:12px 0}p{color:#746d60}label{display:block;font-size:14px}input,button{font:inherit;width:100%;border:1px solid #d8d1c3;border-radius:10px;padding:12px;margin-top:8px}input{background:#fffdf8}button{background:#a65035;color:white;cursor:pointer;border-color:#a65035;margin-top:20px}button:disabled{opacity:.6}#error{min-height:24px;color:#a23928;font-size:14px}.foot{font-size:12px;margin-top:24px}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #a65035;outline-offset:3px}@media(max-width:440px){.card{padding:28px}}button.secondary{background:transparent;color:inherit;margin-top:8px}.demo-entry{margin-top:24px;padding-top:20px;border-top:1px solid #ded8cc;font-size:14px}.demo-entry a{font-weight:650}${mobileAdminStyles}</style></head><body><main class="card">
+.eyebrow{font-size:11px;letter-spacing:2px;color:#897b66;margin-top:32px}h1{font:34px/1.2 Georgia,serif;margin:12px 0}p{color:#746d60}label{display:block;font-size:14px}input,button{font:inherit;width:100%;border:1px solid #d8d1c3;border-radius:10px;padding:12px;margin-top:8px}input{background:#fffdf8}button{background:#a65035;color:white;cursor:pointer;border-color:#a65035;margin-top:20px}button:disabled{opacity:.6}#error{min-height:24px;color:#a23928;font-size:14px}.foot{font-size:12px;margin-top:24px}input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #a65035;outline-offset:3px}@media(max-width:440px){.card{padding:28px}}button.secondary{background:transparent;color:inherit;margin-top:8px}.demo-entry{margin-top:24px;padding-top:20px;border-top:1px solid #ded8cc;font-size:14px}.demo-entry a{font-weight:650}${mobileAdminStyles}
+${eveningStyle}
+body{padding:18px;background:#191824}
+.card{padding:26px;overflow:hidden}
+.evening{height:112px;margin:-26px -26px 16px}
+.brand{font-size:24px}
+h1{font-size:28px;margin:14px 0}
+input,button{border-color:#5b546b;border-radius:8px;padding:10px}
+input{background:#191824;color:inherit;margin:4px 0 12px}
+button{color:#21182a;background:#ffba78;border-color:transparent;margin-top:6px;font-weight:600}
+button.secondary{border-color:#544d65;font-size:14px}
+#reset,#switch-mode{color:#ffbe8c;border:none;min-height:40px;margin-top:2px}
+#error{color:#ffb7ad;margin:4px 0;min-height:0}
+.demo-entry{border-color:#454055;margin:8px 0 0;padding-top:12px}
+@media(max-width:420px),(max-height:720px){body{padding:10px}.card{padding:18px}.evening{height:86px;margin:-18px -18px 12px}}
+</style></head><body><main class="card">${evening}
 <a class="brand" href="/"><img src="/workspace/icon.svg" width="35" height="35" alt="">Lernvane.</a>
 ${admin ? adminEntry(nonce, env) : accountEntry(nonce, env, promo, signup) + '<p class="demo-entry">Just looking? <a href="/demo">Explore a sample workspace</a> with no account needed.</p>'}</main></body></html>`;
   return new Response(html, {
@@ -266,7 +282,7 @@ export async function protect(request, env = process.env) {
     return auth.site
       ? new Response(null, {
           status: 303,
-          headers: privateHeaders({ Location: "/" }),
+          headers: privateHeaders({ Location: url.searchParams.has("sunset") ? "/?sunset" : "/" }),
         })
       : loginPage(
           false,

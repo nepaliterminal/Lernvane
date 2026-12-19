@@ -115,7 +115,7 @@ import QuizDebrief from "./QuizDebrief.tsx";
 import { resolveQuestionTopic, type MissedQuestion } from "./quizDebrief";
 import FocusReader from "./FocusReader";
 import FocusRoom from "./FocusRoom";
-import LazyMode from "./LazyMode";
+import LazyMode from "./LazyMode.tsx";
 import LazyStudyTool, { LazyStudyToolQuizExit } from "./LazyStudyTool";
 import { blankSelection, addClozeCard } from "./clozeCard";
 import { securityRequest, lockWebsite } from "./security";
@@ -127,13 +127,8 @@ import { proAccessCodeStatus, workspacePlanLabel } from "./workspace-plan.js";
 import { countLabel, countNoun } from "./countLabel";
 import { attemptLabels, quizOutcome } from "./quizOutcome";
 import { replaceWorkspace, saveWorkspace } from "./workspace-storage.js";
-import {
-  finishTimer,
-  idleTimer,
-  timerRemaining,
-  toggleTimer,
-  withoutTimer,
-} from "./focus-timer.js";
+import { finishTimer, withoutTimer } from "./focus-timer.js";
+import { FocusTimerProvider, useFocusTimer, type FocusReward } from "./FocusTimer";
 import { useCrams } from "./useCrams";
 import QuizBonus from "./QuizBonus";
 import {
@@ -141,6 +136,11 @@ import {
   paidResultsChanged,
   whenPurchasesIdle,
 } from "./paidStudy.js";
+
+import { StudyDesk, type DeskTarget } from "./sunset/StudyDesk";
+import { Skyline } from "./sunset/Skyline";
+import "./sunset/sunset.css";
+const ReviewPackets = lazy(() => import("./ReviewPackets"));
 
 const Admin = lazy(() => import("./Admin"));
 const Markdown = lazy(() => import("./AnswerMarkdown"));
@@ -190,22 +190,16 @@ type FormSpec = {
   cancel?: () => void;
 };
 type AIUsage = Record<string, number | null>;
-type StudyDestination = { noteId?: string; day?: string; unitId?: string; subject: string };
+type StudyDestination = DeskTarget & { day?: string; unitId?: string };
 type Context = {
   quizExit: ReturnType<typeof createQuizExitGuard>;
   addNoteFile: (id: string, text: string) => void;
   wallet: ReturnType<typeof useCrams>["wallet"];
   walletAction: ReturnType<typeof useCrams>["act"];
-  reward: (
-    action: "focus-start" | "focus-finished",
-    id: string,
-    minutes?: number,
-  ) => Promise<boolean>;
   s: State;
   saveLabel: string;
   workspaceKey: string;
   set: (fn: (s: State) => State) => void;
-  onFocusElapsed: (deadline: number, time: number) => void;
   pro: boolean;
   max: boolean;
   demo: boolean;
@@ -233,6 +227,7 @@ const useApp = () => useContext(Ctx);
 const nav = [
   ["Overview", LayoutDashboard],
   ["Study Library", BookOpen],
+  ["Review packets", Upload],
   ["Curriculum coach", GraduationCap],
   ["Class pacing", CalendarDays],
   ["Subjects", BookOpen],
@@ -283,7 +278,12 @@ function validState(value: any): value is State {
 }
 function restore(key: string): State {
   const saved = readJSON(key, null);
-  if (validState(saved)) return saved;
+  if (validState(saved)) {
+    // The sunset link opens this appearance without writing to browser storage on login.
+    return new URLSearchParams(location.search).has("sunset")
+      ? { ...saved, theme: "dark" }
+      : saved;
+  }
   return initialState();
 }
 function restoreDemo(): State {
@@ -430,10 +430,11 @@ function App() {
         ? "Plans"
         : "Overview",
   );
+  const [folder, selectFolder] = useState("");
   const [subjectFilter, setSubject] = useState("all");
   const [destination, setDestination] = useState<StudyDestination>();
   const subject =
-    subjectFilter === "all" ? "all" : (destination?.subject ?? subjectFilter);
+    destination?.subject ?? subjectFilter;
   const [mobile, setMobile] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLElement>(null);
@@ -514,7 +515,7 @@ function App() {
   }, [billingUser, demo]);
   const { billing, refresh: refreshBilling } = useBilling(billingEnabled, billingUser);
   const crams = useCrams(cramsEnabled, billingUser);
-  const reward = useCallback<Context["reward"]>(
+  const reward = useCallback<FocusReward>(
     async (action, id, minutes) => {
       if (!cramsEnabled || !billingUser) return false;
       try {
@@ -629,11 +630,9 @@ function App() {
       if (next !== "Max desk" && !toolExit.canLeave()) return;
       setDestination(target);
       setPage(next);
-      if (pro || window.matchMedia("(max-width: 800px)").matches) {
-        window.scrollTo(0, 0);
-      }
+      window.scrollTo(0, 0);
     },
-    [pro, quizExit, toolExit],
+    [quizExit, toolExit],
   );
   const set = useCallback(
     (fn: (s: State) => State) =>
@@ -763,7 +762,11 @@ function App() {
           if (nextKey === workspace.current.key) return;
           // Invalidate in-flight edits before changing to another private workspace.
           workspace.current = { key: nextKey };
+          selectFolder("");
           rawSet(restore(nextKey));
+          if (next && location.search === "?sunset") {
+            history.replaceState(history.state, "", location.pathname + location.hash);
+          }
           setSubject("all");
           setDestination(undefined);
           form(null);
@@ -1068,7 +1071,6 @@ function App() {
       });
     },
     wallet: crams.wallet,
-    reward,
     walletAction: crams.act,
     s,
     saveLabel:
@@ -1076,7 +1078,6 @@ function App() {
         ? "Changes not saved. Back up in Settings before leaving."
         : "Saved on this device",
     set,
-    onFocusElapsed,
     pro,
     max,
     demo,
@@ -1087,7 +1088,7 @@ function App() {
     },
     go,
     subject,
-    setSubject,
+    setSubject: (id: string) => { setDestination(undefined); setSubject(id); },
     notify,
     form: (f: FormSpec) => (demo ? notify(demoReadOnlyMessage) : form(f)),
     settings,
@@ -1130,10 +1131,21 @@ function App() {
     return undefined;
   }
   const maxProps = max && billingUser ? {s, set, restoreBackup, subject, settings, runAI, makeSet, notify, go, toolExit, user: billingUser} : null;
+  const packetProps = {
+    packets: workspacePackets(s.reviewPackets, s.subjects), subjects: s.subjects,
+    phoneUser: billingUser ?? undefined,
+    savePacket: (packet: import("./reviewPacket").ReviewPacket) => updateReviewPackets(old => upsertReviewPacket(old, packet)),
+    removePacket: (id: string) => updateReviewPackets(old => ({ state: { ...old, reviewPackets: old.reviewPackets?.filter(p => p.id !== id) } })),
+    openSubjects: () => go("Subjects"),
+  };
   const views: Record<string, React.ReactNode> = {
+    "Review packets": <ReviewPackets
+      {...packetProps} today={today()} defaultSubject={destination?.subject}
+      initialPacketId={destination?.packetId} startAdding={destination?.addPacket}
+      save={packetProps.savePacket} remove={packetProps.removePacket} />,
     "Max desk": maxProps ? <MaxDesk {...maxProps} /> : <button onClick={() => go("Plans")}>Explore Lernvane Max</button>,
     Overview: (
-      <Overview
+      <Overview folder={folder} selectFolder={selectFolder}
         openStep={(page, day) => {
           go(page, { subject: "all", day });
         }}
@@ -1161,11 +1173,7 @@ function App() {
     "AI studio": <Studio />,
     "Class pacing": <ClassPacing user={billingUser} signIn={signIn} authBusy={authBusy} quizzes={s.quizzes} demoBattle={demo ? demoBattle() : undefined} />,
     "Curriculum coach": <CurriculumCoach key={key} profile={s.curriculum}
-      packets={workspacePackets(s.reviewPackets, s.subjects)} subjects={s.subjects} mistakes={s.mistakes}
-      phoneUser={billingUser ?? undefined}
-      savePacket={packet => updateReviewPackets(old => upsertReviewPacket(old, packet))}
-      removePacket={id => updateReviewPackets(old => ({ state: { ...old, reviewPackets: old.reviewPackets?.filter(p => p.id !== id) } }))}
-      openSubjects={() => go("Subjects")}
+      {...packetProps} mistakes={s.mistakes} initialPacketId={destination?.packetId} initialQuestion={destination?.question}
       save={curriculum => { set(old => ({ ...old, curriculum })); notify("Curriculum saved. Your coach will use this context."); }}
       runAI={runAI} allowance={remainingAI("curriculum-coach")} offline={settings.provider === "offline"}
       offlineHint={demo ? "Create a free account to chat with the coach." : undefined}
@@ -1431,9 +1439,8 @@ function App() {
           {demo && (
             <div className="demo-banner" role="region" aria-label="Demo workspace">
               <p>
-                <strong>Demo workspace.</strong> View-only sample data for {s.name}, a tenth
-                grader, on the Free plan. Practice quizzes and flashcards here; create an
-                account to add your own material and use Pro, Lernvane AI and cloud tools.
+                <strong>{s.name}’s demo workspace.</strong> Practice with sample
+                material on this device. Create a free account to add your own.
               </p>
               <div className="demo-banner-actions">
                 <button onClick={() => go("Class pacing")}>Try Quiz Battle</button>
@@ -1499,7 +1506,8 @@ function App() {
               </span>
               <button
                 className="icon-button"
-                aria-label="Toggle theme"
+                aria-label={s.theme === "dark" ? "Switch to light mode" : "Switch to sunset mode"}
+                title={s.theme === "dark" ? "Light" : "Sunset"}
                 onClick={() =>
                   set((old) => ({
                     ...old,
@@ -1507,7 +1515,7 @@ function App() {
                   }))
                 }
               >
-                <Sun size={19} />
+                <Sun size={19} />{s.theme !== "dark" && <span className="sunset-label">Sunset</span>}
               </button>
               <button className="plan-pill" onClick={() => go("Plans")}>
                 {pro && <Compass size={15} aria-hidden="true" />}
@@ -1515,8 +1523,9 @@ function App() {
               </button>
             </div>
           </header>
+          {s.theme === "dark" && (page === "Overview" || page === "Focus") && <div className="sky-band"><Skyline /></div>}
           <main id="main" tabIndex={-1}>
-            <div className="page-heading">
+            {!(s.theme === "dark" && page === "Overview") && <div className="page-heading">
               <div>
                 <p className="eyebrow">
                   {page === "Overview"
@@ -1547,6 +1556,7 @@ function App() {
                         Overview:
                           "Your study goal, upcoming work and cards due for review.",
                         "Study Library": "Browse lessons and practice by grade and subject.",
+                        "Review packets": "Read a PDF or photo and mark the questions you want to practice.",
                         "Curriculum coach": "Study with your school’s curriculum, one week at a time.",
                         "Class pacing":
                           "See this week’s topic and race your classmates in Quiz Battle.",
@@ -1606,7 +1616,7 @@ function App() {
                   </select>
                 </label>
               ) : null}
-            </div>
+            </div>}
             {preview && !max && (
               <div className="notice">
                 You’re trying Pro tools for free in this preview. This is not a
@@ -1626,12 +1636,14 @@ function App() {
                 </span>
               </div>
             )}
-            <LazyStudyTool key={page}>
-              {page !== "Focus" && (views[page] || views.Overview)}
-            </LazyStudyTool>
-            <div hidden={page !== "Focus"}>
-              <Focus key={key} />
-            </div>
+            <FocusTimerProvider s={s} set={set} reward={reward} onFocusElapsed={onFocusElapsed}>
+              <LazyStudyTool key={page}>
+                {page !== "Focus" && (views[page] || views.Overview)}
+              </LazyStudyTool>
+              <div hidden={page !== "Focus"}>
+                <Focus />
+              </div>
+            </FocusTimerProvider>
           </main>
           <footer>
             Lernvane study workspace.
@@ -1809,11 +1821,13 @@ function subjectField(s: State, value?: string): Field {
   };
 }
 function Overview({
-  openStep,
+  openStep, folder, selectFolder,
 }: {
+  folder: string;
+  selectFolder: (id: string) => void;
   openStep: (page: string, day?: string) => void;
 }) {
-  const { s, set, go, form, pro, wallet } = useApp();
+  const { s, set, go, form, pro, wallet, demo } = useApp();
   const minutes = s.sessions
     .filter((x) => x.date === today())
     .reduce((n, x) => n + x.minutes, 0);
@@ -1826,6 +1840,7 @@ function Overview({
   const recent = recentNotes(s.notes);
   return (
     <>
+      {s.theme === "dark" && <StudyDesk key={folder} s={s} selected={folder} select={selectFolder} go={go} demo={demo} />}
       <LazyMode s={s} set={set} go={go} today={today()} />
       <LazyStudyTool>
         {s.libraryUnit ? (
@@ -1842,7 +1857,7 @@ function Overview({
       <MobileHome minutes={minutes} due={due} tasks={tasks} recent={recent} />
       <div className="overview-layout desktop-overview">
         <div className="overview-main">
-          {!pro && (
+          {!pro && s.theme !== "dark" && (
             <section className="welcome-card">
               <div>
                 <span className="tiny-caps">
@@ -1907,7 +1922,7 @@ function Overview({
             </div>
           </div>
           <StudyShortcuts go={go} />
-          <Section
+          {s.theme !== "dark" && <Section
             title="Your subjects"
             action={
               <button className="text-link" onClick={() => go("Subjects")}>
@@ -1951,7 +1966,7 @@ function Overview({
                 </button>
               </div>
             )}
-          </Section>
+          </Section>}
           <Section
             title="Pick up where you left off"
             action={
@@ -2265,7 +2280,7 @@ function MobileHome({
           </p>
         )}
       </section>
-      <section className="phone-section" aria-labelledby="phone-subjects-title">
+      {s.theme !== "dark" && <section className="phone-section" aria-labelledby="phone-subjects-title">
         <div className="phone-section-head">
           <h2 id="phone-subjects-title">Your subjects</h2>
           <button className="text-link" onClick={() => go("Subjects")}>
@@ -2298,7 +2313,7 @@ function MobileHome({
             Add your first subject
           </button>
         )}
-      </section>
+      </section>}
     </div>
   );
 }
@@ -3657,13 +3672,13 @@ function Preferences({
               className={s.theme === "dark" ? "selected" : ""}
               onClick={() => set((old) => ({ ...old, theme: "dark" }))}
             >
-              Dark
+              Sunset
             </button>
           </div>
         </div>
         <p className="muted small">
-          The starter workspace includes sample Biology, Mathematics and
-          Literature content. Delete or replace it as you make Lernvane your own.
+          Study materials are stored in this browser. Export a backup before
+          changing devices or clearing browser data.
         </p>
       </Section>
       <Section title="AI, on your terms">
@@ -5084,59 +5099,16 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
   );
 }
 function Focus() {
-  const { s, set, onFocusElapsed, reward, pro, saveLabel, workspaceKey } =
-    useApp();
-  const pendingStart = useRef<string | null>(null);
-  const [starting, setStarting] = useState(false);
-  const timer: NonNullable<State["focusTimer"]> = s.focusTimer ?? idleTimer();
-  const { mode, duration, deadline } = timer;
-  const [now, setNow] = useState(Date.now);
-  const seconds = Math.ceil(timerRemaining(timer, now) / 1000);
+  const { s, pro, saveLabel, workspaceKey } = useApp();
+  const { timer, seconds, starting, toggle, reset } = useFocusTimer();
+  const { mode, duration, deadline, planSubject } = timer;
   const completedToday = s.sessions.filter((x) => x.date === today()).length;
   const [sub, setSub] = useState(s.subjects[0]?.id || "");
   useEffect(() => {
-    if (deadline === null) return;
-    let finished = false;
-    const tick = () => {
-      const time = Date.now();
-      setNow(time);
-      if (time >= deadline && !finished) {
-        finished = true;
-        onFocusElapsed(deadline, time);
-      }
-    };
-    tick();
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  }, [deadline, onFocusElapsed]);
-  function reset(nextMode: "focus" | "break" = mode, nextDuration = duration) {
-    pendingStart.current = null;
-    set((old) => ({ ...old, focusTimer: idleTimer(nextMode, nextDuration) }));
-  }
-  async function toggle() {
-    if (starting) return;
-    let rewardId = timer.rewardId;
-    if (deadline === null && mode === "focus" &&
-        (timer.remainingMs === 0 || timer.remainingMs === duration * 60_000) && !rewardId) {
-      const id = uid();
-      pendingStart.current = id;
-      setStarting(true);
-      // Starting a new server timer replaces the previous one. Claim that one first.
-      const ready = !s.pendingFocusReward || await reward("focus-finished", s.pendingFocusReward);
-      if (pendingStart.current === id && ready && await reward("focus-start", id, duration)) rewardId = id;
-      setStarting(false);
-      if (pendingStart.current !== id) return;
-      pendingStart.current = null;
-    }
-    const time = Date.now();
-    setNow(time);
-    set((old) => old.focusTimer !== s.focusTimer ? old : ({
-      ...old,
-      focusTimer: toggleTimer(rewardId ? { ...timer, rewardId } : timer, time),
-    }));
-  }
+    if (planSubject !== undefined) setSub(planSubject);
+  }, [planSubject]);
   const timerControl = (
-    <button className="primary" disabled={starting} onClick={toggle}>
+    <button className="primary" disabled={starting} onClick={() => toggle()}>
       {deadline ? <Pause size={18} /> : <Play size={18} />}{" "}
       {starting ? "Starting…" : deadline
         ? "Pause"

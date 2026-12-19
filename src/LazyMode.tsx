@@ -1,4 +1,4 @@
-import React, { lazy, useId, useState } from "react";
+import React, { lazy, useEffect, useId, useRef, useState } from "react";
 import {
   ArrowRight,
   CalendarDays,
@@ -8,13 +8,13 @@ import {
   Timer,
   X,
 } from "lucide-react";
-import { idleTimer } from "./focus-timer.js";
+import { useFocusTimer } from "./FocusTimer";
 import LazyStudyTool from "./LazyStudyTool";
 import { LAZY_MINUTES, lazyPlan } from "./lazyMode";
 import type { State } from "./model";
 import "./lazy-mode.css";
 
-const HandsFreeStudy = lazy(() => import("./HandsFreeStudy"));
+const HandsFreeStudy = lazy(() => import("./HandsFreeStudy.tsx"));
 
 type Destination = { subject: string; noteId?: string };
 
@@ -28,6 +28,47 @@ const formatDate = (date: string) =>
 const when = (days: number) =>
   days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
 
+function PlanTimer({
+  subject,
+  openFocus,
+}: {
+  subject: string;
+  openFocus: () => void;
+}) {
+  const { timer, seconds, occupied, starting, toggle } = useFocusTimer();
+  const running = timer.deadline !== null;
+  const ownTimer = occupied && timer.planSubject === subject;
+  const otherTimer = occupied && !ownTimer;
+  let label = `Start a ${LAZY_MINUTES}-minute timer`;
+  if (starting) label = "Starting…";
+  else if (otherTimer) label = "Open existing timer";
+  else if (ownTimer) label = running ? "Pause timer" : "Resume timer";
+  return (
+    <div className="lazy-timer">
+      {occupied && (
+        <strong role="timer">
+          {timer.mode === "break" ? "Break" : "Focus"} ·{" "}
+          {String(Math.floor(seconds / 60)).padStart(2, "0")}:
+          {String(seconds % 60).padStart(2, "0")}
+          {!running && " paused"}
+        </strong>
+      )}
+      <button
+        className={occupied ? "" : "primary"}
+        disabled={starting}
+        onClick={() => {
+          if (otherTimer) openFocus();
+          else if (ownTimer) void toggle();
+          else void toggle({ subject, minutes: LAZY_MINUTES });
+        }}
+      >
+        <Timer size={16} aria-hidden="true" />
+        {label}
+      </button>
+    </div>
+  );
+}
+
 export default function LazyMode({
   s,
   set,
@@ -40,7 +81,25 @@ export default function LazyMode({
   today: string;
 }) {
   const heading = useId();
-  const [mode, setMode] = useState<"closed" | "plan" | "listen">("closed");
+  const [mode, setMode] = useState<"closed" | "plan" | "listen">(
+    s.focusTimer?.planSubject !== undefined ? "plan" : "closed",
+  );
+  const title = useRef<HTMLHeadingElement>(null);
+  const openedBy = useRef<"plan" | "listen">("plan");
+  const planButton = useRef<HTMLButtonElement>(null);
+  const listenButton = useRef<HTMLButtonElement>(null);
+  const previous = useRef(mode);
+  useEffect(() => {
+    if (previous.current === "closed" && mode !== "closed")
+      title.current?.focus();
+    if (previous.current !== "closed" && mode === "closed") {
+      (openedBy.current === "plan"
+        ? planButton
+        : listenButton
+      ).current?.focus();
+    }
+    previous.current = mode;
+  }, [mode]);
   const [subject, setSubject] = useState("");
   const [date, setDate] = useState("");
 
@@ -52,16 +111,27 @@ export default function LazyMode({
         </span>
         <div>
           <strong>Don’t feel like studying?</strong>
-          <p>
-            Listen while you get ready, or get a {LAZY_MINUTES}-minute plan.
-          </p>
+          <p>Get a {LAZY_MINUTES}-minute plan or listen while you get ready.</p>
         </div>
         <div className="lazy-launch-actions">
-          <button className="primary" onClick={() => setMode("listen")}>
-            <Headphones size={16} aria-hidden="true" /> Hands-free
-          </button>
-          <button onClick={() => setMode("plan")}>
+          <button
+            ref={planButton}
+            className="primary"
+            onClick={() => {
+              openedBy.current = "plan";
+              setMode("plan");
+            }}
+          >
             <Coffee size={16} aria-hidden="true" /> Lazy mode
+          </button>
+          <button
+            ref={listenButton}
+            onClick={() => {
+              openedBy.current = "listen";
+              setMode("listen");
+            }}
+          >
+            <Headphones size={16} aria-hidden="true" /> Hands-free
           </button>
         </div>
       </section>
@@ -77,21 +147,6 @@ export default function LazyMode({
       <X size={18} />
     </button>
   );
-  const startTimer = () => {
-    set((old) => {
-      const timer = old.focusTimer;
-      const untouched =
-        !timer ||
-        (timer.deadline === null &&
-          (timer.remainingMs === 0 ||
-            timer.remainingMs === timer.duration * 60_000));
-      return untouched
-        ? { ...old, focusTimer: idleTimer("focus", LAZY_MINUTES) }
-        : old;
-    });
-    go("Focus", { subject: plan?.test.subject ?? "all" });
-  };
-
   return (
     <section className="panel lazy-mode" aria-labelledby={heading}>
       <header className="lazy-head">
@@ -100,7 +155,7 @@ export default function LazyMode({
         </span>
         <div>
           <p className="eyebrow">Lazy mode</p>
-          <h2 id={heading}>
+          <h2 id={heading} tabIndex={-1} ref={title}>
             {plan
               ? `${plan.test.title} · ${when(plan.test.days)}`
               : "When’s your next test?"}
@@ -225,12 +280,17 @@ export default function LazyMode({
               <Timer size={16} aria-hidden="true" /> Your {LAZY_MINUTES}-minute
               plan
             </h3>
+            <PlanTimer
+              subject={plan.test.subject}
+              openFocus={() => go("Focus")}
+            />
             <ol className="lazy-steps">
               {plan.steps.map((step) => (
                 <li key={step.kind}>
                   <span className="tag sage">{step.minutes} min</span>
                   <div>
                     <strong>{step.title}</strong>
+                    {step.question && <p className="lazy-packet-text">{step.question}</p>}
                     {step.kind === "packet" && plan.packet && (
                       <details>
                         <summary>Show review packet text</summary>
@@ -282,10 +342,6 @@ export default function LazyMode({
                 </li>
               ))}
             </ol>
-            <button className="primary" onClick={startTimer}>
-              <Timer size={16} aria-hidden="true" /> Start a {LAZY_MINUTES}
-              -minute timer
-            </button>
           </section>
         </div>
       )}

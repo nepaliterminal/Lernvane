@@ -7,8 +7,8 @@
   "lang": "en",
   "description": "Study notes, flashcards, quizzes, and plans in Lernvane.",
   "display": "standalone",
-  "background_color": "#f3eee3",
-  "theme_color": "#f3eee3",
+  "background_color": "#191824",
+  "theme_color": "#191824",
   "icons": [
     {
       "src": "/workspace/icon-192.png",

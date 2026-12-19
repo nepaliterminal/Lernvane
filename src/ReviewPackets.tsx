@@ -1,3 +1,4 @@
+import { packetQuestions, togglePacketStar } from "./packetQuestions";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, FileText, Plus, Upload } from "lucide-react";
 import type { Subject } from "./model";
@@ -20,6 +21,8 @@ type PacketProps = {
   subjects: Subject[];
   defaultSubject?: string | null;
   today: string;
+  startAdding?: boolean;
+  initialPacketId?: string;
   save: (packet: ReviewPacket) => string | undefined;
   remove: (id: string) => string | undefined;
   openSubjects: () => void;
@@ -30,6 +33,7 @@ export default function ReviewPackets({
   packets,
   subjects,
   defaultSubject,
+  startAdding, initialPacketId,
   today,
   save,
   remove,
@@ -37,7 +41,14 @@ export default function ReviewPackets({
   phoneUser,
 }: PacketProps) {
   const heading = useId();
-  const [draft, setDraft] = useState<ReviewPacket>();
+  function newPacket(): ReviewPacket | undefined {
+    const subject = subjects.find(s => s.id === defaultSubject) ?? subjects[0];
+    if (!subject || packets.length >= packetLimit) return;
+    return { id: uid(), subject: subject.id, testDate: subject.exam >= today ? subject.exam : "", title: "", text: "", topics: [] };
+  }
+  const [draft, setDraft] = useState<ReviewPacket | undefined>(() =>
+    startAdding ? newPacket() : packets.find(packet => packet.id === initialPacketId)
+  );
   const [saved, setSaved] = useState("");
   const [removing, setRemoving] = useState("");
   const sorted = [...packets].sort(
@@ -57,18 +68,9 @@ export default function ReviewPackets({
             type="button"
             disabled={packets.length >= packetLimit}
             onClick={() => {
-              const subject =
-                subjects.find((s) => s.id === defaultSubject) ?? subjects[0];
               setSaved("");
               setRemoving("");
-              setDraft({
-                id: uid(),
-                subject: subject.id,
-                testDate: subject.exam >= today ? subject.exam : "",
-                title: "",
-                text: "",
-                topics: [],
-              });
+              setDraft(newPacket());
             }}
           >
             <Plus size={16} aria-hidden="true" /> Add review packet
@@ -221,11 +223,13 @@ function PacketEditor({
     progress("Opening review packet…");
     try {
       const { scanChapter } = await import("./max/chapter-scan/scan");
+      const skipped: number[] = [];
       const result = await scanChapter(
         files,
         ctl.signal,
         progress,
         packetTextLimit,
+        { packet: true, skipped: (n) => skipped.push(n) },
       );
       if (ctl.signal.aborted) return;
       setText(result);
@@ -234,7 +238,9 @@ function PacketEditor({
         setTitle(
           files[0].name.replace(/\.[^.]+$/, "").slice(0, packetTitleLimit),
         );
-      setStatus("Text read. Check the text and topics before saving.");
+      setStatus(skipped.length
+        ? "No text found on page(s) " + skipped.join(", ") + ". Check those pages and add any missing questions below."
+        : "Check the text, stars and topics before saving.");
     } catch (e) {
       if (!ctl.signal.aborted) {
         setError(
@@ -250,6 +256,8 @@ function PacketEditor({
 
   const onScan = !!active.current;
   const cleanedTopics = packetTopics(topics);
+  const questions = packetQuestions(text);
+  const count = questions.filter(q => q.starred).length;
   return (
     <form
       className="review-packet-editor"
@@ -318,7 +326,7 @@ function PacketEditor({
       </div>
       <p className="small muted">
         Choose one PDF or up to {maxPages} JPEG, PNG or WebP page photos, or
-        paste text below. Printed English reads best. Files chosen here stay on
+        paste text below. Draw a clear five-point star beside a question for extra help. Printed English reads best. Files chosen here stay on
         this device; phone photos use a temporary encrypted transfer. Saved text
         is included in workspace backups and shared with the coach only when you ask.
       </p>
@@ -408,6 +416,32 @@ function PacketEditor({
           onChange={(e) => setText(e.target.value)}
         />
       </label>
+      {!!questions.length && (
+        <section className="packet-stars" aria-label="Check starred questions">
+          <strong aria-live="polite">★ {count} starred for extra help</strong>
+          <p className="small muted">Tap a question to change its star. The coach will start with these. If two questions run together, put each on its own numbered line above.</p>
+          <div>
+            {questions.map(({line,label,starred}) => (
+              <button type="button" key={line} disabled={onScan} aria-pressed={starred}
+                onClick={() => {
+                  const next = togglePacketStar(text,line);
+                  if (next.length > packetTextLimit) {
+                    setError("Shorten the packet text to leave room for a star.");
+                    return;
+                  }
+                  setError("");
+                  setText(next);
+                }}>
+                <span aria-hidden="true">{starred ? "★" : "☆"}</span>{label}
+              </button>
+            ))}
+          </div>
+          <button type="button" disabled={onScan || !suggestPacketTopics(text).length}
+            onClick={() => setTopics(suggestPacketTopics(text).join("\n"))}>
+            {topics.trim() ? "Replace topics from text" : "Suggest topics from text"}
+          </button>
+        </section>
+      )}
       <label className="field">
         Test topics (one per line, up to {packetTopicLimit})
         <textarea

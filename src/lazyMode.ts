@@ -1,3 +1,4 @@
+import { starredQuestions } from "./packetQuestions.ts";
 import { validCurriculum } from "./curriculum-schema.js";
 import { isCardDue } from "./learning.js";
 import { forecastSubject, nextTestForecast } from "./nextTestForecast.ts";
@@ -37,6 +38,7 @@ export type LazyStep = {
     choiceLabels?: string[];
     source?: string;
   }[];
+  question?: string;
   noteId?: string;
 };
 
@@ -174,12 +176,20 @@ export function lazyPlan(state: LazyState, today: string) {
       testDate: test.date,
       mistakes: state.mistakes,
     }).topics;
-    const topics = coverage.slice(0, 3).map(({ title, mistakeCount }) => ({
+    const topics = coverage.slice(0, 3).map(({ title, mistakeCount, pacing }) => ({
       title,
-      why: mistakeCount
+      why: pacing.startsWith("★") ? pacing : mistakeCount
         ? `In your review packet · ${mistakeCount} open mistake${mistakeCount === 1 ? "" : "s"}`
         : "In your review packet",
     }));
+    const [firstStar] = starredQuestions(packet.text);
+    if (firstStar) {
+      const steps: LazyStep[] = [
+        { kind: "packet", title: "★ Try your starred question", minutes: 7, items: [], question: firstStar },
+        { kind: "topic", title: "Check your work and explain the tricky step aloud", minutes: 3, items: [] },
+      ];
+      return { test, topics, steps, packet };
+    }
     const steps: LazyStep[] = [
       { kind: "topic", title: `Recall the key ideas for “${topics[0].title}” without looking`, minutes: 3, items: [] },
       { kind: "packet", title: "Try a matching packet question, then check your work", minutes: LAZY_MINUTES - 3, items: [] },

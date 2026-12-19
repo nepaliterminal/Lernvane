@@ -94,6 +94,7 @@ export type State = {
     remainingMs: number;
     deadline: number | null;
     rewardId?: string;
+    planSubject?: string;
   };
   pendingFocusReward?: string;
   name: string;
@@ -164,7 +165,7 @@ export function mastery(attempts: Attempt[]) {
 export function initialState(): State {
   return {
     name: "friend",
-    theme: "light",
+    theme: "dark",
     goal: 60,
     subjects: [],
     notes: [],

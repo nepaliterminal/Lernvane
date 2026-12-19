@@ -41,7 +41,7 @@ export function fitPage(width: number, height: number) {
   ] as const;
 }
 
-export async function preparePage(file: File, signal: AbortSignal) {
+export async function pageCanvas(file: File, signal: AbortSignal) {
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
@@ -64,14 +64,19 @@ export async function preparePage(file: File, signal: AbortSignal) {
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob(
-        (blob) =>
-          blob ? resolve(blob) : reject(Error("Could not prepare this photo.")),
-        "image/png",
-      ),
-    );
+    return canvas;
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+export async function preparePage(file: File, signal: AbortSignal) {
+  const canvas = await pageCanvas(file, signal);
+  return await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob(
+      (blob) =>
+        blob ? resolve(blob) : reject(Error("Could not prepare this photo.")),
+      "image/png",
+    ),
+  );
 }

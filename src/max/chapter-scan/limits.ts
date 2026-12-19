@@ -27,6 +27,7 @@ export async function collectPages(
   read: (page: number) => Promise<string>,
   signal: AbortSignal,
   characters = photoLimit,
+  skipped?: (page: number) => void,
 ) {
   if (count < 1 || count > maxPages)
     throw Error("Split this chapter into batches of up to 50 pages.");
@@ -35,6 +36,10 @@ export async function collectPages(
     signal.throwIfAborted();
     const text = (await read(page)).trim();
     signal.throwIfAborted();
+    if (!text && skipped) {
+      skipped(page);
+      continue;
+    }
     if (!text)
       throw Error(
         "No readable text on page " +
@@ -47,5 +52,9 @@ export async function collectPages(
         `This scan exceeds ${characters.toLocaleString("en-US")} characters. Split it into smaller batches.`,
       );
   }
+  if (!body)
+    throw Error(
+      "No readable text. Try a clearer scan or paste your questions.",
+    );
   return body;
 }
