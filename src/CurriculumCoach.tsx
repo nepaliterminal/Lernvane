@@ -45,6 +45,8 @@ import "./curriculum-coach.css";
 
 type Props = {
   profile?: CurriculumProfile;
+  initialPacketId?: string;
+  initialQuestion?: string;
   packets: ReviewPacket[];
   savePacket: (p: ReviewPacket) => string | undefined;
   removePacket: (id: string) => string | undefined;
@@ -86,6 +88,7 @@ const example = (day: string): CurriculumProfile => ({
 
 export default function CurriculumCoach({
   profile,
+  initialPacketId, initialQuestion,
   packets,
   subjects,
   mistakes,
@@ -112,8 +115,10 @@ export default function CurriculumCoach({
     packet?: ReviewPacket;
     messages: Message[];
   }>({ messages: [] });
-  const [packetId, setPacketId] = useState<string>();
-  const [question, setQuestion] = useState("");
+  const [packetId, setPacketId] = useState<string | undefined>(initialPacketId);
+  const [question, setQuestion] = useState(() => initialQuestion
+    ? ("Help me work through this question step by step: " + initialQuestion).slice(0, 12000)
+    : "");
   const [mode, setMode] = useState<"chat" | "teach">("chat");
   const [busy, setBusy] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -121,6 +126,9 @@ export default function CurriculumCoach({
   const [error, setError] = useState("");
   const [importLabel, setImportLabel] = useState("");
   const questionInput = useRef<HTMLTextAreaElement>(null);
+  React.useEffect(() => {
+    if (initialQuestion) questionInput.current?.scrollIntoView({block: "center"});
+  }, [initialQuestion]);
   const p = safe;
   const courseSubject = p ? forecastSubject(p.course, subjects, p.subjectId) : null;
   const defaultPacket = packets

@@ -1,3 +1,4 @@
+import { evening, eveningStyle } from "./sunset.js";
 import { randomBytes } from "node:crypto";
 import { uncachedHeaders } from "./security.js";
 import { siteUrl } from "./seo.js";
@@ -80,12 +81,20 @@ h3{font-size:17px;margin:0 0 6px}
 footer{border-top:1px solid #ded8cc;padding:22px 0 36px;font-size:14px;color:#746d60;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between}
 a:focus-visible{outline:3px solid #a65035;outline-offset:3px}
 @media(max-width:520px){.hero{padding-top:28px}h1{font-size:36px}.actions .button{flex:1 1 100%}nav .button:not(.quiet){display:none}}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark}body{background:#1d211e;color:#efeee4}a,.secondary{color:#e4a08b}.button{border-color:#e4a08b}.primary{background:#e4a08b;color:#25251f}.quiet{border-color:transparent}.lede,.plans p{color:#c9cbbf}.eyebrow,.note,.card p,footer{color:#afb4a7}.card{background:#262c27;border-color:#3a433b;box-shadow:none}footer{border-color:#3a433b}a:focus-visible{outline-color:#e4a08b}}`;
+
+${eveningStyle}
+.button{border-color:#ffbc80;border-radius:8px}
+.primary{background:#ffbc80;color:#21182a}
+.quiet{border-color:transparent}
+footer{border-color:#454055}
+.evening{height:clamp(135px,18vw,210px);margin:0 -24px;border-radius:12px}
+.hero{padding-top:24px}
+@media(max-width:420px){.wrap{padding:0 16px}.evening{margin:0 -16px}.brand{font-size:22px}}`;
 
 // Public landing page for signed-out visitors. It reads no session or study data.
 export function homePage() {
   const nonce = randomBytes(18).toString("base64");
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f3eee3">
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#191824">
 <title>${title}</title>
 <meta name="description" content="${description}">
 <link rel="canonical" href="${siteUrl}">
@@ -113,6 +122,7 @@ export function homePage() {
 <body><div class="wrap">
 <header><a class="brand" href="/"><img src="/workspace/icon.svg" width="34" height="34" alt="">Lernvane.</a>
 <nav aria-label="Account"><a class="button quiet secondary" href="/signin">Log in</a><a class="button secondary" href="/signin?signup">Sign up</a></nav></header>
+${evening}
 <main>
 <section class="hero" aria-labelledby="home-title">
 <div class="eyebrow">Built by a 6th grader, for classmates who’d rather not study</div>

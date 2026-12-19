@@ -36,7 +36,7 @@ test("signed-out homepage has consistent, indexable search and sharing metadata"
   assert.ok(head.includes(`rel="canonical" href="${canonical}"`));
   assert.match(head, /name="robots" content="index, follow"/);
   assert.match(head, /name="twitter:card" content="summary_large_image"/);
-  assert.match(head, /name="theme-color" content="#f3eee3"/);
+  assert.match(head, /name="theme-color" content="#191824"/);
   assert.equal((html.match(/<h1\b/g) || []).length, 1);
   const data = JSON.parse(
     head.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1],

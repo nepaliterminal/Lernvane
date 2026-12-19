@@ -165,7 +165,7 @@ export function mastery(attempts: Attempt[]) {
 export function initialState(): State {
   return {
     name: "friend",
-    theme: "light",
+    theme: "dark",
     goal: 60,
     subjects: [],
     notes: [],

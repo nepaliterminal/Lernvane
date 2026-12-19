@@ -21,6 +21,8 @@ type PacketProps = {
   subjects: Subject[];
   defaultSubject?: string | null;
   today: string;
+  startAdding?: boolean;
+  initialPacketId?: string;
   save: (packet: ReviewPacket) => string | undefined;
   remove: (id: string) => string | undefined;
   openSubjects: () => void;
@@ -31,6 +33,7 @@ export default function ReviewPackets({
   packets,
   subjects,
   defaultSubject,
+  startAdding, initialPacketId,
   today,
   save,
   remove,
@@ -38,7 +41,14 @@ export default function ReviewPackets({
   phoneUser,
 }: PacketProps) {
   const heading = useId();
-  const [draft, setDraft] = useState<ReviewPacket>();
+  function newPacket(): ReviewPacket | undefined {
+    const subject = subjects.find(s => s.id === defaultSubject) ?? subjects[0];
+    if (!subject || packets.length >= packetLimit) return;
+    return { id: uid(), subject: subject.id, testDate: subject.exam >= today ? subject.exam : "", title: "", text: "", topics: [] };
+  }
+  const [draft, setDraft] = useState<ReviewPacket | undefined>(() =>
+    startAdding ? newPacket() : packets.find(packet => packet.id === initialPacketId)
+  );
   const [saved, setSaved] = useState("");
   const [removing, setRemoving] = useState("");
   const sorted = [...packets].sort(
@@ -58,18 +68,9 @@ export default function ReviewPackets({
             type="button"
             disabled={packets.length >= packetLimit}
             onClick={() => {
-              const subject =
-                subjects.find((s) => s.id === defaultSubject) ?? subjects[0];
               setSaved("");
               setRemoving("");
-              setDraft({
-                id: uid(),
-                subject: subject.id,
-                testDate: subject.exam >= today ? subject.exam : "",
-                title: "",
-                text: "",
-                topics: [],
-              });
+              setDraft(newPacket());
             }}
           >
             <Plus size={16} aria-hidden="true" /> Add review packet

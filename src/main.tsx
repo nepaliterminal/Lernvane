@@ -137,6 +137,11 @@ import {
   whenPurchasesIdle,
 } from "./paidStudy.js";
 
+import { StudyDesk, type DeskTarget } from "./sunset/StudyDesk";
+import { Skyline } from "./sunset/Skyline";
+import "./sunset/sunset.css";
+const ReviewPackets = lazy(() => import("./ReviewPackets"));
+
 const Admin = lazy(() => import("./Admin"));
 const Markdown = lazy(() => import("./AnswerMarkdown"));
 const Crams = lazy(() => import("./Crams"));
@@ -185,7 +190,7 @@ type FormSpec = {
   cancel?: () => void;
 };
 type AIUsage = Record<string, number | null>;
-type StudyDestination = { noteId?: string; day?: string; unitId?: string; subject: string };
+type StudyDestination = DeskTarget & { day?: string; unitId?: string };
 type Context = {
   quizExit: ReturnType<typeof createQuizExitGuard>;
   addNoteFile: (id: string, text: string) => void;
@@ -222,6 +227,7 @@ const useApp = () => useContext(Ctx);
 const nav = [
   ["Overview", LayoutDashboard],
   ["Study Library", BookOpen],
+  ["Review packets", Upload],
   ["Curriculum coach", GraduationCap],
   ["Class pacing", CalendarDays],
   ["Subjects", BookOpen],
@@ -272,7 +278,12 @@ function validState(value: any): value is State {
 }
 function restore(key: string): State {
   const saved = readJSON(key, null);
-  if (validState(saved)) return saved;
+  if (validState(saved)) {
+    // The sunset link opens this appearance without writing to browser storage on login.
+    return new URLSearchParams(location.search).has("sunset")
+      ? { ...saved, theme: "dark" }
+      : saved;
+  }
   return initialState();
 }
 function restoreDemo(): State {
@@ -419,10 +430,11 @@ function App() {
         ? "Plans"
         : "Overview",
   );
+  const [folder, selectFolder] = useState("");
   const [subjectFilter, setSubject] = useState("all");
   const [destination, setDestination] = useState<StudyDestination>();
   const subject =
-    subjectFilter === "all" ? "all" : (destination?.subject ?? subjectFilter);
+    destination?.subject ?? subjectFilter;
   const [mobile, setMobile] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLElement>(null);
@@ -618,11 +630,9 @@ function App() {
       if (next !== "Max desk" && !toolExit.canLeave()) return;
       setDestination(target);
       setPage(next);
-      if (pro || window.matchMedia("(max-width: 800px)").matches) {
-        window.scrollTo(0, 0);
-      }
+      window.scrollTo(0, 0);
     },
-    [pro, quizExit, toolExit],
+    [quizExit, toolExit],
   );
   const set = useCallback(
     (fn: (s: State) => State) =>
@@ -752,7 +762,11 @@ function App() {
           if (nextKey === workspace.current.key) return;
           // Invalidate in-flight edits before changing to another private workspace.
           workspace.current = { key: nextKey };
+          selectFolder("");
           rawSet(restore(nextKey));
+          if (next && location.search === "?sunset") {
+            history.replaceState(history.state, "", location.pathname + location.hash);
+          }
           setSubject("all");
           setDestination(undefined);
           form(null);
@@ -1074,7 +1088,7 @@ function App() {
     },
     go,
     subject,
-    setSubject,
+    setSubject: (id: string) => { setDestination(undefined); setSubject(id); },
     notify,
     form: (f: FormSpec) => (demo ? notify(demoReadOnlyMessage) : form(f)),
     settings,
@@ -1117,10 +1131,21 @@ function App() {
     return undefined;
   }
   const maxProps = max && billingUser ? {s, set, restoreBackup, subject, settings, runAI, makeSet, notify, go, toolExit, user: billingUser} : null;
+  const packetProps = {
+    packets: workspacePackets(s.reviewPackets, s.subjects), subjects: s.subjects,
+    phoneUser: billingUser ?? undefined,
+    savePacket: (packet: import("./reviewPacket").ReviewPacket) => updateReviewPackets(old => upsertReviewPacket(old, packet)),
+    removePacket: (id: string) => updateReviewPackets(old => ({ state: { ...old, reviewPackets: old.reviewPackets?.filter(p => p.id !== id) } })),
+    openSubjects: () => go("Subjects"),
+  };
   const views: Record<string, React.ReactNode> = {
+    "Review packets": <ReviewPackets
+      {...packetProps} today={today()} defaultSubject={destination?.subject}
+      initialPacketId={destination?.packetId} startAdding={destination?.addPacket}
+      save={packetProps.savePacket} remove={packetProps.removePacket} />,
     "Max desk": maxProps ? <MaxDesk {...maxProps} /> : <button onClick={() => go("Plans")}>Explore Lernvane Max</button>,
     Overview: (
-      <Overview
+      <Overview folder={folder} selectFolder={selectFolder}
         openStep={(page, day) => {
           go(page, { subject: "all", day });
         }}
@@ -1148,11 +1173,7 @@ function App() {
     "AI studio": <Studio />,
     "Class pacing": <ClassPacing user={billingUser} signIn={signIn} authBusy={authBusy} quizzes={s.quizzes} demoBattle={demo ? demoBattle() : undefined} />,
     "Curriculum coach": <CurriculumCoach key={key} profile={s.curriculum}
-      packets={workspacePackets(s.reviewPackets, s.subjects)} subjects={s.subjects} mistakes={s.mistakes}
-      phoneUser={billingUser ?? undefined}
-      savePacket={packet => updateReviewPackets(old => upsertReviewPacket(old, packet))}
-      removePacket={id => updateReviewPackets(old => ({ state: { ...old, reviewPackets: old.reviewPackets?.filter(p => p.id !== id) } }))}
-      openSubjects={() => go("Subjects")}
+      {...packetProps} mistakes={s.mistakes} initialPacketId={destination?.packetId} initialQuestion={destination?.question}
       save={curriculum => { set(old => ({ ...old, curriculum })); notify("Curriculum saved. Your coach will use this context."); }}
       runAI={runAI} allowance={remainingAI("curriculum-coach")} offline={settings.provider === "offline"}
       offlineHint={demo ? "Create a free account to chat with the coach." : undefined}
@@ -1485,7 +1506,8 @@ function App() {
               </span>
               <button
                 className="icon-button"
-                aria-label="Toggle theme"
+                aria-label={s.theme === "dark" ? "Switch to light mode" : "Switch to sunset mode"}
+                title={s.theme === "dark" ? "Light" : "Sunset"}
                 onClick={() =>
                   set((old) => ({
                     ...old,
@@ -1493,7 +1515,7 @@ function App() {
                   }))
                 }
               >
-                <Sun size={19} />
+                <Sun size={19} />{s.theme !== "dark" && <span className="sunset-label">Sunset</span>}
               </button>
               <button className="plan-pill" onClick={() => go("Plans")}>
                 {pro && <Compass size={15} aria-hidden="true" />}
@@ -1501,8 +1523,9 @@ function App() {
               </button>
             </div>
           </header>
+          {s.theme === "dark" && (page === "Overview" || page === "Focus") && <div className="sky-band"><Skyline /></div>}
           <main id="main" tabIndex={-1}>
-            <div className="page-heading">
+            {!(s.theme === "dark" && page === "Overview") && <div className="page-heading">
               <div>
                 <p className="eyebrow">
                   {page === "Overview"
@@ -1533,6 +1556,7 @@ function App() {
                         Overview:
                           "Your study goal, upcoming work and cards due for review.",
                         "Study Library": "Browse lessons and practice by grade and subject.",
+                        "Review packets": "Read a PDF or photo and mark the questions you want to practice.",
                         "Curriculum coach": "Study with your school’s curriculum, one week at a time.",
                         "Class pacing":
                           "See this week’s topic and race your classmates in Quiz Battle.",
@@ -1592,7 +1616,7 @@ function App() {
                   </select>
                 </label>
               ) : null}
-            </div>
+            </div>}
             {preview && !max && (
               <div className="notice">
                 You’re trying Pro tools for free in this preview. This is not a
@@ -1797,11 +1821,13 @@ function subjectField(s: State, value?: string): Field {
   };
 }
 function Overview({
-  openStep,
+  openStep, folder, selectFolder,
 }: {
+  folder: string;
+  selectFolder: (id: string) => void;
   openStep: (page: string, day?: string) => void;
 }) {
-  const { s, set, go, form, pro, wallet } = useApp();
+  const { s, set, go, form, pro, wallet, demo } = useApp();
   const minutes = s.sessions
     .filter((x) => x.date === today())
     .reduce((n, x) => n + x.minutes, 0);
@@ -1814,6 +1840,7 @@ function Overview({
   const recent = recentNotes(s.notes);
   return (
     <>
+      {s.theme === "dark" && <StudyDesk key={folder} s={s} selected={folder} select={selectFolder} go={go} demo={demo} />}
       <LazyMode s={s} set={set} go={go} today={today()} />
       <LazyStudyTool>
         {s.libraryUnit ? (
@@ -1830,7 +1857,7 @@ function Overview({
       <MobileHome minutes={minutes} due={due} tasks={tasks} recent={recent} />
       <div className="overview-layout desktop-overview">
         <div className="overview-main">
-          {!pro && (
+          {!pro && s.theme !== "dark" && (
             <section className="welcome-card">
               <div>
                 <span className="tiny-caps">
@@ -1895,7 +1922,7 @@ function Overview({
             </div>
           </div>
           <StudyShortcuts go={go} />
-          <Section
+          {s.theme !== "dark" && <Section
             title="Your subjects"
             action={
               <button className="text-link" onClick={() => go("Subjects")}>
@@ -1939,7 +1966,7 @@ function Overview({
                 </button>
               </div>
             )}
-          </Section>
+          </Section>}
           <Section
             title="Pick up where you left off"
             action={
@@ -2253,7 +2280,7 @@ function MobileHome({
           </p>
         )}
       </section>
-      <section className="phone-section" aria-labelledby="phone-subjects-title">
+      {s.theme !== "dark" && <section className="phone-section" aria-labelledby="phone-subjects-title">
         <div className="phone-section-head">
           <h2 id="phone-subjects-title">Your subjects</h2>
           <button className="text-link" onClick={() => go("Subjects")}>
@@ -2286,7 +2313,7 @@ function MobileHome({
             Add your first subject
           </button>
         )}
-      </section>
+      </section>}
     </div>
   );
 }
@@ -3645,13 +3672,13 @@ function Preferences({
               className={s.theme === "dark" ? "selected" : ""}
               onClick={() => set((old) => ({ ...old, theme: "dark" }))}
             >
-              Dark
+              Sunset
             </button>
           </div>
         </div>
         <p className="muted small">
-          The starter workspace includes sample Biology, Mathematics and
-          Literature content. Delete or replace it as you make Lernvane your own.
+          Study materials are stored in this browser. Export a backup before
+          changing devices or clearing browser data.
         </p>
       </Section>
       <Section title="AI, on your terms">
