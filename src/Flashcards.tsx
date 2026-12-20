@@ -31,6 +31,10 @@ export function Flashcards() {
   const { s, set, subject, pro, form, notify } = useApp();
   const [flipped, flip] = useState(false);
   const [index, setIndex] = useState(0);
+  const [turn, setTurn] = useState<{ id: number; dir: "next" | "prev" }>({
+    id: 0,
+    dir: "next",
+  });
   const [all, setAll] = useState(false);
   const [written, setWritten] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -43,6 +47,7 @@ export function Flashcards() {
   const card = cards[index % Math.max(1, cards.length)];
   useEffect(() => {
     setIndex(0);
+    setTurn({ id: 0, dir: "next" });
     flip(false);
   }, [subject, all]);
   function create(c?: Card) {
@@ -106,6 +111,7 @@ export function Flashcards() {
       ),
     }));
     setIndex(nextCardIndex(index, cards.length, all || interval === 0));
+    setTurn((t) => ({ id: t.id + 1, dir: "next" }));
     flip(false);
   }
   const sheetOpen = pro && sheet;
@@ -248,7 +254,12 @@ export function Flashcards() {
             ) : (
               <>
                 <button
-                  className={"flashcard " + (flipped ? "flipped" : "")}
+                  key={turn.id ? `${card.id}:${turn.id}` : card.id}
+                  className={
+                    "flashcard" +
+                    (flipped ? " flipped" : "") +
+                    (turn.id ? ` card-enter-${turn.dir}` : "")
+                  }
                   onClick={() => flip(!flipped)}
                   aria-label={
                     flipped
@@ -281,6 +292,7 @@ export function Flashcards() {
               <button
                 onClick={() => {
                   setIndex((i) => (i + cards.length - 1) % cards.length);
+                  setTurn((t) => ({ id: t.id + 1, dir: "prev" }));
                   flip(false);
                 }}
               >
@@ -290,6 +302,7 @@ export function Flashcards() {
               <button
                 onClick={() => {
                   setIndex((i) => (i + 1) % cards.length);
+                  setTurn((t) => ({ id: t.id + 1, dir: "next" }));
                   flip(false);
                 }}
               >

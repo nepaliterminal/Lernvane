@@ -1213,6 +1213,17 @@ button.selected {
   position: relative;
   margin-bottom: 20px;
   box-shadow: var(--shadow);
+  transition:
+    transform 240ms var(--ease-out-expo),
+    background-color 220ms var(--ease-out-expo),
+    border-color 220ms var(--ease-out-expo),
+    box-shadow 220ms var(--ease-out-expo);
+}
+.flashcard.card-enter-next {
+  animation: emil-card-next 280ms var(--ease-out-expo) both;
+}
+.flashcard.card-enter-prev {
+  animation: emil-card-prev 280ms var(--ease-out-expo) both;
 }
 .flashcard .tiny-caps {
   margin-bottom: 35px;
@@ -1232,14 +1243,20 @@ button.selected {
   bottom: 20px;
   right: 20px;
   color: var(--text-muted);
+  transition: transform 320ms var(--ease-out-expo);
 }
 .flashcard.flipped {
   background: var(--sage);
+  animation: emil-flip-settle 320ms var(--ease-out-expo);
+}
+.flashcard.flipped > svg {
+  transform: rotate(-180deg);
 }
 .rating-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 10px;
+  animation: emil-rise 220ms var(--ease-out-expo) both;
 }
 .rating-row button {
   flex-direction: column;
@@ -1302,7 +1319,7 @@ button.selected {
   height: 100%;
   border-radius: 5px;
   background: var(--sage-text);
-  transition: width 0.3s;
+  transition: width 380ms var(--ease-out-expo);
 }
 .card-actions {
   display: flex;
@@ -1372,6 +1389,7 @@ button.selected {
   border-radius: 8px;
   margin-bottom: 20px;
   font-size: 13px;
+  animation: emil-rise 220ms var(--ease-out-expo) both;
 }
 .feedback p {
   margin-top: 8px;
@@ -2094,8 +2112,14 @@ input:is([type="checkbox"], [type="radio"]) {
   padding: 28px;
   max-height: 90vh;
 }
+.dialog[open] {
+  animation: emil-dialog-in 240ms var(--ease-out-expo) both;
+}
 .dialog::backdrop {
   background: #151b1599;
+}
+.dialog[open]::backdrop {
+  animation: emil-fade-in 200ms ease both;
 }
 .dialog h2 {
   font-size: 24px;
@@ -2139,6 +2163,7 @@ input:is([type="checkbox"], [type="radio"]) {
   gap: 20px;
   padding: 16px 20px;
   font-size: 12px;
+  animation: emil-toast-in 280ms var(--ease-out-expo) both;
 }
 .toast button {
   background: transparent;
@@ -3437,10 +3462,84 @@ input:is([type="checkbox"], [type="radio"]) {
     font-size: 16px;
   }
 }
+@keyframes emil-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes emil-card-next {
+  from {
+    opacity: 0;
+    transform: translateX(16px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+@keyframes emil-card-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-16px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+@keyframes emil-flip-settle {
+  0% {
+    transform: scale(0.985);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes emil-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes emil-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes emil-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .typing-dots > span {
     animation: none;
     opacity: 0.7;
+  }
+  .flashcard,
+  .rating-row,
+  .feedback,
+  .dialog[open],
+  .dialog[open]::backdrop,
+  .toast {
+    animation: none !important;
   }
   * {
     scroll-behavior: auto !important;

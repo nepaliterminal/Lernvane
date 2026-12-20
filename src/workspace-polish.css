@@ -6,9 +6,16 @@
 .app-shell .button {
   border-radius: 9px;
   transition:
+    transform 160ms var(--ease-out-expo),
     background-color 150ms,
     border-color 150ms,
     box-shadow 150ms;
+}
+.app-shell :is(button, .button):not(:disabled):active {
+  transform: scale(0.97);
+}
+.app-shell .flashcard:not(:disabled):active {
+  transform: scale(0.99);
 }
 .app-shell .brand {
   font-size: 27px;
@@ -606,5 +613,8 @@
   .app-shell button,
   .app-shell .button {
     transition: none;
+  }
+  .app-shell :is(button, .button):not(:disabled):active {
+    transform: none;
   }
 }
