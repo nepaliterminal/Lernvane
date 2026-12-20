@@ -5,10 +5,23 @@
 .app-shell button,
 .app-shell .button {
   border-radius: 9px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition:
+    transform 160ms var(--ease-out-expo),
     background-color 150ms,
     border-color 150ms,
     box-shadow 150ms;
+}
+.app-shell a {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.app-shell :is(button, .button):not(:disabled):active {
+  transform: scale(0.97);
+}
+.app-shell .flashcard:not(:disabled):active {
+  transform: scale(0.99);
 }
 .app-shell .brand {
   font-size: 27px;
@@ -606,5 +619,8 @@
   .app-shell button,
   .app-shell .button {
     transition: none;
+  }
+  .app-shell :is(button, .button):not(:disabled):active {
+    transform: none;
   }
 }

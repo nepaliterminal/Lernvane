@@ -242,7 +242,7 @@
   border-radius: 4px;
   transform: rotate(-1deg);
   background: #c9cecb;
-  transition: transform 0.31s ease;
+  transition: transform 0.31s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .study-desk .sheet:after {
   content: "";
@@ -259,7 +259,7 @@
   border-radius: 8px;
   overflow: hidden;
   transform-origin: 50% bottom;
-  transition: transform 0.32s cubic-bezier(0.24, 0.76, 0.24, 1);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .study-desk .face strong {
   font-size: clamp(21px, 2.45vw, 34px);
@@ -290,7 +290,7 @@
   height: auto;
   right: -5%;
   bottom: -10%;
-  transition: transform 0.34s;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .study-desk .folder:nth-child(2) .drawing {
   right: -3%;
@@ -642,6 +642,7 @@
 .study-desk .answer-draft {
   border-top: 1px solid var(--rule);
   padding-top: 12px;
+  animation: emil-rise 220ms var(--ease-out-expo) both;
 }
 .study-desk .answer-draft p {
   white-space: pre-wrap;
@@ -759,6 +760,9 @@
 @media (prefers-reduced-motion: reduce) {
   .study-desk :is(.face, .sheet, .drawing) {
     transition: none;
+  }
+  .study-desk .answer-draft {
+    animation: none;
   }
 }
 .study-desk .binder-head .manage-folders {
