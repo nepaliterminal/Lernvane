@@ -358,10 +358,6 @@ summary:focus-visible {
 .brand-icon {
   flex: none;
 }
-.brand-dot {
-  color: var(--accent);
-  margin-left: -8px;
-}
 .workspace-label {
   font-size: 9px;
   letter-spacing: 1.7px;
@@ -1060,7 +1056,6 @@ input[type="range"] {
   overflow-wrap: anywhere;
   line-height: 1.7;
 }
-.note-preview .answer-markdown > :first-child { margin-top: 0; }
 .note-editor .section-head { flex-wrap: wrap; }
 .note-list {
   display: flex;
@@ -2456,10 +2451,6 @@ input:is([type="checkbox"], [type="radio"]) {
     letter-spacing: -1.1px;
     color: var(--text);
   }
-  .mobile-brand > span {
-    color: var(--accent);
-    margin-left: -7px;
-  }
   .app-shell .plan-pill {
     font-size: 12px;
   }
@@ -3538,12 +3529,11 @@ button.cancel-subscription:hover:not(:disabled) {
   .calendar-day > span { display: none; }
 }
 @media (min-width: 801px) {
-  .app-shell .sidebar[aria-label] { padding-block: 16px 10px; }
   .app-shell .workspace-label { margin-block: 14px 6px; }
   .app-shell .sidebar nav { min-height: 94px; overflow-y: auto; gap: 2px; padding: 3px; }
   .app-shell .sidebar nav .nav-item { min-height: 34px; padding-block: 6px; }
   .app-shell .nav-group-label { margin-block: 10px 3px; }
-  .app-shell .sidebar-bottom { flex: none; padding-top: 10px; }
+  .app-shell .sidebar-bottom { flex: none; }
   .app-shell .sidebar-bottom .upgrade-card { margin-bottom: 5px; padding: 0; border: 0; background: none; }
   .sidebar-bottom .upgrade-card :is(h3, p, .tiny-caps) { display: none; }
   .sidebar-bottom .upgrade-card button { margin-top: 0; }

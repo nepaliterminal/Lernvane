@@ -131,12 +131,14 @@ test("a demo cookie cannot be replayed as a site or admin session", async () => 
 test("a fresh demo deep link bootstraps only a demo session and preserves its view", async () => {
   const link = origin + "/workspace/?demo&view=notes";
   const response = await protect(new Request(link), env);
-  assert.match(await response.text(), /url=\/workspace\/\?demo&amp;view=notes"/);
+  assert.match(await response.text(), /url=\/workspace\/\?demo=ready&amp;view=notes"/);
   const cookie = response.headers.get("set-cookie").split(";")[0];
   assert.match(cookie, /^cramly_demo=/);
   const headers = { cookie };
   assert.equal(await protect(new Request(link, { headers }), env), null);
   assert.equal((await protect(new Request(origin + "/api/ai", { headers }), env)).status, 401);
+  const blocked = await protect(new Request(origin + "/workspace/?demo=ready"), env);
+  assert.match(await blocked.text(), /Log in to Lernvane/);
   const invalid = await protect(new Request(link + "%22%3E%3Cscript%3E"), env);
   assert.doesNotMatch(await invalid.text(), /<script|view=/);
 });

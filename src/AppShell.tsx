@@ -1205,7 +1205,7 @@ export function App() {
             }}
           >
             <BrandMark />
-            Lernvane<span className="brand-dot">.</span>
+            Lernvane
             {pro && (
               <span className="pro-brand-seal">{max ? "Max" : "Pro"}</span>
             )}
@@ -1464,7 +1464,7 @@ export function App() {
                 onClick={() => go("Overview")}
               >
                 <BrandMark size={24} />
-                Lernvane<span>.</span>
+                Lernvane
               </button>
               <span className="crumb">
                 My workspace <span>/</span> <strong>{page}</strong>

@@ -6,10 +6,6 @@
 :root[data-theme="dark"] .app-shell :is(.brand, .mobile-brand, h1, h2) {
   font-weight: 650;
 }
-:root[data-theme="dark"] .app-shell .brand-dot,
-:root[data-theme="dark"] .app-shell .mobile-brand span {
-  display: none;
-}
 :root[data-theme="dark"] .app-shell .sidebar {
   background: var(--sidebar);
   --surface: #252334;
@@ -784,7 +780,7 @@
 
 @media (max-width: 800px) {
   .study-desk .binder-head .folder-pages button,
-  .study-desk .star-head button,
+  .study-desk .desk-stars .star-head button,
   .study-desk .dial-actions .adjust,
   .study-desk .binder-head .manage-folders {
     min-height: 44px;

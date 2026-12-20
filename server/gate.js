@@ -36,10 +36,14 @@ const demoApiMessage =
   "The demo runs only on this device. Create a free Lernvane account to use Lernvane AI, cloud backups and the crams wallet.";
 
 async function startDemo(request, env) {
-  const view = new URL(request.url).searchParams.get("view");
+  const url = new URL(request.url);
+  const view = url.searchParams.get("view");
+  // A direct workspace visit gets one bootstrap attempt. With cookies blocked,
+  // fall back to the sign-in page instead of repeatedly refreshing the demo.
+  const base = url.pathname === "/workspace/" ? demoWorkspace + "=ready" : demoWorkspace;
   const destination = view && /^[a-z-]{1,40}$/.test(view)
-    ? demoWorkspace + "&amp;view=" + view
-    : demoWorkspace;
+    ? base + "&amp;view=" + view
+    : base;
   const token = await signToken(
     "demo",
     { demo: true },
@@ -278,8 +282,10 @@ export async function protect(request, env = process.env) {
   )
     return startDemo(request, env);
   const auth = await sessions(request, env);
-  if (read && !auth.site && !auth.demo && url.pathname === "/workspace/" &&
-      url.searchParams.has("demo")) {
+  if (
+    read && !auth.site && !auth.demo && url.pathname === "/workspace/" &&
+    url.searchParams.has("demo") && url.searchParams.get("demo") !== "ready"
+  ) {
     return startDemo(request, env);
   }
   const adminPath =

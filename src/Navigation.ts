@@ -118,9 +118,12 @@ export function useWorkspaceNavigation(
   );
 
   useEffect(() => {
+    const url = new URL(location.href);
+    if (url.searchParams.get("demo") === "ready") url.searchParams.set("demo", "");
     history.replaceState(
       { ...history.state, studyIndex: position.current },
       "",
+      url,
     );
     function pop(event: PopStateEvent) {
       const next = initialView();
