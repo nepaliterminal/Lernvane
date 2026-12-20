@@ -1,28 +1,3 @@
-:root[data-theme="dark"] {
-  --bg: #191824;
-  --sidebar: #1e1c2c;
-  --surface: #252334;
-  --text: #f6f2fb;
-  --text-muted: #bcb6cc;
-  --border: #403d50;
-  --control-border: #847e94;
-  --accent: #ffba78;
-  --accent-fg: #21182a;
-  --sage: #39314a;
-  --sage-text: #edddff;
-  --lavender: #373050;
-  --lavender-text: #cbbaff;
-  --peach: #4b3034;
-  --peach-text: #ffb9a3;
-  --blue: #262f4b;
-  --blue-text: #b6ceff;
-  --green: #addcc3;
-  --hero: #322a43;
-  --hero-ink: #f7f2fb;
-  --hero-button: #ffba78;
-  --font: "Helvetica Neue", Arial, sans-serif;
-  --reading: var(--font);
-}
 :root[data-theme="dark"] .app-shell {
   --radius: 12px;
   --pro-ink: #322943;
@@ -49,9 +24,17 @@
 }
 :root[data-theme="dark"]
   .app-shell
-  .nav-item:is(.active, :hover, :focus-visible) {
+  .nav-item.active {
   color: var(--accent);
   background: #382d39;
+}
+[data-theme="dark"] .app-shell .nav-item:not(.active):hover {
+  color: var(--text);
+  background: var(--surface);
+}
+.app-shell .nav-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 :root[data-theme="dark"] .app-shell .topbar {
   background: #211e35;
@@ -102,7 +85,7 @@
     display: none;
   }
   .sky-band {
-    height: 153px;
+    height: clamp(92px, 13dvh, 128px);
   }
 }
 .skyline {
@@ -436,7 +419,7 @@
 .study-desk .round-link > svg,
 .study-desk .mini-heading svg:last-child {
   margin-left: auto;
-  color: #b6bab9;
+  color: var(--mist);
 }
 .study-desk .desk-question:hover,
 .study-desk .star-head button:hover,
@@ -491,7 +474,7 @@
   font: 500 clamp(10px, 6.4cqw, 17px) / 1 var(--mono);
   text-transform: uppercase;
   letter-spacing: 0.07em;
-  color: #acb3b0;
+  color: var(--mist);
 }
 .study-desk .dial-actions {
   display: grid;
@@ -550,10 +533,10 @@
   padding-bottom: 25px;
   border-bottom: 1px solid var(--rule);
 }
-.study-desk[data-ink="1"] {
+:root[data-theme="dark"] .study-desk[data-ink="1"] {
   --accent: #c3afff;
 }
-.study-desk[data-ink="2"] {
+:root[data-theme="dark"] .study-desk[data-ink="2"] {
   --accent: #ff9988;
 }
 .study-desk .binder-head,
@@ -651,8 +634,8 @@
   margin-left: auto;
 }
 .study-desk .mini-run {
-  background: #302c3e;
-  border-color: #544d65;
+  background: var(--surface);
+  border-color: var(--control-border);
 }
 .study-desk .answer-draft {
   border-top: 1px solid var(--rule);
@@ -738,6 +721,8 @@
     padding: 8px;
     font-size: 13px;
   }
+  .study-desk .folder-tab { z-index: 1; height: 16%; }
+  .study-desk .sheet { top: 19%; }
   .study-desk .folders {
     gap: 8px;
   }
@@ -794,5 +779,15 @@
 @container (max-width:360px) {
   .study-desk .binder-head .manage-folders {
     display: none;
+  }
+}
+
+@media (max-width: 800px) {
+  .study-desk .binder-head .folder-pages button,
+  .study-desk .star-head button,
+  .study-desk .dial-actions .adjust,
+  .study-desk .binder-head .manage-folders {
+    min-height: 44px;
+    min-width: 44px;
   }
 }

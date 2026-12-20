@@ -33,7 +33,10 @@ test("signed-out visitors see the public homepage, not the workspace", async () 
   const html = await response.text();
   assert.match(html, /<a class="button primary" href="\/demo">Try the demo<\/a>/);
   assert.match(html, /href="\/signin\?signup"/);
-  assert.doesNotMatch(html, /<script(?! type="application\/ld\+json">)/);
+  const policy = response.headers.get("content-security-policy");
+  const nonce = policy.match(/script-src 'nonce-([^']+)'/)[1];
+  assert.equal(nonce, html.match(/<script type="application\/ld\+json" nonce="([^"]+)">/)[1]);
+  assert.equal(html.match(/<script/g).length, 1);
   assert.match(response.headers.get("content-security-policy"), /default-src 'none'/);
   for (const path of ["/workspace/", "/index.html"])
     assert.match(await (await protect(new Request(origin + path), env)).text(), /Log in to Lernvane/);
@@ -123,4 +126,17 @@ test("a demo cookie cannot be replayed as a site or admin session", async () => 
       ),
       null,
     );
+});
+
+test("a fresh demo deep link bootstraps only a demo session and preserves its view", async () => {
+  const link = origin + "/workspace/?demo&view=notes";
+  const response = await protect(new Request(link), env);
+  assert.match(await response.text(), /url=\/workspace\/\?demo&amp;view=notes"/);
+  const cookie = response.headers.get("set-cookie").split(";")[0];
+  assert.match(cookie, /^cramly_demo=/);
+  const headers = { cookie };
+  assert.equal(await protect(new Request(link, { headers }), env), null);
+  assert.equal((await protect(new Request(origin + "/api/ai", { headers }), env)).status, 401);
+  const invalid = await protect(new Request(link + "%22%3E%3Cscript%3E"), env);
+  assert.doesNotMatch(await invalid.text(), /<script|view=/);
 });

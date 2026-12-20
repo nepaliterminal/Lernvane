@@ -39,7 +39,7 @@ test("signed-out homepage has consistent, indexable search and sharing metadata"
   assert.match(head, /name="theme-color" content="#191824"/);
   assert.equal((html.match(/<h1\b/g) || []).length, 1);
   const data = JSON.parse(
-    head.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)[1],
+    head.match(/<script type="application\/ld\+json" nonce="[^"]+">([^<]+)<\/script>/)[1],
   );
   assert.equal(data["@context"], "https://schema.org");
   const [website, app] = data["@graph"];

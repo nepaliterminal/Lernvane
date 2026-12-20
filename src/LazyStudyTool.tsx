@@ -32,7 +32,8 @@ export default class LazyStudyTool extends Component<
           <p>Couldn’t load this study tool.</p>
           <button
             onClick={() => {
-              if (this.context?.canLeave() !== false) window.location.reload();
+              if (this.context) this.context.requestLeave(() => window.location.reload());
+              else window.location.reload();
             }}
           >
             Reload page

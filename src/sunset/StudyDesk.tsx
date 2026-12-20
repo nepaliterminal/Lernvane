@@ -15,6 +15,7 @@ import {
   Upload,
 } from "lucide-react";
 import { type Note, type State, today } from "../model";
+import { noteExcerpt } from "../noteExcerpt";
 import { recentNotes, isCardDue } from "../learning.js";
 import { countLabel } from "../countLabel";
 import { useFocusTimer } from "../FocusTimer";
@@ -54,7 +55,7 @@ function DeskTimer({ s, go, selected }: Pick<Props, "s" | "go" | "selected">) {
       : s.subjects.find((x) => x.id === owner)?.name || "Focus";
   return (
     <section aria-label="Focus timer">
-      <button className="mini-heading" onClick={() => go("Focus")}>
+      <button className="mini-heading" onClick={() => go("Focus", { subject: selected })}>
         <Timer size={17} />
         Focus
         <ArrowUpRight size={16} />
@@ -98,7 +99,7 @@ function DeskTimer({ s, go, selected }: Pick<Props, "s" | "go" | "selected">) {
                     ? "Start break"
                     : "Start focus"}
           </button>
-          <button className="adjust" onClick={() => go("Focus")}>
+          <button className="adjust" onClick={() => go("Focus", { subject: selected })}>
             Timer settings
           </button>
         </div>
@@ -256,7 +257,7 @@ export function StudyDesk({ s, go, selected, select, demo }: Props) {
                 )}
               </div>
               {!packet && notes[0]?.body && (
-                <p className="note-excerpt">{notes[0].body.slice(0, 350)}</p>
+                <p className="note-excerpt">{noteExcerpt(notes[0].body, 350)}</p>
               )}
               {packet && (
                 <div className="desk-stars">

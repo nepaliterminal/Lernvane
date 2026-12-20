@@ -89,10 +89,11 @@ import StudioPrivacyNotice from "./StudioPrivacyNotice";
 import { FIREBASE_CONFIG } from "../docs/firebase-config.js";
 import { isPro, exportCSV } from "../docs/study-data.js";
 import { readStudyFile } from "./studyFile";
+import "./theme.css";
 import "./styles.css";
 import "./workspace-polish.css";
-import { FocusIllustration, StudyShortcuts } from "./StudyLaunchpad";
-import ClassPacing, { pacingParam } from "./ClassPacing";
+import { StudyShortcuts } from "./StudyLaunchpad";
+import ClassPacing from "./ClassPacing";
 import type { StudyLibraryData } from "./study-library/StudyLibrary";
 import type { StudyUnit } from "./study-library/units";
 import { createToolExitGuard } from "./maxTools";
@@ -100,8 +101,10 @@ import { plannerCalendar } from "./plannerCalendar";
 import ExamCountdowns from "./ExamCountdowns";
 import RecallPractice from "./RecallPractice";
 import { importClassicDecks } from "./classicImport";
+import { noteExcerpt } from "./noteExcerpt";
 import { noteSearch } from "./noteSearch";
 import { removeNote, undoNoteDeletion, type RemovedNote } from "./noteDeletion";
+import { nav, phoneNav, useWorkspaceNavigation, initialView } from "./Navigation";
 import { createQuizExitGuard } from "./quizExit";
 import { appendNoteFile } from "./noteImport";
 import { withSessionIds } from "./session-history.js";
@@ -156,8 +159,9 @@ const MaxBackground = lazy(() =>
 const PaidResults = lazy(() => import("./PaidResults"));
 const PhotoStudy = lazy(() => import("./PhotoStudy"));
 const ProDesk = lazy(() => import("./ProDesk"));
+const loadLibrary = () => import("./study-library/StudyLibrary");
 const WithStudyUnits = lazy(() =>
-  import("./study-library/StudyLibrary").then(({ WithStudyUnits }) => ({
+  loadLibrary().then(({ WithStudyUnits }) => ({
     default: WithStudyUnits,
   })),
 );
@@ -203,6 +207,7 @@ type Context = {
   pro: boolean;
   max: boolean;
   demo: boolean;
+  signedIn: boolean;
   preview: boolean;
   setPreview: (v: boolean) => void;
   go: (p: string, destination?: StudyDestination) => void;
@@ -224,29 +229,6 @@ type Context = {
 };
 const Ctx = createContext<Context>(null!);
 const useApp = () => useContext(Ctx);
-const nav = [
-  ["Overview", LayoutDashboard],
-  ["Study Library", BookOpen],
-  ["Review packets", Upload],
-  ["Curriculum coach", GraduationCap],
-  ["Class pacing", CalendarDays],
-  ["Subjects", BookOpen],
-  ["Notes", NotebookPen],
-  ["Flashcards", Layers],
-  ["Quizzes", Brain],
-  ["Planner", CalendarDays],
-  ["Focus", Timer],
-  ["Mistake bank", ListChecks],
-  ["Insights", ChartNoAxesCombined],
-  ["AI studio", Brain],
-  ["Crams", Coins],
-] as const;
-const phoneNav = [
-  ["Overview", "Home", LayoutDashboard],
-  ["Notes", "Notes", NotebookPen],
-  ["Flashcards", "Cards", Layers],
-  ["Planner", "Planner", CalendarDays],
-] as const;
 const colors = ["sage", "lavender", "peach", "blue", "yellow"];
 function readJSON(key: string, fallback: any) {
   try {
@@ -414,27 +396,28 @@ function App() {
     key,
   });
   const identity = workspace.current;
-  const [quizExit] = useState(createQuizExitGuard);
+  const [spec, form] = useState<FormSpec | null>(null);
+  const [quizExit] = useState(() => createQuizExitGuard((leave, stay) => {
+    form({
+      title: "Leave this quiz?",
+      description: "Your answers will be lost if you leave now.",
+      fields: [],
+      submitLabel: "Leave quiz",
+      save: leave,
+      cancel: stay,
+    });
+  }));
   const [toolExit] = useState(createToolExitGuard);
   const [s, rawSet] = useState<State>(() =>
     demo ? restoreDemo() : restore("cramly:workspace:guest"),
   );
-  const [page, setPage] = useState(
-    new URLSearchParams(location.search).has(pacingParam)
-      ? "Class pacing"
-      : new URLSearchParams(location.search).has("coach")
-      ? "Curriculum coach"
-      : new URLSearchParams(location.search).has("crams")
-      ? "Crams"
-      : (new URLSearchParams(location.search).has("plans") || isTrialLink())
-        ? "Plans"
-        : "Overview",
-  );
+  const { page, go, destination, setDestination, resetView } =
+    useWorkspaceNavigation(quizExit, toolExit);
   const [folder, selectFolder] = useState("");
   const [subjectFilter, setSubject] = useState("all");
-  const [destination, setDestination] = useState<StudyDestination>();
   const subject =
     destination?.subject ?? subjectFilter;
+  const [bannerOpen, setBannerOpen] = useState(true);
   const [mobile, setMobile] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLElement>(null);
@@ -487,7 +470,7 @@ function App() {
     };
   }, [mobile]);
   const [toast, notify] = useState("");
-  const [spec, form] = useState<FormSpec | null>(null);
+
   const [settings, saveSettings] = useState<AISettings>(() => {
     // The demo generates locally so it never touches a visitor's real AI settings or quota.
     if (demo) return { provider: "offline" };
@@ -506,6 +489,7 @@ function App() {
   const [billingEnabled, setBillingEnabled] = useState(false);
   const [maxCheckout, setMaxCheckout] = useState(false);
   const [cramsEnabled, setCramsEnabled] = useState(false);
+  const [authReady, setAuthReady] = useState(demo);
   const billingUser =
     account && account.uid === authSDK?.instance.currentUser?.uid
       ? authSDK.instance.currentUser
@@ -532,10 +516,14 @@ function App() {
     [cramsEnabled, billingUser, crams.act, identity],
   );
   useEffect(() => {
+    if (!authReady) return;
     let live = true;
+    let checking = false;
     setVerifiedRemote(false);
     setAccess((old: any) => (old?.remote ? null : old));
     async function refreshAccess() {
+      if (checking) return;
+      checking = true;
       try {
         const token = await billingUser?.getIdToken().catch(() => null);
         if (!live) return;
@@ -579,6 +567,8 @@ function App() {
         }
       } catch {
         /* Plain Vite preview has no protected API. Remote grants stay locked. */
+      } finally {
+        checking = false;
       }
     }
     refreshAccess();
@@ -587,7 +577,7 @@ function App() {
       live = false;
       window.removeEventListener("focus", refreshAccess);
     };
-  }, [account?.uid, billingUser, sessionTick]);
+  }, [account?.uid, billingUser, sessionTick, authReady, demo]);
   const [preview, setPreview] = useState(
     () =>
       sessionStorage.getItem("cramly:pro-preview") === "true" &&
@@ -623,16 +613,6 @@ function App() {
       return false;
     },
     [identity],
-  );
-  const go = useCallback(
-    (next: string, target?: StudyDestination) => {
-      if (next !== "Quizzes" && !quizExit.canLeave()) return;
-      if (next !== "Max desk" && !toolExit.canLeave()) return;
-      setDestination(target);
-      setPage(next);
-      window.scrollTo(0, 0);
-    },
-    [quizExit, toolExit],
   );
   const set = useCallback(
     (fn: (s: State) => State) =>
@@ -732,6 +712,7 @@ function App() {
       return;
     }
     if (!FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.projectId) {
+      setAuthReady(true);
       setAuthStatus(
         "Google sign-in is not configured. You can study as a guest.",
       );
@@ -755,6 +736,7 @@ function App() {
           const next = user
             ? { uid: user.uid, name: user.displayName || "friend" }
             : null;
+          setAuthReady(true);
           setAccount(next);
           const nextKey = next
             ? "cramly:workspace:" + next.uid
@@ -770,11 +752,12 @@ function App() {
           setSubject("all");
           setDestination(undefined);
           form(null);
-          setPage((p) => (["Plans", "Crams", "Curriculum coach", "Class pacing"].includes(p) ? p : "Overview"));
+          resetView(initialView());
           setMobile(false);
           notify("");
         });
       } catch {
+        if (live) setAuthReady(true);
         if (live)
           setAuthStatus(
             "Google sign-in is unavailable here. You can keep studying on this device.",
@@ -786,9 +769,12 @@ function App() {
       unsub();
     };
   }, []);
-  async function signIn() {
+  function signIn() {
+    quizExit.requestLeave(() => void startSignIn());
+  }
+  async function startSignIn() {
     if (demo) {
-      if (quizExit.canLeave()) location.assign("/signin?signup");
+      location.assign("/signin?signup");
       return;
     }
     if (!authSDK) {
@@ -797,7 +783,6 @@ function App() {
       );
       return;
     }
-    if (!quizExit.canLeave()) return;
     setAuthBusy(true);
     try {
       const credential = await authSDK.signInWithPopup(
@@ -1057,6 +1042,7 @@ function App() {
   }
   const displayName = account?.name.split(" ")[0] || s.name.trim() || "friend";
   const ctx = {
+    signedIn: !!billingUser,
     quizExit,
     workspaceKey: key,
     addNoteFile: (id: string, text: string) => {
@@ -1326,7 +1312,7 @@ function App() {
             {max && <button className={"nav-item" + (page === "Max desk" ? " active" : "")}
               aria-current={page === "Max desk" ? "page" : undefined}
               onClick={() => {go("Max desk"); setMobile(false);}}><Star size={19}/>Max desk</button>}
-            {nav.map(([label, Icon]) => (
+            {nav.filter(([label]) => label !== "Crams" || cramsEnabled).map(([label, Icon]) => (
               <React.Fragment key={label}>
                 {label === "Study Library" && (
                   <p className="nav-group-label">Learn & practice</p>
@@ -1340,6 +1326,8 @@ function App() {
                 <button
                   className={page === label ? "nav-item active" : "nav-item"}
                   aria-current={page === label ? "page" : undefined}
+                  onPointerEnter={label === "Study Library" ? () => void loadLibrary().catch(() => {}) : undefined}
+                  onFocus={label === "Study Library" ? () => void loadLibrary().catch(() => {}) : undefined}
                   onClick={() => {
                     go(label);
                     setMobile(false);
@@ -1377,6 +1365,7 @@ function App() {
               </button>
             </div>
             <button
+              aria-current={page === "Settings" ? "page" : undefined}
               className={"nav-item " + (page === "Settings" ? "active" : "")}
               onClick={() => {
                 go("Settings");
@@ -1398,8 +1387,8 @@ function App() {
                 disabled={authBusy}
                 onClick={
                   account
-                    ? async () => {
-                        if (!quizExit.canLeave() || !toolExit.canLeave()) return;
+                    ? () => quizExit.requestLeave(async () => {
+                        if (!toolExit.canLeave()) return;
                         try {
                           const response = await fetch("/api/security", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
                           if (!response.ok) throw Error("Could not end session.");
@@ -1415,7 +1404,7 @@ function App() {
                         } catch {
                           notify("Could not sign out.");
                         }
-                      }
+                      })
                     : signIn
                 }
               >
@@ -1436,17 +1425,18 @@ function App() {
           className={"main-shell" + (page === "Overview" ? " is-home" : "")}
           ref={mainShell}
         >
-          {demo && (
+          {demo && bannerOpen && (
             <div className="demo-banner" role="region" aria-label="Demo workspace">
               <p>
-                <strong>{s.name}’s demo workspace.</strong> Practice with sample
-                material on this device. Create a free account to add your own.
+                <strong>{s.name}’s demo</strong><span className="demo-copy"> · Practice with sample material.</span>
               </p>
               <div className="demo-banner-actions">
-                <button onClick={() => go("Class pacing")}>Try Quiz Battle</button>
-                <button
-                  onClick={() => {
-                    if (!quizExit.canLeave() || !toolExit.canLeave()) return;
+                <button aria-label="Try Quiz Battle" title="Try Quiz Battle" onClick={() => go("Class pacing")}>
+                  <Brain size={17} aria-hidden="true" /><span className="demo-label">Try Quiz Battle</span>
+                </button>
+                <button aria-label="Reset demo" title="Reset demo"
+                  onClick={() => quizExit.requestLeave(() => {
+                    if (!toolExit.canLeave()) return;
                     const fresh = demoState();
                     workspace.current = { key };
                     if (saveWorkspace(workspace.current, fresh) !== "saved")
@@ -1454,22 +1444,27 @@ function App() {
                     rawSet(fresh);
                     setSubject("all");
                     setDestination(undefined);
-                    setPage("Overview");
+                    selectFolder("");
+                    resetView("Overview");
                     notify("Demo reset to the original sample workspace.");
-                  }}
+                  })}
                 >
-                  <RotateCcw size={15} aria-hidden="true" /> Reset demo
+                  <RotateCcw size={15} aria-hidden="true" /><span className="demo-label">Reset demo</span>
                 </button>
                 <a
                   className="primary"
                   href="/signin?signup"
                   onClick={(event) => {
-                    if (!quizExit.canLeave() || !toolExit.canLeave())
-                      event.preventDefault();
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    signIn();
                   }}
                 >
-                  Create free account
+                  Sign up
                 </a>
+                <button className="icon-button" aria-label="Dismiss demo banner" onClick={() => setBannerOpen(false)}>
+                  <X size={16} />
+                </button>
               </div>
             </div>
           )}
@@ -1523,9 +1518,9 @@ function App() {
               </button>
             </div>
           </header>
-          {s.theme === "dark" && (page === "Overview" || page === "Focus") && <div className="sky-band"><Skyline /></div>}
+          {page === "Overview" && <div className="sky-band"><Skyline /></div>}
           <main id="main" tabIndex={-1}>
-            {!(s.theme === "dark" && page === "Overview") && <div className="page-heading">
+            {page !== "Overview" && <div className="page-heading">
               <div>
                 <p className="eyebrow">
                   {page === "Overview"
@@ -1637,11 +1632,11 @@ function App() {
               </div>
             )}
             <FocusTimerProvider s={s} set={set} reward={reward} onFocusElapsed={onFocusElapsed}>
-              <LazyStudyTool key={page}>
+              <LazyStudyTool key={page} fallback={page === "Study Library" ? <p role="status" className="lesson-loading">Loading lessons…</p> : undefined}>
                 {page !== "Focus" && (views[page] || views.Overview)}
               </LazyStudyTool>
               <div hidden={page !== "Focus"}>
-                <Focus />
+                <Focus requestedSubject={page === "Focus" ? destination?.subject : undefined} />
               </div>
             </FocusTimerProvider>
           </main>
@@ -1840,7 +1835,7 @@ function Overview({
   const recent = recentNotes(s.notes);
   return (
     <>
-      {s.theme === "dark" && <StudyDesk key={folder} s={s} selected={folder} select={selectFolder} go={go} demo={demo} />}
+      <StudyDesk key={folder} s={s} selected={folder} select={selectFolder} go={go} demo={demo} />
       <LazyMode s={s} set={set} go={go} today={today()} />
       <LazyStudyTool>
         {s.libraryUnit ? (
@@ -1857,31 +1852,6 @@ function Overview({
       <MobileHome minutes={minutes} due={due} tasks={tasks} recent={recent} />
       <div className="overview-layout desktop-overview">
         <div className="overview-main">
-          {!pro && s.theme !== "dark" && (
-            <section className="welcome-card">
-              <div>
-                <span className="tiny-caps">
-                  <span className="focus-kicker-dot" aria-hidden="true" />
-                  A little intention goes a long way
-                </span>
-                <h2>
-                  A little focus.
-                  <br />
-                  <em>A lot of progress.</em>
-                </h2>
-                <p>
-                  Clear the noise. Choose one subject, settle in, and take the
-                  next small step toward your daily goal.
-                </p>
-                <button className="primary" onClick={() => go("Focus")}>
-                  <Play size={16} aria-hidden="true" />
-                  Start a focus session
-                  <ArrowRight size={16} aria-hidden="true" />
-                </button>
-              </div>
-              <FocusIllustration />
-            </section>
-          )}
           <div className="stat-grid">
             <div className="stat">
               <span className="stat-icon sage">
@@ -1922,51 +1892,6 @@ function Overview({
             </div>
           </div>
           <StudyShortcuts go={go} />
-          {s.theme !== "dark" && <Section
-            title="Your subjects"
-            action={
-              <button className="text-link" onClick={() => go("Subjects")}>
-                View all <ArrowRight size={14} />
-              </button>
-            }
-          >
-            <div className="subject-grid">
-              {s.subjects.slice(0, 3).map((x, i) => (
-                <button
-                  className={"subject-card " + x.color}
-                  key={x.id}
-                  onClick={() => go("Subjects")}
-                >
-                  <span className="subject-symbol">
-                    {[<BookOpen />, <GraduationCap />, <NotebookPen />][i % 3]}
-                  </span>
-                  <h3>{x.name}</h3>
-                  <p>
-                    {countLabel(s.notes.filter((n) => n.subject === x.id).length, "note")} ·{" "}
-                    {countLabel(s.cards.filter((c) => c.subject === x.id).length, "flashcard")}
-                  </p>
-                  <span className="subject-card-bottom">
-                    {x.exam ? "Exam " + dateLabel(x.exam) : "Review your cards"}
-                    <ArrowUpRight size={16} />
-                  </span>
-                </button>
-              ))}
-            </div>
-            {!s.subjects.length && (
-              <div className="workspace-empty">
-                <span className="workspace-empty-icon">
-                  <BookOpen size={24} aria-hidden="true" />
-                </span>
-                <h3>A home for everything you’re learning.</h3>
-                <p>
-                  Add your first subject. Notes, flashcards, and quizzes come next.
-                </p>
-                <button onClick={() => go("Subjects")}>
-                  <Plus size={16} aria-hidden="true" /> Add a subject
-                </button>
-              </div>
-            )}
-          </Section>}
           <Section
             title="Pick up where you left off"
             action={
@@ -2280,40 +2205,6 @@ function MobileHome({
           </p>
         )}
       </section>
-      {s.theme !== "dark" && <section className="phone-section" aria-labelledby="phone-subjects-title">
-        <div className="phone-section-head">
-          <h2 id="phone-subjects-title">Your subjects</h2>
-          <button className="text-link" onClick={() => go("Subjects")}>
-            View all <ChevronRight size={16} aria-hidden="true" />
-          </button>
-        </div>
-        {s.subjects.length ? (
-          s.subjects.slice(0, 3).map((subject) => (
-            <button
-              className="phone-subject"
-              key={subject.id}
-              onClick={() => go("Subjects")}
-            >
-              <span className={"phone-subject-icon " + subject.color}>
-                <BookOpen size={20} aria-hidden="true" />
-              </span>
-              <span>
-                <strong>{subject.name}</strong>
-                <small>
-                  {countLabel(s.notes.filter((note) => note.subject === subject.id).length, "note")} ·{" "}
-                  {countLabel(s.cards.filter((card) => card.subject === subject.id).length, "card")}
-                </small>
-              </span>
-              <ChevronRight size={18} aria-hidden="true" />
-            </button>
-          ))
-        ) : (
-          <button className="wide" onClick={() => go("Subjects")}>
-            <Plus size={18} aria-hidden="true" />
-            Add your first subject
-          </button>
-        )}
-      </section>}
     </div>
   );
 }
@@ -2517,6 +2408,7 @@ function ClozeFromNote({
 function Notes({ initialId }: { initialId: string }) {
   const {
     addNoteFile,
+    demo,
     s,
     saveLabel,
     set,
@@ -2533,9 +2425,11 @@ function Notes({ initialId }: { initialId: string }) {
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState("");
   const [editing, setEditing] = useState(false);
+  const [editId, setEditId] = useState("");
   const [removed, setRemoved] = useState<RemovedNote | null>(null);
   const bodyEditor = useRef<HTMLTextAreaElement>(null);
   const { matches: notes, note } = noteSearch(s.notes, subject, search, selected, editing);
+  const preview = !!note?.body && note.id !== editId;
   async function deleteNote() {
     if (
       !note ||
@@ -2648,6 +2542,7 @@ function Notes({ initialId }: { initialId: string }) {
         if (error) return error;
         if (subject !== "all" && subject !== d.subject) setSubject("all");
         setSearch("");
+        setEditId(id);
         select(id);
       },
     });
@@ -2736,14 +2631,14 @@ function Notes({ initialId }: { initialId: string }) {
               className={
                 note?.id === n.id ? "note-list-item selected" : "note-list-item"
               }
-              onClick={() => select(n.id)}
+              onClick={() => { select(n.id); setEditing(false); setEditId(""); }}
             >
               <Tag color={s.subjects.find((x) => x.id === n.subject)?.color}>
                 {subjectName(s, n.subject)}
               </Tag>
               <h3>{n.title}</h3>
               <p>
-                {n.body.slice(0, 90) ||
+                {noteExcerpt(n.body, 90) ||
                   "A fresh page, ready for your thoughts."}
               </p>
               <small>{dateLabel(n.updated)}</small>
@@ -2757,12 +2652,16 @@ function Notes({ initialId }: { initialId: string }) {
               <Tag color={s.subjects.find((x) => x.id === note.subject)?.color}>
                 {subjectName(s, note.subject)}
               </Tag>
-              <span className="muted small" role="status">
-                {saveLabel}
-              </span>
+              <div className="row">
+                <span className="muted small" role="status">{saveLabel}</span>
+                <button type="button" disabled={!note.body}
+                  onClick={() => setEditId(preview ? note.id : "")}>
+                  {preview ? (demo ? "Source" : "Edit") : "Preview"}
+                </button>
+              </div>
             </div>
             <input
-              className="note-title"
+              className="note-title" readOnly={preview || demo}
               aria-label="Note title"
               value={note.title}
               onChange={(e) => edit("title", e.target.value)}
@@ -2776,17 +2675,22 @@ function Notes({ initialId }: { initialId: string }) {
                 />
               </LazyStudyTool>
             )}
-            <textarea
+            {preview ? (
+              <article className="note-preview" aria-label="Note preview">
+                <AnswerMarkdown>{note.body}</AnswerMarkdown>
+              </article>
+            ) : <textarea
+              readOnly={demo}
               ref={bodyEditor}
               className="note-body"
               aria-label="Note content"
               placeholder="Start with what you know. The rest will follow."
               value={note.body}
               onChange={(e) => edit("body", e.target.value)}
-            />
+            />}
             <div className="note-tools">
               {pro && <FocusReader key={note.id} note={note} />}
-              {pro && <ClozeFromNote key={"cloze:" + note.id} editor={bodyEditor} subjectId={note.subject} />}
+              {pro && !preview && <ClozeFromNote key={"cloze:" + note.id} editor={bodyEditor} subjectId={note.subject} />}
               <label className="button">
                 <Upload size={15} />
                 {busy === "upload" ? "Reading…" : "Import file"}
@@ -2869,6 +2773,7 @@ function TypingIndicator({ label = "Lernvane is typing" }: { label?: string }) {
 }
 function Studio() {
   const {
+    signedIn,
     s,
     set,
     subject,
@@ -3051,7 +2956,7 @@ function Studio() {
                           "Test my understanding",
                           "Walk me through an example",
                         ].map((t) => (
-                          <button key={t} onClick={() => setMessage(t)}>
+                          <button key={t} disabled={demo || !signedIn || settings.provider === "offline"} onClick={() => setMessage(t)}>
                             {t}
                           </button>
                         ))}
@@ -3431,16 +3336,12 @@ function Plans({
             $0<span>/ forever</span>
           </div>
           <p>Everything needed to study and stay organized.</p>
-          <button
-            type="button"
-            className="wide"
-            onClick={() => {
-              if (preview) setPreview(false);
+          {preview && (
+            <button type="button" className="wide" onClick={() => {
+              setPreview(false);
               go("Overview");
-            }}
-          >
-            {preview ? "End Pro preview" : "Open workspace"}
-          </button>
+            }}>End Pro preview</button>
+          )}
           <ul>
             {freeFeatures.map((f) => (
               <li key={f}>
@@ -3682,7 +3583,7 @@ function Preferences({
         </p>
       </Section>
       <Section title="AI, on your terms">
-        <label className="field">
+        <label className="check-field">
           <input
             type="checkbox"
             checked={settings.provider === "offline"}
@@ -4040,7 +3941,6 @@ function Flashcards() {
                 <ChevronLeft size={16} />
                 Previous
               </button>
-              <button onClick={() => create(card)}>Edit card</button>
               <button
                 onClick={() => {
                   setIndex((i) => (i + 1) % cards.length);
@@ -4051,9 +3951,9 @@ function Flashcards() {
                 <ChevronRight size={16} />
               </button>
             </div>
-            <button
-              className="text-link danger"
-              onClick={() => {
+            <div className="card-actions">
+              <button onClick={() => create(card)}>Edit card</button>
+              <button className="danger" onClick={() => {
                 if (confirmEdit(notify, "Delete this card?"))
                   set((old) => ({
                     ...old,
@@ -4061,8 +3961,9 @@ function Flashcards() {
                   }));
               }}
             >
-              Delete this card
-            </button>
+                <Trash2 size={16} /> Delete this card
+              </button>
+            </div>
           </>
         ) : (
           <Empty
@@ -4094,7 +3995,10 @@ function LibraryPage({ unitId, library }: { unitId?: string; library: StudyLibra
     go("Study Library", { subject: "all", unitId: id });
   }
 
-  if (!unit) return <StudyLibrary attempts={s.attempts} initialGrade={findStudyUnit(s.libraryUnit)?.grade ?? 5} open={open} />;
+  const grade = Number(s.curriculum?.grade);
+  const initialGrade = findStudyUnit(s.libraryUnit)?.grade ??
+    (Number.isInteger(grade) && grade >= 5 && grade <= 12 ? grade : 5);
+  if (!unit) return <StudyLibrary attempts={s.attempts} initialGrade={initialGrade} open={open} />;
 
   const currentUnit = unit;
   const notepad = (
@@ -4127,7 +4031,7 @@ function LibraryPage({ unitId, library }: { unitId?: string; library: StudyLibra
         minutes={0}
         reference={mode === "practice" && unit.subject === "ELA" ? unit.example : undefined}
         cancel={() => {
-          if (quizExit.canLeave()) setMode(mode === "follow-up" ? "result" : "lesson");
+          quizExit.requestLeave(() => setMode(mode === "follow-up" ? "result" : "lesson"));
         }}
         finish={(answers) => {
           if (mode === "follow-up") {
@@ -4164,7 +4068,7 @@ function LibraryPage({ unitId, library }: { unitId?: string; library: StudyLibra
         ) : (
           <>
             <p>{unit.lesson}</p>
-            <h3>{unit.exampleTitle}</h3>
+            <h3 className="lesson-example">{unit.exampleTitle}</h3>
             <p>{unit.example}</p>
             <button className="primary" onClick={() => setMode("practice")}>Start practice</button>
           </>
@@ -4308,7 +4212,7 @@ function Quizzes() {
         {...active}
         finish={(answers) => complete(active.quiz, answers)}
         cancel={() => {
-          if (quizExit.canLeave()) setActive(null);
+          quizExit.requestLeave(() => setActive(null));
         }}
       />
     );
@@ -4847,6 +4751,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
               return (
                 <button
                   key={date}
+                  data-events={items.length || undefined}
                   className={
                     "calendar-day " +
                     (date === day ? "selected " : "") +
@@ -5098,7 +5003,7 @@ function Planner({ initialDay = today() }: { initialDay?: string }) {
     </>
   );
 }
-function Focus() {
+function Focus({ requestedSubject }: { requestedSubject?: string }) {
   const { s, pro, saveLabel, workspaceKey } = useApp();
   const { timer, seconds, starting, toggle, reset } = useFocusTimer();
   const { mode, duration, deadline, planSubject } = timer;
@@ -5106,7 +5011,8 @@ function Focus() {
   const [sub, setSub] = useState(s.subjects[0]?.id || "");
   useEffect(() => {
     if (planSubject !== undefined) setSub(planSubject);
-  }, [planSubject]);
+    else if (requestedSubject && s.subjects.some(x => x.id === requestedSubject)) setSub(requestedSubject);
+  }, [planSubject, requestedSubject, s.subjects]);
   const timerControl = (
     <button className="primary" disabled={starting} onClick={() => toggle()}>
       {deadline ? <Pause size={18} /> : <Play size={18} />}{" "}
