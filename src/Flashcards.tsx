@@ -39,6 +39,8 @@ export function Flashcards() {
   const [written, setWritten] = useState(false);
   const [sheet, setSheet] = useState(false);
   const sheetTrigger = useRef<HTMLButtonElement>(null);
+  const swipeStart = useRef<{ x: number; y: number } | null>(null);
+  const justSwiped = useRef(false);
   const cards = s.cards.filter(
     (c) =>
       (subject === "all" || c.subject === subject) &&
@@ -260,7 +262,37 @@ export function Flashcards() {
                     (flipped ? " flipped" : "") +
                     (turn.id ? ` card-enter-${turn.dir}` : "")
                   }
-                  onClick={() => flip(!flipped)}
+                  onClick={() => {
+                    if (justSwiped.current) {
+                      justSwiped.current = false;
+                      return;
+                    }
+                    flip(!flipped);
+                  }}
+                  onTouchStart={(e) => {
+                    justSwiped.current = false;
+                    const t = e.touches[0];
+                    if (t) swipeStart.current = { x: t.clientX, y: t.clientY };
+                  }}
+                  onTouchEnd={(e) => {
+                    const start = swipeStart.current;
+                    swipeStart.current = null;
+                    const t = e.changedTouches[0];
+                    if (!start || !t || cards.length < 2) return;
+                    const dx = t.clientX - start.x;
+                    const dy = t.clientY - start.y;
+                    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.3)
+                      return;
+                    justSwiped.current = true;
+                    const dir = dx < 0 ? "next" : "prev";
+                    setIndex((i) =>
+                      dir === "next"
+                        ? (i + 1) % cards.length
+                        : (i + cards.length - 1) % cards.length,
+                    );
+                    setTurn((prev) => ({ id: prev.id + 1, dir }));
+                    flip(false);
+                  }}
                   aria-label={
                     flipped
                       ? `Answer: ${card.back}. Show question`
