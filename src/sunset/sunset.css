@@ -351,14 +351,14 @@
 .study-desk .desk-info small {
   grid-column: 1/-1;
   gap: 10px;
-  color: #a7adaa;
+  color: var(--mist);
   font: 13px var(--mono);
 }
 .study-desk .desk-info small b {
   color: var(--accent);
   font-weight: 550;
   padding-right: 10px;
-  border-right: 1px solid #ffffff4d;
+  border-right: 1px solid var(--rule);
   overflow-wrap: anywhere;
 }
 .study-desk .desk-info h2 {
@@ -409,6 +409,9 @@
 }
 .study-desk .desk-question svg {
   flex: none;
+  color: var(--accent);
+}
+:root[data-theme="dark"] .study-desk .desk-question svg {
   color: #ffcc61;
 }
 .study-desk .desk-question svg:last-child,
@@ -559,6 +562,9 @@
 }
 .study-desk .read-packet {
   font-size: 14px;
+  border-color: var(--control-border);
+}
+:root[data-theme="dark"] .study-desk .read-packet {
   border-color: #665970;
 }
 .study-desk
