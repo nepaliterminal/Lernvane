@@ -742,6 +742,12 @@
     bottom: -10%;
   }
   .study-desk .folder-count {
+    font-size: 11px;
+    bottom: 10%;
+    left: 7%;
+    gap: 4px;
+  }
+  .study-desk .folder-count svg {
     display: none;
   }
   .study-desk .folder[aria-pressed="true"]:after {

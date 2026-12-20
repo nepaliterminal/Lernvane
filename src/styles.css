@@ -2720,7 +2720,7 @@ input:is([type="checkbox"], [type="radio"]) {
     bottom: calc(96px + env(safe-area-inset-bottom, 0px));
   }
   .date-top {
-    font-size: 9px;
+    font-size: 11px;
   }
   main {
     padding: 30px 24px;
@@ -3071,22 +3071,25 @@ input:is([type="checkbox"], [type="radio"]) {
     flex-direction: row;
     overflow-x: auto;
     overflow-y: visible;
+    scroll-snap-type: x mandatory;
     padding-bottom: 5px;
     gap: 10px;
   }
   .note-list-item {
-    flex: 0 0 190px;
-    min-width: 190px;
-    max-width: 190px;
-    min-height: 140px;
-    padding: 15px;
+    flex: 0 0 172px;
+    min-width: 172px;
+    max-width: 172px;
+    min-height: 88px;
+    padding: 12px 14px;
+    scroll-snap-align: start;
   }
   .note-list-item h3 {
-    font-size: 14px;
+    font-size: 13px;
+    margin: 6px 0 4px;
   }
   .note-list-item small {
-    font-size: 9px;
-    margin-top: 10px;
+    font-size: 11px;
+    margin-top: 6px;
   }
   .note-title {
     font-size: 23px !important;
@@ -3107,37 +3110,40 @@ input:is([type="checkbox"], [type="radio"]) {
   }
   .note-tools button,
   .note-tools .button {
-    font-size: 9px;
+    font-size: 12px;
   }
   .study-center {
     margin: 20px auto;
   }
   .study-top {
-    font-size: 9px;
+    font-size: 11px;
     gap: 10px;
   }
   .flashcard {
-    min-height: 320px;
-    padding: 30px 22px;
+    min-height: 240px;
+    padding: 24px 20px;
   }
   .flashcard h2 {
-    font-size: 25px;
+    font-size: 23px;
   }
   .flashcard .tiny-caps {
-    font-size: 7px;
+    font-size: 11px;
+    margin-bottom: 20px;
   }
   .flashcard p {
-    font-size: 9px;
+    font-size: 12px;
+    margin-top: 20px;
   }
   .rating-row {
     gap: 6px;
   }
   .rating-row button {
-    font-size: 11px;
-    padding: 10px;
+    font-size: 12px;
+    min-height: 48px;
+    padding: 10px 6px;
   }
   .rating-row small {
-    font-size: 9px;
+    font-size: 11px;
   }
   .quiz-run {
     padding: 24px 18px;
