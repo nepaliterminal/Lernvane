@@ -113,6 +113,26 @@ test("the desk scopes practice, notes and the coach to the selected folder", asy
     "Review packets",
     { subject: "Biology", addPacket: true },
   ]);
+  click("Timer settings");
+  assert.deepEqual(go.mock.calls[2].arguments, ["Focus", {subject: "Biology"}]);
   click("Previous subjects");
   assert.equal(select.mock.calls[0].arguments[0], "French");
+});
+
+test("note previews clean formatting before truncating and preserve arithmetic", async () => {
+  const { noteExcerpt } = await import("../src/noteExcerpt.ts");
+  assert.equal(noteExcerpt("## Big picture\n- **Glycolysis** and [ATP](https://example.com)", 100), "Big picture Glycolysis and ATP");
+  assert.equal(noteExcerpt("## **Glycolysis**", 5), "Glyco…");
+  assert.equal(noteExcerpt("3 * 2 = 6 and x_y", 30), "3 * 2 = 6 and x_y");
+});
+
+test("view links preserve demo mode and accept only workspace views", async () => {
+  const { initialView, viewUrl } = await import("../src/Navigation.ts");
+  const url = viewUrl("Study Library", "https://study.example/workspace/?demo&coach#invite=private");
+  assert.equal(initialView(url.search), "Study Library");
+  assert.equal(url.searchParams.has("demo"), true);
+  assert.equal(url.hash, "");
+  assert.equal(initialView("?view=missing"), "Overview");
+  assert.equal(initialView("?class-pacing"), "Class pacing");
+  assert.equal(initialView("?promo_campaign=seven-days-free"), "Plans");
 });

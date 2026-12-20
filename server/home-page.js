@@ -109,7 +109,7 @@ export function homePage() {
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${imageAlt}">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">${structuredData}</script>
+<script type="application/ld+json" nonce="${nonce}">${structuredData}</script>
 <meta name="application-name" content="Lernvane">
 <meta name="apple-mobile-web-app-title" content="Lernvane">
 <meta name="mobile-web-app-capable" content="yes">
@@ -120,7 +120,7 @@ export function homePage() {
 <link rel="icon" href="/workspace/icon.svg" type="image/svg+xml">
 <style nonce="${nonce}">${styles}</style></head>
 <body><div class="wrap">
-<header><a class="brand" href="/"><img src="/workspace/icon.svg" width="34" height="34" alt="">Lernvane.</a>
+<header><a class="brand" href="/"><img src="/workspace/icon.svg" width="34" height="34" alt="">Lernvane</a>
 <nav aria-label="Account"><a class="button quiet secondary" href="/signin">Log in</a><a class="button secondary" href="/signin?signup">Sign up</a></nav></header>
 ${evening}
 <main>
@@ -140,7 +140,7 @@ ${evening}
   return new Response(html, {
     headers: uncachedHeaders({
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
+      "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
     }),
   });
 }

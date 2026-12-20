@@ -36,6 +36,14 @@ const demoApiMessage =
   "The demo runs only on this device. Create a free Lernvane account to use Lernvane AI, cloud backups and the crams wallet.";
 
 async function startDemo(request, env) {
+  const url = new URL(request.url);
+  const view = url.searchParams.get("view");
+  // A direct workspace visit gets one bootstrap attempt. With cookies blocked,
+  // fall back to the sign-in page instead of repeatedly refreshing the demo.
+  const base = url.pathname === "/workspace/" ? demoWorkspace + "=ready" : demoWorkspace;
+  const destination = view && /^[a-z-]{1,40}$/.test(view)
+    ? base + "&amp;view=" + view
+    : base;
   const token = await signToken(
     "demo",
     { demo: true },
@@ -45,7 +53,7 @@ async function startDemo(request, env) {
   // A cross-site link does not send Strict cookies on redirects, so continue
   // from this same-site page once the demo cookie is stored.
   return new Response(
-    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="0;url=${demoWorkspace}"><title>Lernvane demo</title><a href="${demoWorkspace}">Open the Lernvane demo workspace</a></html>`,
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="refresh" content="0;url=${destination}"><title>Lernvane demo</title><a href="${destination}">Open the Lernvane demo workspace</a></html>`,
     {
       headers: privateHeaders({
         "Content-Type": "text/html; charset=utf-8",
@@ -183,7 +191,7 @@ button.secondary{border-color:#544d65;font-size:14px}
 .demo-entry{border-color:#454055;margin:8px 0 0;padding-top:12px}
 @media(max-width:420px),(max-height:720px){body{padding:10px}.card{padding:18px}.evening{height:86px;margin:-18px -18px 12px}}
 </style></head><body><main class="card">${evening}
-<a class="brand" href="/"><img src="/workspace/icon.svg" width="35" height="35" alt="">Lernvane.</a>
+<a class="brand" href="/"><img src="/workspace/icon.svg" width="35" height="35" alt="">Lernvane</a>
 ${admin ? adminEntry(nonce, env) : accountEntry(nonce, env, promo, signup) + '<p class="demo-entry">Just looking? <a href="/demo">Explore a sample workspace</a> with no account needed.</p>'}</main></body></html>`;
   return new Response(html, {
     headers: (indexable ? uncachedHeaders : privateHeaders)({
@@ -274,6 +282,12 @@ export async function protect(request, env = process.env) {
   )
     return startDemo(request, env);
   const auth = await sessions(request, env);
+  if (
+    read && !auth.site && !auth.demo && url.pathname === "/workspace/" &&
+    url.searchParams.has("demo") && url.searchParams.get("demo") !== "ready"
+  ) {
+    return startDemo(request, env);
+  }
   const adminPath =
     url.pathname === "/admin" || url.pathname.startsWith("/admin/");
   if (adminPath && !auth.admin) return loginPage(true, env);

@@ -1,24 +1,4 @@
 /* A quieter, more legible workspace. Feature-specific styles stay in their own files. */
-:root:not([data-theme="dark"]):not([data-theme="forest"]):not(
-    [data-theme="lilac"]
-  ) {
-  --bg: #f6f7f3;
-  --surface: #ffffff;
-  --sidebar: #fbfcf9;
-  --text: #26352e;
-  --text-muted: #667269;
-  --border: #e0e6de;
-  --control-border: #8a978d;
-  --accent: #355e4c;
-  --accent-fg: #ffffff;
-  --sage: #eaf0e6;
-  --sage-text: #456144;
-  --hero: #e9efdf;
-  --hero-ink: #2e4a37;
-  --hero-button: #345b44;
-  --shadow: 0 3px 16px #223c2704;
-}
-
 .app-shell {
   --radius: 16px;
 }
@@ -61,7 +41,7 @@
   margin-bottom: 10px;
 }
 .app-shell .sidebar-bottom {
-  padding-top: 24px;
+  padding-top: 10px;
 }
 .app-shell .upgrade-card {
   padding: 18px;
@@ -475,7 +455,7 @@
 @media (min-width: 801px) {
   .app-shell .sidebar {
     width: 248px;
-    padding: 28px 18px 20px;
+    padding: 16px 18px 10px;
   }
   .app-shell .main-shell {
     margin-left: 248px;
