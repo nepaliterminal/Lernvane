@@ -14,13 +14,50 @@ const identityPrompt = "You are Lernvane AI, a study assistant. Refer to yoursel
 const outputLimits = { quiz: 4096, tutor: 2048, writing: 3072 };
 const groqEndpoint = "https://api.groq.com/openai/v1/chat/completions";
 const freeModelEndpoint = "https://freemodel.in/v1/chat/completions";
-const groqModels = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
+const groqModels = [
+  "llama-3.3-70b-versatile",
+  "openai/gpt-oss-120b",
+  "openai/gpt-oss-20b",
+  "meta-llama/llama-4-scout-17b-16e-instruct",
+  "qwen/qwen3-32b",
+  "llama-3.1-8b-instant",
+];
 const defaultModels = [
   "deepseek-v4-flash",
   "qwen3.8-flash",
   "glm-5.3-flash",
   "deepseek-v4.1-flash-1017",
 ];
+const nonChatModel = /(whisper|tts|orpheus|playai|guard|safeguard|embed|rerank|moderation)/i;
+const discoveredCache = new Map();
+
+function pickChatModel(ids, tried) {
+  const candidates = ids.filter((id) => typeof id === "string" && id && !nonChatModel.test(id) && !tried.has(id));
+  if (!candidates.length) return null;
+  const preferred = candidates.find((id) => /(llama|gpt-oss|qwen|deepseek|kimi|gemini|glm)/i.test(id));
+  return preferred || candidates[0];
+}
+
+async function discoverModel(endpoint, key, signal, fetcher, tried) {
+  const cached = discoveredCache.get(endpoint);
+  if (cached && cached.expiresAt > Date.now() && !tried.has(cached.model)) return cached.model;
+  try {
+    const response = await fetcher(endpoint.replace(/\/chat\/completions$/, "/models"), {
+      method: "GET",
+      redirect: "error",
+      headers: { Authorization: "Bearer " + key },
+      signal,
+    });
+    if (!response.ok) return null;
+    const data = await response.json();
+    const ids = Array.isArray(data?.data) ? data.data.map((m) => m?.id) : [];
+    const model = pickChatModel(ids, tried);
+    if (model) discoveredCache.set(endpoint, { model, expiresAt: Date.now() + 600_000 });
+    return model;
+  } catch {
+    return null;
+  }
+}
 
 function providerConfig(env, key) {
   const custom = env.CRAMLY_AI_BASE_URL?.trim();
@@ -156,14 +193,25 @@ export async function handleAI(request, env = process.env, deps = {}) {
     const extendedWriting = kind === "guide" || kind === "essay";
     const signal = AbortSignal.timeout(extendedWriting ? 30_000 : 18_000);
     const { endpoint, models } = providerConfig(env, key);
-    for (const model of models) {
+    const cached = discoveredCache.get(endpoint);
+    const queue = [
+      ...(cached && cached.expiresAt > Date.now() && !env.CRAMLY_AI_MODEL?.trim() ? [cached.model] : []),
+      ...models,
+    ];
+    const tried = new Set();
+    let discovered = false;
+    const fetcher = deps.fetch ?? fetch;
+    for (let i = 0; i < queue.length; i++) {
+      const model = queue[i];
+      if (tried.has(model)) continue;
+      tried.add(model);
       if (signal.aborted) {
         failure = "provider_timeout";
         break;
       }
       let response;
       try {
-        response = await (deps.fetch ?? fetch)(endpoint, {
+        response = await fetcher(endpoint, {
           method: "POST",
           redirect: "error",
           headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
@@ -223,6 +271,11 @@ export async function handleAI(request, env = process.env, deps = {}) {
           /* Non-JSON upstream error bodies are not logged verbatim. */
         }
         if (response.status === 401 || response.status === 403) break;
+        if (response.status === 404 && !discovered && i === queue.length - 1) {
+          discovered = true;
+          const nextModel = await discoverModel(endpoint, key, signal, fetcher, tried);
+          if (nextModel) queue.push(nextModel);
+        }
       }
     }
     await store.settle(reservation.id, !!output, tokens);
