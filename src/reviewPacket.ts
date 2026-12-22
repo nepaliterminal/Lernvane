@@ -105,19 +105,19 @@ const skillMatchers: [string, RegExp][] = [
   ],
   [
     "Fraction multiplication",
-    /(?:\d+\/\d+.*(?:×|\*|\\times|\bof\b|multipl)|multipl.*fraction)/i,
+    /(?:\d+\/\d+.*(?:×|\*|\\times|\bof\b|multipl)|(?:multipl(?:y|ying|ication)|product\s+of).*(?:\d+\/\d+|fraction))/i,
   ],
   [
     "Fraction division",
-    /(?:\d+\/\d+.*(?:÷|\\div|divid)|divid.*fraction)/i,
+    /(?:\d+\/\d+.*(?:÷|\\div|divid)|(?:divid(?:e|ing|ed)|division|quotient\s+of).*(?:\d+\/\d+|fraction))/i,
   ],
   [
     "Adding unlike fractions",
-    /\d+\/\d+\s*\+\s*\d+\/\d+|\badd(?:ing)?\s+(?:unlike\s+)?fraction/i,
+    /(?:\d+\/\d+\s*\+\s*\d+\/\d+|\b(?:add(?:ing)?|sum\s+of)\s+(?:unlike\s+)?(?:fraction|\d+\/\d+|\d+\s+\d+\/\d+))/i,
   ],
   [
     "Subtracting unlike fractions",
-    /\d+\/\d+\s*[-−]\s*\d+\/\d+|\bsubtract(?:ing)?\s+(?:unlike\s+)?fraction/i,
+    /(?:\d+\/\d+\s*[-−]\s*\d+\/\d+|\b(?:subtract(?:ing)?|difference\s+of)\s+(?:unlike\s+)?(?:fraction|\d+\/\d+|\d+\s+\d+\/\d+))/i,
   ],
   [
     "Simplifying fractions",

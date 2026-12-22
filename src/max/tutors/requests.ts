@@ -25,7 +25,7 @@ export function gradeEssay(ai: TutorAI, essay: string, rubric: string) {
   return ai(
     "tutor",
     "Rubric:\n" + rubric.trim() + "\n\nEssay draft:\n" + essay.trim(),
-    "Give me a practice grade against the supplied rubric, not an official grade. For each criterion, use its actual scale, quote evidence from my draft, explain the rating and respect any weights. Give a total only if the rubric defines how to calculate one. Then show targeted revisions of up to three weak passages: quote the original, suggest a rewrite that preserves my voice and facts, and explain which criterion improves. Do not invent sources or rewrite the whole essay. Use Markdown.",
+    'Give me a practice grade against the supplied rubric, not an official grade. Respect any weights. Return ONLY valid JSON: {"summary":"brief overall takeaway","total":"optional total if defined by rubric","criteria":[{"criterion":"Criterion name","score":"e.g. 4 / 5","evidence":"short quoted passage from the draft","feedback":"why it earned this score and how to improve"}],"revisions":[{"criterion":"Criterion","original":"quoted sentence","rewrite":"suggested rewrite preserving voice and facts","why":"why it improves"}]}. For up to 3 revisions, quote the original, suggest a rewrite that preserves my voice and facts, and explain which criterion improves. Do not invent sources or rewrite the whole essay.',
   );
 }
 

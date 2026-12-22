@@ -3,6 +3,7 @@ import { curriculumPeriod, unitPeriodLabel } from "./curriculum.ts";
 import type { CurriculumProfile, CurriculumUnit } from "./curriculum.ts";
 import type { Mistake, Subject } from "./model.ts";
 import type { ReviewPacket } from "./reviewPacket.ts";
+import { suggestPacketTopics } from "./reviewPacket.ts";
 
 // Bank entries are stored in the order they were added, without timestamps.
 type BankEntry = Pick<
@@ -209,9 +210,18 @@ export function nextTestForecast({
     };
   };
   if (packet && packet.testDate === testDate && packet.subject === subject && packet.topics.length) {
+    // Auto-upgrade legacy raw-equation topics (e.g. "7/15 + 10/11") while preserving manual edits.
+    const rawEquation = /^[\d\s+\-−×*÷/=.()]+$/;
+    const staleRatio =
+      packet.topics.filter((t) => rawEquation.test(t.trim())).length /
+      packet.topics.length;
+    const effectiveTopics =
+      staleRatio >= 0.4 && packet.text?.trim()
+        ? suggestPacketTopics(packet.text)
+        : packet.topics;
     const priorities = starredQuestions(packet.text ?? "").map(q => questionTopic(q).slice(0,120));
     const labels = new Map<string, string>();
-    for (const title of [...packet.topics, ...priorities]) {
+    for (const title of [...effectiveTopics, ...priorities]) {
       const normalized = title.toLowerCase();
       if (!labels.has(normalized)) labels.set(normalized, title);
     }
