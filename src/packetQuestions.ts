@@ -5,6 +5,21 @@ const number =
 const bullet = /^(?:[-*•]+|#{1,6})\s+/;
 const startsQuestion =
   /^(?:what|which|who|how|why|when|where|compare|contrast|define|describe|discuss|draw|explain|identify|label|list|name|show|solve|simplify|evaluate|find|calculate|write)\b/i;
+const chromeLine =
+  /^(?:name|date|period|class|teacher|score|block|grade)\s*[:_]/i;
+const pageMarker = /^page\s+\d+(?:\s+of\s+\d+)?$/i;
+const instructionOrExample =
+  /^(?:directions?|instructions?|worked\s+example|example(?:\s+\d+)?|note|remember|tip|hint|part\s+[a-z0-9]+|section\s+[a-z0-9]+)\s*[:.–—-]/i;
+
+export function isPacketChrome(label: string) {
+  const first = label.split("\n")[0].trim();
+  return (
+    !first ||
+    chromeLine.test(first) ||
+    pageMarker.test(first) ||
+    instructionOrExample.test(first)
+  );
+}
 
 export function packetQuestions(text: string) {
   const rows: {
@@ -12,9 +27,16 @@ export function packetQuestions(text: string) {
     label: string;
     starred: boolean;
     numbered: boolean;
+    context?: string;
   }[] = [];
   let pending = false,
     gap = true;
+  let sectionContext = "";
+  const seenCounts = new Map<string, number>();
+  for (const raw of text.split(/\r?\n/)) {
+    const clean = raw.replace(star, "").trim().toLowerCase();
+    if (clean) seenCounts.set(clean, (seenCounts.get(clean) ?? 0) + 1);
+  }
   for (const [line, raw] of text.split(/\r?\n/).entries()) {
     const clean = raw.replace(star, "").trim();
     if (!clean) {
@@ -36,22 +58,55 @@ export function packetQuestions(text: string) {
       .replace(/^(?:[+✓✔Oo]|[vV]{1,2}[’']?)\s+(?=\d{1,3}[.)]\s)/, "");
     const numbered = number.test(label);
     const previous = rows.at(-1);
+    const repeatedHeader =
+      !numbered &&
+      !starred &&
+      (seenCounts.get(clean.toLowerCase()) ?? 0) >= 2 &&
+      clean.length <= 100;
+    if (repeatedHeader) {
+      gap = true;
+      continue;
+    }
+    if (!numbered && instructionOrExample.test(label) && !starred) {
+      sectionContext = label;
+    }
     if (
       !gap &&
       previous &&
       !numbered &&
       !starred &&
       !bullet.test(label) &&
+      !chromeLine.test(label) &&
+      !pageMarker.test(label) &&
+      !instructionOrExample.test(label) &&
       !startsQuestion.test(label) &&
       !(/\?$/.test(label) && /[?!.]$/.test(previous.label))
     ) {
       previous.label += "\n" + label;
     } else {
-      rows.push({ line, label, starred, numbered });
+      rows.push({
+        line,
+        label,
+        starred,
+        numbered,
+        ...(numbered && sectionContext ? { context: sectionContext } : {}),
+      });
     }
     gap = false;
   }
   return rows;
+}
+
+/**
+ * Returns selectable questions for the packet UI. When numbered questions exist,
+ * excludes page headers, footers, Name/Date fields, instructions, worked examples
+ * and section descriptions while preserving direction context on each question.
+ */
+export function selectablePacketQuestions(text: string) {
+  const rows = packetQuestions(text);
+  const numbered = rows.filter((row) => row.numbered);
+  if (numbered.length > 0) return numbered;
+  return rows.filter((row) => row.starred || !isPacketChrome(row.label));
 }
 
 export function togglePacketStar(text: string, index: number) {

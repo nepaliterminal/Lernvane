@@ -3,7 +3,13 @@ import { useMemo, useState } from "react";
 import type { MaxToolProps } from "../../maxTools";
 import { readStudyFile } from "../../studyFile";
 import { today, uid } from "../../model";
-import { splitWorksheet, teacherLimits, worksheetRequest } from "./worksheet";
+import {
+  parseTeacherWorksheet,
+  splitWorksheet,
+  teacherLimits,
+  worksheetRequest,
+  type TeacherWorksheet,
+} from "./worksheet";
 
 type Props = Pick<
   MaxToolProps,
@@ -22,6 +28,7 @@ export default function Teacher({
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [output, setOutput] = useState("");
+  const [structured, setStructured] = useState<TeacherWorksheet | null>(null);
   const [saved, setSaved] = useState(false);
   const [saveSubject, setSaveSubject] = useState(subject);
   const cloud = settings.provider !== "offline";
@@ -44,13 +51,34 @@ export default function Teacher({
   async function generate() {
     setBusy("Writing practice…");
     setError("");
+    setStructured(null);
+    setOutput("");
     try {
-      const text = await runAI(
-        "teacher-practice",
-        source.trim(),
-        worksheetRequest(count),
-      );
-      setOutput(text);
+      let feedback: string[] | undefined;
+      let accepted: TeacherWorksheet | null = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (attempt === 1) setBusy("Checking math & retrying…");
+        const text = await runAI(
+          "teacher-practice",
+          source.trim(),
+          worksheetRequest(count, feedback),
+        );
+        const parsed = parseTeacherWorksheet(text, count);
+        if ("worksheet" in parsed) {
+          accepted = parsed.worksheet;
+          break;
+        }
+        feedback = parsed.errors;
+      }
+      if (!accepted) {
+        throw Error(
+          "Could not verify the requested practice set (" +
+            (feedback?.[0] || "validation failed") +
+            "). Please try again.",
+        );
+      }
+      setStructured(accepted);
+      setOutput(accepted.markdown);
       setSaved(false);
     } catch (e) {
       setError(
@@ -62,7 +90,13 @@ export default function Teacher({
       setBusy("");
     }
   }
-  const sheet = useMemo(() => splitWorksheet(output), [output]);
+  const sheet = useMemo(
+    () =>
+      structured
+        ? { paper: structured.paper, key: structured.key }
+        : splitWorksheet(output),
+    [output, structured],
+  );
   return (
     <div className="mock-stack">
       <div>
@@ -99,6 +133,7 @@ export default function Teacher({
           disabled={!!busy}
           onChange={(e) => {
             setSource(e.target.value);
+            setStructured(null);
             setOutput("");
             setSaved(false);
           }}
@@ -146,7 +181,10 @@ export default function Teacher({
         >
           <div>
             <span className="eyebrow">Practice paper</span>
-            <h3>Your teacher-style practice</h3>
+            <h3>
+              Your teacher-style practice
+              {structured ? ` · ${structured.questions.length} questions` : ""}
+            </h3>
           </div>
           {sheet.key ? (
             <>

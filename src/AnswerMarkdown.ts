@@ -1,6 +1,8 @@
 import { createElement, memo, useId } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
 import GithubSlugger from "github-slugger";
 import type { Element, ElementContent, Root } from "hast";
 import type { Plugin } from "unified";
@@ -67,6 +69,24 @@ const rehypeAnswerLinks: Plugin<[string], Root> = (prefix) => (tree) => {
   }
 };
 
+function normalizeMathMarkdown(source: string): string {
+  // Split around fenced code blocks and inline code spans so code stays literal.
+  const parts = source.split(/(```[\s\S]*?```|`[^`\n]+`)/g);
+  return parts
+    .map((part, idx) => {
+      if (idx % 2 === 1) return part;
+      return part
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/\\\[([\s\S]*?)\\\]/g, (_m, expr) => `\n$$\n${expr.trim()}\n$$\n`)
+        .replace(/\\\(([\s\S]*?)\\\)/g, (_m, expr) => `$${expr.trim()}$`)
+        .replace(
+          /(^|[^$])(\\begin\{(?:aligned|align\*?)\}[\s\S]*?\\end\{(?:aligned|align\*?)\})/g,
+          (_m, lead, env) => `${lead}\n$$\n${env}\n$$\n`,
+        );
+    })
+    .join("");
+}
+
 function componentsFor(prefix: string): Components {
   const label = prefix + "footnote-label";
   return {
@@ -76,6 +96,12 @@ function componentsFor(prefix: string): Components {
         ...props,
         id: id === "footnote-label" ? label : id,
       }),
+    table: ({ node, ...props }) =>
+      createElement(
+        "div",
+        { className: "answer-table-wrap", role: "region", tabIndex: 0 },
+        createElement("table", props),
+      ),
     // Model output must not load remote images on the student's behalf.
     img: ({ alt }) => alt || null,
     a: ({ node, href, children, ...props }) => {
@@ -104,15 +130,19 @@ export default memo(function AnswerMarkdown({
   children: string;
 }) {
   const prefix = "answer-" + useId() + "-";
+  const normalized = normalizeMathMarkdown(children);
   return createElement(
     "div",
     { className: "answer-markdown" },
     createElement(Markdown, {
       components: componentsFor(prefix),
-      remarkPlugins: [remarkGfm, remarkMultiplication],
-      rehypePlugins: [[rehypeAnswerLinks, prefix]],
+      remarkPlugins: [remarkGfm, remarkMath, remarkMultiplication],
+      rehypePlugins: [
+        [rehypeKatex, { throwOnError: false, strict: false, output: "htmlAndMathml" }],
+        [rehypeAnswerLinks, prefix],
+      ],
       remarkRehypeOptions: { clobberPrefix: prefix },
-      children,
+      children: normalized,
     }),
   );
 });
