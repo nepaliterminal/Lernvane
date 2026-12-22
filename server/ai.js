@@ -12,6 +12,32 @@ export const aiBodyLimit = 512 * 1024;
 const unavailable = "Lernvane AI is unavailable right now. Please try again later.";
 const identityPrompt = "You are Lernvane AI, a study assistant. Refer to yourself as Lernvane AI.";
 const outputLimits = { quiz: 4096, tutor: 2048, writing: 3072 };
+const groqEndpoint = "https://api.groq.com/openai/v1/chat/completions";
+const freeModelEndpoint = "https://freemodel.in/v1/chat/completions";
+const groqModels = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
+const defaultModels = [
+  "deepseek-v4-flash",
+  "qwen3.8-flash",
+  "glm-5.3-flash",
+  "deepseek-v4.1-flash-1017",
+];
+
+function providerConfig(env, key) {
+  const custom = env.CRAMLY_AI_BASE_URL?.trim();
+  const isGroq = custom ? custom.includes("groq.com") : key.startsWith("gsk_");
+  let endpoint = isGroq ? groqEndpoint : freeModelEndpoint;
+  if (custom) {
+    const parsed = new URL(custom);
+    if (parsed.protocol !== "https:") throw Error("Invalid AI endpoint");
+    endpoint = parsed.pathname.endsWith("/chat/completions")
+      ? parsed.toString()
+      : parsed.toString().replace(/\/+$/, "") + "/chat/completions";
+  }
+  const configured = env.CRAMLY_AI_MODEL?.trim();
+  const defaults = isGroq ? groqModels : defaultModels;
+  const models = [...new Set(configured ? [configured, ...defaults] : defaults)];
+  return { endpoint, models };
+}
 const failures = {
   provider_timeout: [504, "Lernvane AI took too long to respond. Please retry."],
   provider_rejected: [502, "Lernvane AI is unavailable because the provider rejected the request. Please retry."],
@@ -71,9 +97,13 @@ export async function handleAI(request, env = process.env, deps = {}) {
   )) return json({ error: "Invalid study request." }, 400);
 
   const requestId = randomUUID();
-  const fail = (code, providerStatus) => {
+  const fail = (code, providerStatus, providerError) => {
     console.warn("Lernvane AI request failed", {
-      requestId, kind, code, ...(providerStatus === undefined ? {} : { providerStatus }),
+      requestId,
+      kind,
+      code,
+      ...(providerStatus === undefined ? {} : { providerStatus }),
+      ...(providerError ? { providerError } : {}),
     });
     const [status, error] = failures[code];
     return json({ error, code, requestId }, status);
@@ -122,49 +152,81 @@ export async function handleAI(request, env = process.env, deps = {}) {
     let output;
     let failure = "provider_unreachable";
     let providerStatus;
+    let providerError;
     const extendedWriting = kind === "guide" || kind === "essay";
     const signal = AbortSignal.timeout(extendedWriting ? 30_000 : 18_000);
-    try {
-      const response = await (deps.fetch ?? fetch)("https://freemodel.in/v1/chat/completions", {
-        method: "POST",
-        redirect: "error",
-        headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model: env.CRAMLY_AI_MODEL?.trim() || "deepseek-v4.1-flash-1017",
-          messages: [
-            { role: "system", content: identityPrompt },
-            { role: "user", content: prompt },
-          ],
-          max_tokens: maxTokens,
-        }),
-        signal,
-      });
+    const { endpoint, models } = providerConfig(env, key);
+    for (const model of models) {
+      if (signal.aborted) {
+        failure = "provider_timeout";
+        break;
+      }
+      let response;
+      try {
+        response = await (deps.fetch ?? fetch)(endpoint, {
+          method: "POST",
+          redirect: "error",
+          headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model,
+            messages: [
+              { role: "system", content: identityPrompt },
+              { role: "user", content: prompt },
+            ],
+            max_tokens: maxTokens,
+          }),
+          signal,
+        });
+      } catch {
+        if (signal.aborted) {
+          failure = "provider_timeout";
+          break;
+        }
+        failure = "provider_unreachable";
+        continue;
+      }
       providerStatus = response.status;
       if (response.status === 429 || response.status === 401 || response.status === 403) tokens = 0;
       if (response.ok) {
         failure = "provider_invalid_output";
-        const data = await response.json();
-        const reported = data?.usage?.total_tokens;
-        if (Number.isInteger(reported) && reported > 0 && reported <= 1_000_000)
-          tokens = reported;
-        const choice = data?.choices?.[0];
-        const text = choice?.message?.content;
-        const incomplete = extendedWriting &&
-          ["length", "content_filter"].includes(choice?.finish_reason);
-        if (!incomplete && typeof text === "string" && text.trim()) {
-          output = bucket === "quiz"
-            ? { ...parseStudySet(text, items, notes), source: "cloud" }
-            : { text };
+        providerError = undefined;
+        try {
+          const data = await response.json();
+          const reported = data?.usage?.total_tokens;
+          if (Number.isInteger(reported) && reported > 0 && reported <= 1_000_000)
+            tokens = reported;
+          const choice = data?.choices?.[0];
+          const text = choice?.message?.content;
+          const incomplete = extendedWriting &&
+            ["length", "content_filter"].includes(choice?.finish_reason);
+          if (!incomplete && typeof text === "string" && text.trim()) {
+            output = bucket === "quiz"
+              ? { ...parseStudySet(text, items, notes), source: "cloud" }
+              : { text };
+            break;
+          }
+        } catch {
+          if (signal.aborted) {
+            failure = "provider_timeout";
+            break;
+          }
+          output = undefined;
         }
       } else {
         failure = response.status === 408 || response.status === 504
           ? "provider_timeout" : "provider_rejected";
+        try {
+          const detail = await response.json();
+          const code = detail?.error?.code || detail?.error?.type;
+          if (typeof code === "string" && code.trim()) providerError = code.trim().slice(0, 64);
+        } catch {
+          /* Non-JSON upstream error bodies are not logged verbatim. */
+        }
+        if (response.status === 401 || response.status === 403) break;
       }
-    } catch {
-      if (signal.aborted) failure = "provider_timeout";
     }
     await store.settle(reservation.id, !!output, tokens);
-    return output ? json(output) : fail(failure, providerStatus);
+    return output ? json(output) : fail(failure, providerStatus, providerError);
   } catch {
     return fail("server_error");
   }
