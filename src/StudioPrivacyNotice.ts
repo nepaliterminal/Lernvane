@@ -8,11 +8,11 @@ export default function StudioPrivacyNotice() {
     createElement(
       "a",
       {
-        href: "https://freemodel.in/privacy",
+        href: "https://groq.com/privacy-policy",
         target: "_blank",
         rel: "noopener noreferrer",
       },
-      "FreeModel (freemodel.in)",
+      "Groq (groq.com)",
     ),
     " sends this text to a model provider. We haven’t verified whether the model provider stores it, uses it for training, or honors deletion requests. Don’t include names, email addresses, student IDs, or other details that could identify you or another student. Check AI answers against your sources.",
   );
