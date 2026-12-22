@@ -53,6 +53,18 @@ test("the soonest test wins, and a named test assignment beats a same-day exam d
     date: "2026-11-13",
     days: 4,
   });
+  const bioFirst = {
+    ...blank,
+    subjects: [
+      { ...bio, exam: "2026-11-11" },
+      { ...math, exam: "2026-11-15" },
+      { id: "eng", name: "English", color: "peach", exam: "" },
+    ],
+  };
+  assert.equal(nextLazyTest(bioFirst, today)?.subject, "bio");
+  assert.equal(nextLazyTest(bioFirst, today, "math")?.subject, "math");
+  assert.equal(lazyPlan(bioFirst, today, "math")?.test.subject, "math");
+  assert.equal(lazyPlan(bioFirst, today, "eng"), null);
   const withQuiz = {
     ...state,
     assignments: [

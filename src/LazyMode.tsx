@@ -74,11 +74,13 @@ export default function LazyMode({
   set,
   go,
   today,
+  selectedSubject,
 }: {
   s: State;
   set: (update: (old: State) => State) => void;
   go: (page: string, destination?: Destination) => void;
   today: string;
+  selectedSubject?: string;
 }) {
   const heading = useId();
   const [mode, setMode] = useState<"closed" | "plan" | "listen">(
@@ -102,6 +104,9 @@ export default function LazyMode({
   }, [mode]);
   const [subject, setSubject] = useState("");
   const [date, setDate] = useState("");
+  useEffect(() => {
+    setSubject("");
+  }, [selectedSubject]);
 
   if (mode === "closed")
     return (
@@ -137,7 +142,7 @@ export default function LazyMode({
       </section>
     );
 
-  const plan = lazyPlan(s, today);
+  const plan = lazyPlan(s, today, selectedSubject);
   const close = (
     <button
       className="icon-button"
@@ -175,7 +180,15 @@ export default function LazyMode({
       </header>
 
       {!plan?.packet && (
-        <button className="text-link" onClick={() => go("Curriculum coach")}>
+        <button
+          className="text-link"
+          onClick={() =>
+            go(
+              "Curriculum coach",
+              selectedSubject ? { subject: selectedSubject } : undefined,
+            )
+          }
+        >
           Add a review packet <ArrowRight size={14} aria-hidden="true" />
         </button>
       )}
@@ -186,7 +199,7 @@ export default function LazyMode({
             className="lazy-form"
             onSubmit={(event) => {
               event.preventDefault();
-              const id = subject || s.subjects[0].id;
+              const id = subject || selectedSubject || s.subjects[0].id;
               set((old) => ({
                 ...old,
                 subjects: old.subjects.map((x) =>
@@ -201,7 +214,7 @@ export default function LazyMode({
             <label className="field">
               Subject
               <select
-                value={subject || s.subjects[0].id}
+                value={subject || selectedSubject || s.subjects[0].id}
                 onChange={(event) => setSubject(event.target.value)}
               >
                 {s.subjects.map((x) => (
