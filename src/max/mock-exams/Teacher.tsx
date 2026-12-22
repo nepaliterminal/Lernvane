@@ -1,15 +1,27 @@
 import AnswerMarkdown from "../../AnswerMarkdown";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { MaxToolProps } from "../../maxTools";
 import { readStudyFile } from "../../studyFile";
 import { today, uid } from "../../model";
 import {
+  formatTeacherWorksheet,
   parseTeacherWorksheet,
+  replacementRequest,
   splitWorksheet,
   teacherLimits,
   worksheetRequest,
   type TeacherWorksheet,
 } from "./worksheet";
+
+type TeacherSessionDraft = {
+  source: string;
+  count: number;
+  output: string;
+  structured: TeacherWorksheet | null;
+  saved: boolean;
+  saveSubject: string;
+};
+const teacherDrafts = new Map<string, TeacherSessionDraft>();
 
 type Props = Pick<
   MaxToolProps,
@@ -23,14 +35,27 @@ export default function Teacher({
   set,
   subject,
 }: Props) {
-  const [source, setSource] = useState("");
-  const [count, setCount] = useState(6);
+  const initial = teacherDrafts.get(subject);
+  const [source, setSource] = useState(initial?.source ?? "");
+  const [count, setCount] = useState(initial?.count ?? 6);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [output, setOutput] = useState("");
-  const [structured, setStructured] = useState<TeacherWorksheet | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [saveSubject, setSaveSubject] = useState(subject);
+  const [output, setOutput] = useState(initial?.output ?? "");
+  const [structured, setStructured] = useState<TeacherWorksheet | null>(
+    initial?.structured ?? null,
+  );
+  const [saved, setSaved] = useState(initial?.saved ?? false);
+  const [saveSubject, setSaveSubject] = useState(initial?.saveSubject ?? subject);
+  useEffect(() => {
+    teacherDrafts.set(subject, {
+      source,
+      count,
+      output,
+      structured,
+      saved,
+      saveSubject,
+    });
+  }, [subject, source, count, output, structured, saved, saveSubject]);
   const cloud = settings.provider !== "offline";
   async function upload(file?: File) {
     if (!file) return;
@@ -54,26 +79,64 @@ export default function Teacher({
     setStructured(null);
     setOutput("");
     try {
-      let feedback: string[] | undefined;
       let accepted: TeacherWorksheet | null = null;
-      for (let attempt = 0; attempt < 2; attempt++) {
-        if (attempt === 1) setBusy("Checking math & retrying…");
-        const text = await runAI(
-          "teacher-practice",
-          source.trim(),
-          worksheetRequest(count, feedback),
-        );
-        const parsed = parseTeacherWorksheet(text, count);
-        if ("worksheet" in parsed) {
-          accepted = parsed.worksheet;
-          break;
+      const firstText = await runAI(
+        "teacher-practice",
+        source.trim(),
+        worksheetRequest(count),
+      );
+      const first = parseTeacherWorksheet(firstText, count);
+      let lastErrors: string[] = [];
+      if ("worksheet" in first) {
+        accepted = first.worksheet;
+      } else {
+        lastErrors = first.errors;
+        if (first.partial && first.partial.invalid.length < count) {
+          // Replace only the invalid question(s) instead of discarding valid work.
+          setBusy(
+            `Replacing ${first.partial.invalid.length} question${first.partial.invalid.length === 1 ? "" : "s"}…`,
+          );
+          const patchText = await runAI(
+            "teacher-practice",
+            source.trim(),
+            replacementRequest(first.partial.invalid, first.errors),
+          );
+          const patch = parseTeacherWorksheet(
+            patchText,
+            first.partial.invalid.length,
+          );
+          if ("worksheet" in patch) {
+            const byId = new Map(first.partial.valid.map((q) => [q.id, q]));
+            first.partial.invalid.forEach((oldQ, idx) => {
+              const replacement = patch.worksheet.questions[idx];
+              if (replacement) byId.set(oldQ.id, { ...replacement, id: oldQ.id });
+            });
+            const merged = Array.from({ length: count }, (_, i) => byId.get(i + 1)).filter(
+              (q): q is NonNullable<typeof q> => Boolean(q),
+            );
+            if (merged.length === count) {
+              const formatted = formatTeacherWorksheet(first.partial.style, merged);
+              accepted = { style: first.partial.style, questions: merged, ...formatted };
+            }
+          } else {
+            lastErrors = patch.errors;
+          }
+        } else {
+          setBusy("Checking math & retrying…");
+          const retryText = await runAI(
+            "teacher-practice",
+            source.trim(),
+            worksheetRequest(count, first.errors),
+          );
+          const retry = parseTeacherWorksheet(retryText, count);
+          if ("worksheet" in retry) accepted = retry.worksheet;
+          else lastErrors = retry.errors;
         }
-        feedback = parsed.errors;
       }
       if (!accepted) {
         throw Error(
           "Could not verify the requested practice set (" +
-            (feedback?.[0] || "validation failed") +
+            (lastErrors[0] || "validation failed") +
             "). Please try again.",
         );
       }

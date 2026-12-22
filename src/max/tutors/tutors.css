@@ -26,3 +26,42 @@
   width: auto;
   min-height: auto;
 }
+.rubric-report,
+.rubric-cards,
+.rubric-revisions {
+  display: grid;
+  gap: 10px;
+}
+.rubric-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--surface);
+  display: grid;
+  gap: 6px;
+}
+.rubric-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rubric-evidence {
+  margin: 0;
+  padding: 6px 10px;
+  border-left: 3px solid var(--accent);
+  background: var(--bg);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.rubric-feedback {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rubric-revisions h5 {
+  margin: 6px 0 0;
+  font-size: 14px;
+}

@@ -39,7 +39,8 @@ export function aiUsageStore(env, db = database(env)) {
         const { rows: [usage] } = await client.query(
           `SELECT COALESCE(sum(tokens) FILTER (WHERE started_at >= $5), 0)::int AS tokens,
             count(*) FILTER (WHERE started_at >= $4)::int AS burst,
-            count(*) FILTER (WHERE started_at >= $4 AND account=$1)::int AS account_burst,
+            count(*) FILTER (WHERE started_at >= $4 AND account=$1 AND state <> 'failed')::int AS account_burst,
+            count(*) FILTER (WHERE started_at >= $4 AND account=$1)::int AS account_total_burst,
             count(*) FILTER (WHERE account=$1 AND bucket=$2 AND started_at >= $3
               AND (state='success' OR (state='pending' AND started_at >= $4)))::int AS daily
            FROM cramly_ai_usage WHERE started_at >= LEAST($4::timestamptz, $5::timestamptz)`,
@@ -47,7 +48,7 @@ export function aiUsageStore(env, db = database(env)) {
         );
         let result;
         if (limit !== null && usage.daily >= limit) result = { reason: "daily" };
-        else if (usage.burst >= 30 || usage.account_burst >= 6) result = { reason: "burst" };
+        else if (usage.burst >= 30 || usage.account_burst >= 8 || usage.account_total_burst >= 15) result = { reason: "burst" };
         else if (usage.tokens + tokens > budget) result = { reason: "budget" };
         else {
           const id = randomUUID();

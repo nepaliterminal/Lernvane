@@ -9,7 +9,7 @@ const chromeLine =
   /^(?:name|date|period|class|teacher|score|block|grade)\s*[:_]/i;
 const pageMarker = /^page\s+\d+(?:\s+of\s+\d+)?$/i;
 const instructionOrExample =
-  /^(?:directions?|instructions?|worked\s+example|example(?:\s+\d+)?|note|remember|tip|hint|part\s+[a-z0-9]+|section\s+[a-z0-9]+)\s*[:.–—-]/i;
+  /^(?:(?:directions?|instructions?|worked\s+example|example(?:\s+\d+)?|note|remember|tip|hint|part\s+[a-z0-9]+|section\s+[a-z0-9]+)\s*[:.–—-]|(?:solve|estimate|find|multiply|divide|add|subtract|simplify|evaluate)\s+(?:each|the\s+following)\b)/i;
 
 export function isPacketChrome(label: string) {
   const first = label.split("\n")[0].trim();

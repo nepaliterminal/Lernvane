@@ -41,11 +41,26 @@ export function equalR(a: Rational, b: Rational): boolean {
   return sa.num === sb.num && sa.den === sb.den;
 }
 
+/**
+ * Normalize LaTeX fraction commands cleanly without gluing a leading whole
+ * number onto the numerator (e.g. `4\frac{1}{2}` -> `4 1/2`, never `41/2`).
+ */
+export function normalizeMathText(raw: string): string {
+  return raw
+    .replace(
+      /(\d)\s*\\(?:d|t)?frac\s*\{\s*(\d+)\s*\}\s*\{\s*(\d+)\s*\}/g,
+      "$1 $2/$3",
+    )
+    .replace(/\\(?:d|t)?frac\s*\{\s*(-?\d+)\s*\}\s*\{\s*(\d+)\s*\}/g, "$1/$2")
+    .replace(/\\times|×|\\cdot/g, "*")
+    .replace(/\\div|÷/g, "÷")
+    .replace(/\\approx/g, "≈")
+    .replace(/−/g, "-")
+    .replace(/[$`]/g, "");
+}
+
 export function parseRational(raw: string): Rational | null {
-  const text = raw
-    .trim()
-    .replace(/\\frac\s*\{\s*(-?\d+)\s*\}\s*\{\s*(\d+)\s*\}/g, "$1/$2")
-    .replace(/\s+/g, " ");
+  const text = normalizeMathText(raw).trim().replace(/\s+/g, " ");
   // Mixed number: "1 1/2" or "-2 3/4"
   const mixed = text.match(/^(-?)(\d+)\s+(\d+)\s*\/\s*(\d+)$/);
   if (mixed) {
@@ -81,7 +96,7 @@ export function formatMixed(r: Rational): string {
 }
 
 /**
- * Nearest benchmark in {0, 1/2, 1} (extended by whole numbers for improper fractions).
+ * Nearest benchmark in {0, 1/2, 1, 1 1/2, ...}.
  * Ties round up to the larger benchmark.
  */
 export function nearestBenchmark(r: Rational): Rational {
@@ -90,7 +105,6 @@ export function nearestBenchmark(r: Rational): Rational {
   const den = s.den;
   const q = twice / den;
   const rem = abs(twice % den);
-  // Compare fractional distance against exact half (den/2 => 2*rem vs den)
   let halfSteps = q;
   if (twice >= 0n) {
     if (rem * 2n >= den) halfSteps = q + 1n;
@@ -135,17 +149,37 @@ function findDivisionByZero(text: string): boolean {
   return /(?:÷|\/|\\div)\s*0(?![.\d])/.test(text);
 }
 
+/**
+ * Guard against false mixed-number captures like "denominator 36 15/36"
+ * where a preceding prose number (often equal to the denominator or a question
+ * number) sits right before a proper fraction.
+ */
+function isPlausibleMixed(raw: string, before: string): boolean {
+  const m = raw.trim().match(/^-?(\d+)\s+(\d+)\/(\d+)$/);
+  if (!m) return true;
+  const whole = Number(m[1]);
+  const num = Number(m[2]);
+  const den = Number(m[3]);
+  // If the "whole" equals the denominator (e.g. "36 15/36"), it is almost
+  // certainly a preceding denominator label, not a mixed number.
+  if (whole === den && den >= 6) return false;
+  // If preceded directly by prose labels like "denominator", "question", "step", "#":
+  if (/(?:denominator|numerator|step|question|problem|lcd|lcm|gcf|#)\s*$/i.test(before))
+    return false;
+  // Improper numerator inside a mixed number is invalid notation anyway.
+  if (num >= den) return false;
+  return true;
+}
+
 function checkFractionEquations(text: string): string[] {
   const errors: string[] = [];
-  const normalized = text
-    .replace(/\\frac\s*\{\s*(-?\d+)\s*\}\s*\{\s*(\d+)\s*\}/g, "$1/$2")
-    .replace(/\\times|×/g, "*")
-    .replace(/\\div|÷/g, "÷")
-    .replace(/−/g, "-");
+  const normalized = normalizeMathText(text);
   const pattern =
-    /(-?\d+\s+\d+\/\d+|-?\d+\/\d+)\s*([+\-*÷])\s*(-?\d+\s+\d+\/\d+|-?\d+\/\d+)\s*=\s*(-?\d+\s+\d+\/\d+|-?\d+\/\d+|-?\d+)(?![/\d])/g;
+    /(?<![\w/.])(-?\d+ \d+\/\d+|-?\d+\/\d+)\s*([+\-*÷])\s*(-?\d+ \d+\/\d+|-?\d+\/\d+)\s*=\s*(-?\d+ \d+\/\d+|-?\d+\/\d+|-?\d+)(?![/\d])/g;
   for (const match of normalized.matchAll(pattern)) {
     const [, leftRaw, op, rightRaw, resultRaw] = match;
+    const before = normalized.slice(Math.max(0, (match.index ?? 0) - 24), match.index ?? 0);
+    if (!isPlausibleMixed(leftRaw, before)) continue;
     const left = parseRational(leftRaw);
     const right = parseRational(rightRaw);
     const claimed = parseRational(resultRaw);
@@ -173,20 +207,18 @@ function checkFractionEquations(text: string): string[] {
 
 function checkBenchmarkClaims(text: string): string[] {
   const errors: string[] = [];
-  const normalized = text
-    .replace(/\\frac\s*\{\s*(-?\d+)\s*\}\s*\{\s*(\d+)\s*\}/g, "$1/$2")
-    .replace(/\\approx/g, "≈")
-    .replace(/−/g, "-");
-  // Pattern: "7/10 rounds to 1" or "7/10 ≈ 1"
+  const normalized = normalizeMathText(text);
+  // Match either mixed number "4 1/2" or simple fraction "7/10", never glued "41/2".
   const pattern =
-    /(?<![/\d])(\d+\/\d+)\s*(?:rounds?\s+to|≈|is\s+closest\s+to(?:\s+benchmark)?)\s*(\d+\s+\d+\/\d+|\d+\/\d+|\d+)(?![/\d])/gi;
+    /(?<![\w/.])(\d+ \d+\/\d+|\d+\/\d+)\s*(?:rounds?\s+to|≈|is\s+closest\s+to(?:\s+benchmark)?)\s*(\d+ \d+\/\d+|\d+\/\d+|\d+)(?![/\d])/gi;
   for (const match of normalized.matchAll(pattern)) {
     const [, fracRaw, claimedRaw] = match;
+    const before = normalized.slice(Math.max(0, (match.index ?? 0) - 24), match.index ?? 0);
+    if (!isPlausibleMixed(fracRaw, before)) continue;
     const frac = parseRational(fracRaw);
     const claimed = parseRational(claimedRaw);
     if (!frac || !claimed) continue;
     const expected = nearestBenchmark(frac);
-    // Only validate claims targeting benchmark values (0, 1/2, 1, 1 1/2, ...)
     const isBenchmarkClaim =
       claimed.den === 1n || (claimed.den === 2n && claimed.num >= 0n);
     if (isBenchmarkClaim && !equalR(expected, claimed)) {
@@ -223,6 +255,26 @@ export type TeacherQuestion = {
   explanation: string;
 };
 
+export function verifyTeacherQuestion(item: TeacherQuestion): string[] {
+  const errors: string[] = [];
+  if (!item.question.trim()) errors.push(`Question ${item.id} is empty.`);
+  if (!item.answer.trim()) errors.push(`Question ${item.id} is missing an answer.`);
+  if (!item.explanation.trim())
+    errors.push(`Question ${item.id} is missing an explanation.`);
+  const combined = `${item.answer}\n${item.explanation}`;
+  if (findDivisionByZero(combined)) {
+    errors.push(`Question ${item.id} contains division by zero.`);
+  }
+  errors.push(...checkFractionEquations(combined).map((e) => `Q${item.id}: ${e}`));
+  errors.push(...checkBenchmarkClaims(combined).map((e) => `Q${item.id}: ${e}`));
+  errors.push(
+    ...checkNounConsistency(item.question, item.answer, item.explanation).map(
+      (e) => `Q${item.id}: ${e}`,
+    ),
+  );
+  return errors;
+}
+
 export function verifyTeacherPractice(
   questions: TeacherQuestion[],
   expectedCount: number,
@@ -239,25 +291,7 @@ export function verifyTeacherPractice(
       errors.push(`Duplicate question ID: ${item.id}.`);
     }
     seenIds.add(item.id);
-    if (!item.question.trim()) errors.push(`Question ${item.id} is empty.`);
-    if (!item.answer.trim()) errors.push(`Question ${item.id} is missing an answer.`);
-    if (!item.explanation.trim())
-      errors.push(`Question ${item.id} is missing an explanation.`);
-    const combined = `${item.answer}\n${item.explanation}`;
-    if (findDivisionByZero(combined)) {
-      errors.push(`Question ${item.id} contains division by zero.`);
-    }
-    errors.push(
-      ...checkFractionEquations(combined).map((e) => `Q${item.id}: ${e}`),
-    );
-    errors.push(
-      ...checkBenchmarkClaims(combined).map((e) => `Q${item.id}: ${e}`),
-    );
-    errors.push(
-      ...checkNounConsistency(item.question, item.answer, item.explanation).map(
-        (e) => `Q${item.id}: ${e}`,
-      ),
-    );
+    errors.push(...verifyTeacherQuestion(item));
   }
   return errors;
 }

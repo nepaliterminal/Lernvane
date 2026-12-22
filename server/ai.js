@@ -11,7 +11,7 @@ import { privateHeaders, sessions } from "./security.js";
 export const aiBodyLimit = 512 * 1024;
 const unavailable = "Lernvane AI is unavailable right now. Please try again later.";
 const identityPrompt = "You are Lernvane AI, a study assistant. Refer to yourself as Lernvane AI.";
-const outputLimits = { quiz: 4096, tutor: 2048, writing: 3072 };
+const outputLimits = { quiz: 4096, tutor: 2048, writing: 4096 };
 const groqEndpoint = "https://api.groq.com/openai/v1/chat/completions";
 const freeModelEndpoint = "https://freemodel.in/v1/chat/completions";
 const groqModels = [
@@ -84,7 +84,7 @@ const failures = {
 };
 const quotaErrors = {
   daily: "Daily Lernvane AI limit reached. It resets at midnight UTC.",
-  burst: "Too many Lernvane AI requests. Try again in a minute.",
+  burst: "Too many Lernvane AI requests. Wait up to 60 seconds and try again.",
   budget: "Lernvane AI has reached this month’s shared capacity. Local generation is still available.",
 };
 const json = (data, status = 200) =>

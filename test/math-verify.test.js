@@ -171,3 +171,71 @@ Page 3 of 3`;
   });
   assert.ok(forecast.topics.every((t) => Boolean(t.objective && t.task)));
 });
+
+test("mixed-number LaTeX, denominator prose, unescaped JSON LaTeX, and partial replacement", () => {
+  // 4\frac{1}{2} must not glue into 41/2, and "denominator 36 15/36 + 14/36 = 29/36" must not be read as 36 15/36.
+  const rawWithUnescapedLatex =
+    '{"style":"Fractions","questions":[' +
+    '{"id":1,"difficulty":"standard","question":"Estimate 4\\dfrac{1}{2}.","answer":"4\\dfrac{1}{2}","explanation":"4\\frac{1}{2} is already an exact half benchmark (4\\frac{1}{2} \\approx 4\\frac{1}{2})."},' +
+    '{"id":2,"difficulty":"standard","question":"Add 5/12 + 7/18.","answer":"29/36","explanation":"Using common denominator 36 15/36 + 14/36 = 29/36."},' +
+    '{"id":3,"difficulty":"standard","question":"Estimate 1/3.","answer":"0","explanation":"1/3 rounds to 0."}' +
+    "]}";
+  const parsed = parseTeacherWorksheet(rawWithUnescapedLatex, 3);
+  assert.ok("errors" in parsed && parsed.partial);
+  assert.equal(parsed.partial.valid.length, 2);
+  assert.equal(parsed.partial.invalid.length, 1);
+  assert.equal(parsed.partial.invalid[0].id, 3);
+  assert.match(parsed.errors[0], /Benchmark mismatch for 1\/3/);
+});
+
+test("bare \\dfrac renders in KaTeX, written multiply/divide extract skills, and stale packet topics auto-upgrade", () => {
+  const html = renderToStaticMarkup(
+    createElement(AnswerMarkdown, {
+      children: "```markdown\nAnswer: \\dfrac{3}{4} + \\dfrac{1}{4} = 1\n```",
+    }),
+  );
+  assert.match(html, /class="katex"/);
+  assert.doesNotMatch(
+    html.replace(/<annotation[\s\S]*?<\/annotation>/g, ""),
+    /\\dfrac/,
+  );
+
+  const writtenPacket = `1. Divide 4 1/2 by 3/4
+2. Multiply 1 1/2 by 5/6`;
+  const topics = suggestPacketTopics(writtenPacket);
+  assert.ok(topics.includes("Fraction division"), JSON.stringify(topics));
+  assert.ok(topics.includes("Fraction multiplication"), JSON.stringify(topics));
+
+  const upgraded = nextTestForecast({
+    mistakes: [],
+    subject: "math",
+    today: "2026-12-22",
+    testDate: "2026-12-29",
+    packet: {
+      id: "legacy",
+      subject: "math",
+      title: "Old packet",
+      testDate: "2026-12-29",
+      text: writtenPacket,
+      topics: ["4 1/2 ÷ 3/4", "1 1/2 × 5/6"],
+    },
+  });
+  assert.ok(upgraded.topics.some((t) => t.title === "Fraction division"));
+  assert.ok(upgraded.topics.some((t) => t.title === "Fraction multiplication"));
+
+  const preserved = nextTestForecast({
+    mistakes: [],
+    subject: "math",
+    today: "2026-12-22",
+    testDate: "2026-12-29",
+    packet: {
+      id: "manual",
+      subject: "math",
+      title: "Manual packet",
+      testDate: "2026-12-29",
+      text: writtenPacket,
+      topics: ["Custom teacher skill"],
+    },
+  });
+  assert.equal(preserved.topics[0].title, "Custom teacher skill");
+});

@@ -43,6 +43,8 @@ function TypingIndicator({ label = "Lernvane is typing" }: { label?: string }) {
   );
 }
 
+const studioContextMemory = new Map<string, string>();
+
 export function Studio() {
   const {
     signedIn,
@@ -59,7 +61,16 @@ export function Studio() {
     demo,
   } = useApp();
   const [tool, setTool] = useState<StudioTool>("tutor");
-  const [noteId, setNoteId] = useState("");
+  const [noteId, setNoteId] = useState(
+    () => studioContextMemory.get(subject) ?? "",
+  );
+  useEffect(() => {
+    setNoteId(studioContextMemory.get(subject) ?? "");
+  }, [subject]);
+  function chooseNote(next: string) {
+    studioContextMemory.set(subject, next);
+    setNoteId(next);
+  }
   const [message, setMessage] = useState("");
   const [hintMode, setHintMode] = useState(false);
   const [output, setOutput] = useState("");
@@ -205,7 +216,7 @@ export function Studio() {
                 Study context
                 <select
                   value={noteId === "none" ? "none" : note?.id || "none"}
-                  onChange={(e) => setNoteId(e.target.value)}
+                  onChange={(e) => chooseNote(e.target.value)}
                 >
                   <option value="none">No study context (general)</option>
                   {notes.map((n) => (
@@ -397,7 +408,7 @@ export function Studio() {
       </div>
       <Section
         title="Your study guides"
-        action={<Tag color="lavender">Pro</Tag>}
+        action={<Tag color="lavender">{max ? "Max" : "Pro"}</Tag>}
       >
         <ProGate>
           {s.guides

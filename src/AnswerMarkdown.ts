@@ -69,20 +69,41 @@ const rehypeAnswerLinks: Plugin<[string], Root> = (prefix) => (tree) => {
   }
 };
 
+function wrapBareLatex(segment: string): string {
+  // Split around existing $...$ and $$...$$ spans so we never double-wrap.
+  const mathSplit = segment.split(/(\$\$[\s\S]*?\$\$|\$[^$\n]+\$)/g);
+  return mathSplit
+    .map((chunk, i) => {
+      if (i % 2 === 1) return chunk;
+      return chunk.replace(
+        /(?:\d+\s*)?\\(?:d|t)?frac\{[^{}]+\}\{[^{}]+\}(?:\s*(?:[+\-=≈]|\\times|\\div|\\cdot|\\approx)\s*(?:\d+\s*)?(?:\\(?:d|t)?frac\{[^{}]+\}\{[^{}]+\}|\d+))*/g,
+        (expr) => `$${expr.trim()}$`,
+      );
+    })
+    .join("");
+}
+
 function normalizeMathMarkdown(source: string): string {
+  const unwrapped = source
+    .trim()
+    .replace(/^```(?:markdown|md)\s*\n([\s\S]*?)\n```$/i, "$1");
   // Split around fenced code blocks and inline code spans so code stays literal.
-  const parts = source.split(/(```[\s\S]*?```|`[^`\n]+`)/g);
+  const parts = unwrapped.split(/(```[\s\S]*?```|`[^`\n]+`)/g);
   return parts
     .map((part, idx) => {
       if (idx % 2 === 1) return part;
-      return part
+      const converted = part
         .replace(/<br\s*\/?>/gi, "\n")
-        .replace(/\\\[([\s\S]*?)\\\]/g, (_m, expr) => `\n$$\n${expr.trim()}\n$$\n`)
+        .replace(
+          /\\\[([\s\S]*?)\\\]/g,
+          (_m, expr) => `\n$$\n${expr.trim()}\n$$\n`,
+        )
         .replace(/\\\(([\s\S]*?)\\\)/g, (_m, expr) => `$${expr.trim()}$`)
         .replace(
           /(^|[^$])(\\begin\{(?:aligned|align\*?)\}[\s\S]*?\\end\{(?:aligned|align\*?)\})/g,
           (_m, lead, env) => `${lead}\n$$\n${env}\n$$\n`,
         );
+      return wrapBareLatex(converted);
     })
     .join("");
 }
