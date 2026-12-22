@@ -266,3 +266,54 @@ test("auto-routes gsk_ keys and CRAMLY_AI_BASE_URL to Groq with Groq default mod
   assert.equal(seenEndpoint, "https://api.groq.com/openai/v1/chat/completions");
   assert.equal(seenModel, "llama-3.3-70b-versatile");
 });
+
+test("discovers an active chat model via /models when static models return 404", async () => {
+  const session = await signToken("site", {}, Date.now() + 60_000, env);
+  const groqEnv = { ...env, CRAMLY_AI_API_KEY: "gsk_discovery_test_key" };
+  const calls = [];
+  const response = await handleAI(
+    new Request(url, {
+      method: "POST",
+      headers: {
+        origin: new URL(url).origin,
+        cookie: "cramly_site=" + session,
+        authorization: "Bearer fixture",
+      },
+      body: JSON.stringify({ kind: "guide", context: note, message: "" }),
+    }),
+    groqEnv,
+    {
+      verify: async () => "account",
+      plan: async () => "pro",
+      usage: {
+        reserve: async () => ({ id: "reservation" }),
+        settle: async () => {},
+      },
+      fetch: async (endpoint, options) => {
+        calls.push({ endpoint, method: options.method });
+        if (endpoint.endsWith("/models")) {
+          return Response.json({
+            data: [
+              { id: "whisper-large-v3" },
+              { id: "llama-4-maverick-17b-128e-instruct" },
+            ],
+          });
+        }
+        const model = JSON.parse(options.body).model;
+        if (model === "llama-4-maverick-17b-128e-instruct") {
+          return Response.json({
+            usage: { total_tokens: 55 },
+            choices: [{ finish_reason: "stop", message: { content: "## Guide\nDiscovered!" } }],
+          });
+        }
+        return Response.json(
+          { error: { code: "model_not_found" } },
+          { status: 404 },
+        );
+      },
+    },
+  );
+  assert.equal(response.status, 200);
+  assert.ok(calls.some((c) => c.endpoint === "https://api.groq.com/openai/v1/models" && c.method === "GET"));
+  assert.deepEqual(await response.json(), { text: "## Guide\nDiscovered!" });
+});
