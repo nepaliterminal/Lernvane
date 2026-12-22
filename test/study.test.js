@@ -440,3 +440,10 @@ test('does not blank part of a hyphenated word', () => {
   assert.ok(flashcards.some(({ front, back }) => back === 'Carbon' && front === '___ (carbon-14) decays slowly.'),
     JSON.stringify(flashcards));
 });
+
+test('parseStudySet extracts JSON wrapped in prose or fenced blocks', () => {
+  const wrapped = 'Here is your study set:\n```json\n' + JSON.stringify(fixture) + '\n```\nGood luck!';
+  assert.deepEqual(parseStudySet(wrapped, 5), fixture);
+  const bareObject = 'Sure!\n' + JSON.stringify(fixture) + '\nHope this helps.';
+  assert.deepEqual(parseStudySet(bareObject, 5), fixture);
+});

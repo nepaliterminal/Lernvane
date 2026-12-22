@@ -132,9 +132,31 @@ function dedupeQuiz(items, notes) {
   return primary.length >= 2 ? primary : uniquePrompts;
 }
 
+function parseStudyJSON(output) {
+  const raw = tidy(output);
+  const cleaned = raw.replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1');
+  try {
+    return JSON.parse(cleaned);
+  } catch (error) {
+    const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+    if (fenced) {
+      try {
+        return JSON.parse(fenced[1]);
+      } catch {
+        /* Fall through to outermost object extraction. */
+      }
+    }
+    const start = raw.indexOf('{');
+    const end = raw.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      return JSON.parse(raw.slice(start, end + 1));
+    }
+    throw error;
+  }
+}
+
 export function parseStudySet(output, limit, notes) {
-  const cleaned = tidy(output).replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1');
-  const data = JSON.parse(cleaned);
+  const data = parseStudyJSON(output);
   const validateChoices = notes === undefined ? null : choiceValidator(notes);
   const flashcards = Array.isArray(data?.flashcards) ? data.flashcards.flatMap((card) => {
     const front = tidy(card?.front);

@@ -186,3 +186,83 @@ test("guide and essay get a longer upstream deadline and aborted attempts do not
     [[30_000], [30_000], [18_000]],
   );
 });
+
+test("falls back to secondary models when the primary model fails or returns empty content", async () => {
+  const { run, settled } = await fixture("guide");
+  const seenModels = [];
+  const response = await run(async (_url, options) => {
+    const body = JSON.parse(options.body);
+    seenModels.push(body.model);
+    if (seenModels.length === 1) {
+      return Response.json({ choices: [{ message: { content: "" } }] });
+    }
+    return Response.json({
+      usage: { total_tokens: 88 },
+      choices: [{ finish_reason: "stop", message: { content: "## Study guide\nPhotosynthesis makes glucose." } }],
+    });
+  });
+  assert.equal(response.status, 200);
+  assert.equal(seenModels.length, 2);
+  assert.notEqual(seenModels[0], seenModels[1]);
+  assert.deepEqual(await response.json(), {
+    text: "## Study guide\nPhotosynthesis makes glucose.",
+  });
+  assert.deepEqual(settled, [["reservation", true, 88]]);
+});
+
+test("401 invalid_api_key stops immediately without trying fallback models and logs providerError", async (t) => {
+  const log = t.mock.method(console, "warn", () => {});
+  const { run, settled } = await fixture("guide");
+  let calls = 0;
+  const response = await run(async () => {
+    calls++;
+    return Response.json(
+      { error: { type: "authentication_error", code: "invalid_api_key" } },
+      { status: 401 },
+    );
+  });
+  assert.equal(calls, 1);
+  assert.equal(response.status, 502);
+  const body = await response.json();
+  assert.equal(body.code, "provider_rejected");
+  assert.deepEqual(settled, [["reservation", false, 0]]);
+  assert.equal(log.mock.calls[0].arguments[1].providerError, "invalid_api_key");
+});
+
+test("auto-routes gsk_ keys and CRAMLY_AI_BASE_URL to Groq with Groq default models", async () => {
+  const session = await signToken("site", {}, Date.now() + 60_000, env);
+  const groqEnv = { ...env, CRAMLY_AI_API_KEY: "gsk_test_only_key" };
+  let seenEndpoint;
+  let seenModel;
+  const response = await handleAI(
+    new Request(url, {
+      method: "POST",
+      headers: {
+        origin: new URL(url).origin,
+        cookie: "cramly_site=" + session,
+        authorization: "Bearer fixture",
+      },
+      body: JSON.stringify({ kind: "guide", context: note, message: "" }),
+    }),
+    groqEnv,
+    {
+      verify: async () => "account",
+      plan: async () => "pro",
+      usage: {
+        reserve: async () => ({ id: "reservation" }),
+        settle: async () => {},
+      },
+      fetch: async (endpoint, options) => {
+        seenEndpoint = endpoint;
+        seenModel = JSON.parse(options.body).model;
+        return Response.json({
+          usage: { total_tokens: 42 },
+          choices: [{ finish_reason: "stop", message: { content: "## Guide\nReady." } }],
+        });
+      },
+    },
+  );
+  assert.equal(response.status, 200);
+  assert.equal(seenEndpoint, "https://api.groq.com/openai/v1/chat/completions");
+  assert.equal(seenModel, "llama-3.3-70b-versatile");
+});
