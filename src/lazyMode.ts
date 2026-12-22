@@ -52,7 +52,11 @@ const dayNumber = (date: string) => {
 };
 const key = (text: string) => text.trim().toLowerCase();
 
-export function nextLazyTest(state: LazyState, today: string): LazyTest | null {
+export function nextLazyTest(
+  state: LazyState,
+  today: string,
+  subject?: string,
+): LazyTest | null {
   const now = dayNumber(today);
   const name = (id: string) =>
     state.subjects.find((subject) => subject.id === id)?.name ?? "";
@@ -91,7 +95,7 @@ export function nextLazyTest(state: LazyState, today: string): LazyTest | null {
       days: dayNumber(test.date) - now,
       exact,
     }))
-    .filter((test) => test.days >= 0)
+    .filter((test) => test.days >= 0 && (!subject || test.subject === subject))
     .sort((a, b) => a.days - b.days || Number(b.exact) - Number(a.exact));
   if (!tests.length) return null;
   const { exact, ...test } = tests[0];
@@ -160,8 +164,8 @@ function likelyTopics(state: LazyState, test: LazyTest, today: string) {
   return topics.slice(0, 3);
 }
 
-export function lazyPlan(state: LazyState, today: string) {
-  const test = nextLazyTest(state, today);
+export function lazyPlan(state: LazyState, today: string, subject?: string) {
+  const test = nextLazyTest(state, today, subject);
   if (!test) return null;
   const packet = matchingPacket(
     workspacePackets(state.reviewPackets, state.subjects),

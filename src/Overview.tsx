@@ -63,7 +63,13 @@ export function Overview({
         go={go}
         demo={demo}
       />
-      <LazyMode s={s} set={set} go={go} today={today()} />
+      <LazyMode
+        s={s}
+        set={set}
+        go={go}
+        today={today()}
+        selectedSubject={folder}
+      />
       <LazyStudyTool>
         {s.libraryUnit ? (
           <WithStudyUnits>
