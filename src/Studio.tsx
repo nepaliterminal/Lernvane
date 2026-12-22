@@ -77,7 +77,10 @@ export function Studio() {
   const notes = s.notes.filter(
     (n) => subject === "all" || n.subject === subject,
   );
-  const note = notes.find((n) => n.id === noteId) || notes[0];
+  const note =
+    noteId === "none"
+      ? undefined
+      : notes.find((n) => n.id === noteId) || notes[0];
   const weak = mastery(s.attempts)
     .filter((t) => t.value < 70)
     .map((t) => t.topic);
@@ -188,9 +191,11 @@ export function Studio() {
           title={tools.find((t) => t[0] === tool)?.[1] || "AI tutor"}
           action={
             <Tag color="lavender">
-              {pro
-                ? "Advanced tools"
-                : `${AI_LIMITS.free.tutor} messages / day`}
+              {max
+                ? "Max tools"
+                : pro
+                  ? "Pro tools"
+                  : `${AI_LIMITS.free.tutor} messages / day`}
             </Tag>
           }
         >
@@ -199,12 +204,10 @@ export function Studio() {
               <label className="field">
                 Study context
                 <select
-                  value={note?.id || ""}
+                  value={noteId === "none" ? "none" : note?.id || "none"}
                   onChange={(e) => setNoteId(e.target.value)}
                 >
-                  <option value="" disabled>
-                    Choose a note
-                  </option>
+                  <option value="none">No study context (general)</option>
                   {notes.map((n) => (
                     <option key={n.id} value={n.id}>
                       {n.title}

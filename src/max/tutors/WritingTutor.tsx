@@ -68,12 +68,28 @@ export default function WritingTutor({
           onChange={(e) => setDetail(e.target.value)}
         />
       </label>
-      <button
-        className="primary"
-        disabled={busy || !source.trim() || (essay && !detail.trim())}
-      >
-        {busy ? "Working…" : essay ? "Grade my draft" : "Show the steps"}
-      </button>
+      <div className="row wrap">
+        <button
+          className="primary"
+          disabled={busy || !source.trim() || (essay && !detail.trim())}
+        >
+          {busy ? "Working…" : essay ? "Grade my draft" : "Show the steps"}
+        </button>
+        {(source || answer || error || detail !== (essay ? defaultRubric : "")) && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setSource("");
+              setDetail(essay ? defaultRubric : "");
+              setAnswer("");
+              setError("");
+            }}
+          >
+            Clear draft
+          </button>
+        )}
+      </div>
       {error && <p role="alert">{error}</p>}
       {answer && (
         <section

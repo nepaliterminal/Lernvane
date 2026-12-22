@@ -1,4 +1,7 @@
-import { packetQuestions, togglePacketStar } from "./packetQuestions";
+import {
+  selectablePacketQuestions,
+  togglePacketStar,
+} from "./packetQuestions";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ArrowRight, FileText, Plus, Upload } from "lucide-react";
 import type { Subject } from "./model";
@@ -256,8 +259,8 @@ function PacketEditor({
 
   const onScan = !!active.current;
   const cleanedTopics = packetTopics(topics);
-  const questions = packetQuestions(text);
-  const count = questions.filter(q => q.starred).length;
+  const questions = selectablePacketQuestions(text);
+  const count = questions.filter((q) => q.starred).length;
   return (
     <form
       className="review-packet-editor"
@@ -418,7 +421,11 @@ function PacketEditor({
       </label>
       {!!questions.length && (
         <section className="packet-stars" aria-label="Check starred questions">
-          <strong aria-live="polite">★ {count} starred for extra help</strong>
+          <div className="packet-summary-strip" aria-live="polite">
+            <span>{questions.length} question{questions.length === 1 ? "" : "s"} detected</span>
+            <span>{cleanedTopics.length} topic{cleanedTopics.length === 1 ? "" : "s"}</span>
+            <span>★ {count} starred</span>
+          </div>
           <p className="small muted">Tap a question to change its star. The coach will start with these. If two questions run together, put each on its own numbered line above.</p>
           <div>
             {questions.map(({line,label,starred}) => (

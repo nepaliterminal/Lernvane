@@ -60,6 +60,7 @@ test("canceling a tool switch keeps the microphone and its resulting audio; conf
       });
       return React.createElement(MaxDesk, {
         toolExit: guard,
+        user: { uid: "test" },
         s,
         set,
         subject: "bio",
@@ -73,27 +74,35 @@ test("canceling a tool switch keeps the microphone and its resulting audio; conf
     desk = renderer.create(React.createElement(Workspace));
   });
   try {
-    const picker = () => desk.root.findAllByType("select")[0];
-    const choose = (value) =>
-      renderer.act(() => picker().props.onChange({ target: { value } }));
     const button = (label) =>
       desk.root.findAllByType("button").find((b) => b.children.includes(label));
-    const lecture = picker()
-      .findAllByType("option")
-      .find((o) => o.children.includes("Record a lecture")).props.value;
+    const toolButton = (label) =>
+      desk.root
+        .findAllByType("button")
+        .find((b) =>
+          b.findAllByType("strong").some((s) => s.children.includes(label)),
+        );
+    const lecture = toolButton("Record a lecture");
+    const other = toolButton("Homework, essay & voice tutors");
+    const choose = (btn) => renderer.act(() => btn.props.onClick());
+    const activeLabel = () =>
+      desk.root
+        .findAllByType("button")
+        .find((b) => b.props["aria-pressed"] === true)
+        ?.findAllByType("strong")[0]?.children[0] ?? "";
 
     choose(lecture);
     await renderer.act(async () => {
       await button("Record lecture").props.onClick();
     });
-    choose("");
+    choose(other);
     assert.match(prompts.pop(), /microphone will stop/);
-    assert.equal(picker().props.value, lecture);
+    assert.equal(activeLabel(), "Record a lecture");
     assert.ok(button("Stop recording"));
     assert.equal(stopped, 0);
 
     renderer.act(() => button("Stop recording").props.onClick());
-    choose("");
+    choose(other);
     assert.match(prompts.pop(), /unsaved capture/);
     assert.match(desk.root.findByType("audio").props.src, /^blob:/);
     assert.equal(stopped, 1);
@@ -104,9 +113,9 @@ test("canceling a tool switch keeps the microphone and its resulting audio; conf
       await button("Record lecture").props.onClick();
     });
     discard = true;
-    choose("");
+    choose(other);
     assert.match(prompts.pop(), /microphone will stop/);
-    assert.equal(picker().props.value, "");
+    assert.equal(activeLabel(), "Homework, essay & voice tutors");
     assert.equal(stopped, 2);
     assert.equal(guard.canLeave(), true);
     assert.deepEqual(prompts, []);
@@ -115,26 +124,20 @@ test("canceling a tool switch keeps the microphone and its resulting audio; conf
     choose(lecture);
     renderer.act(() =>
       desk.root
-        .findAllByType("select")[1]
+        .findAllByType("select")[0]
         .props.onChange({ target: { value: "live" } }),
     );
+    const lectureArea = () => desk.root.findAllByType("textarea").at(-1);
     renderer.act(() =>
-      desk.root
-        .findByType("textarea")
-        .props.onChange({ target: { value: "Original lecture." } }),
+      lectureArea().props.onChange({ target: { value: "Original lecture." } }),
     );
     renderer.act(() => button("Use transcript as notes").props.onClick());
     renderer.act(() =>
-      desk.root
-        .findByType("textarea")
-        .props.onChange({ target: { value: "Edited lecture." } }),
+      lectureArea().props.onChange({ target: { value: "Edited lecture." } }),
     );
-    choose("");
+    choose(other);
     assert.match(prompts.pop(), /unsaved note edits/);
-    assert.equal(
-      desk.root.findByType("textarea").props.value,
-      "Edited lecture.",
-    );
+    assert.equal(lectureArea().props.value, "Edited lecture.");
     await renderer.act(async () => {
       await button("Save notes only").props.onClick();
     });

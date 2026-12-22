@@ -1,6 +1,7 @@
 import {
   packetQuestions,
   questionTopic,
+  selectablePacketQuestions,
   starredQuestions,
 } from "./packetQuestions.ts";
 import {
@@ -93,18 +94,79 @@ export function packetTopics(text: string) {
     });
 }
 
+const skillMatchers: [string, RegExp][] = [
+  [
+    "Benchmark fraction estimation",
+    /\b(?:benchmark|estimate|round(?:ing|ed)?|closest to)\b/i,
+  ],
+  [
+    "Mixed-number arithmetic",
+    /\d+\s+\d+\/\d+|\bmixed\s+number/i,
+  ],
+  [
+    "Fraction multiplication",
+    /(?:\d+\/\d+.*(?:×|\*|\\times|\bof\b|multipl)|multipl.*fraction)/i,
+  ],
+  [
+    "Fraction division",
+    /(?:\d+\/\d+.*(?:÷|\\div|divid)|divid.*fraction)/i,
+  ],
+  [
+    "Adding unlike fractions",
+    /\d+\/\d+\s*\+\s*\d+\/\d+|\badd(?:ing)?\s+(?:unlike\s+)?fraction/i,
+  ],
+  [
+    "Subtracting unlike fractions",
+    /\d+\/\d+\s*[-−]\s*\d+\/\d+|\bsubtract(?:ing)?\s+(?:unlike\s+)?fraction/i,
+  ],
+  [
+    "Simplifying fractions",
+    /\b(?:simplif(?:y|ying)|lowest\s+terms|reduce\s+fraction)/i,
+  ],
+  [
+    "Multi-step word problems",
+    /\b(?:left|remaining|total|altogether|how\s+many|how\s+much|cups?|yards?|miles?|hours?|recipe|yogurt|oats|pizza|ribbon)\b/i,
+  ],
+];
+
+function cleanTopicPhrase(raw: string): string {
+  const cleaned = raw.replace(/\s+/g, " ").trim();
+  if (cleaned.length <= packetTitleLimit) return cleaned;
+  // Never truncate mid-word or mid-sentence.
+  const slice = cleaned.slice(0, packetTitleLimit);
+  const boundary = slice.lastIndexOf(" ");
+  return (boundary > 20 ? slice.slice(0, boundary) : slice).replace(/[,;:\-]+$/, "").trim();
+}
+
 export function suggestPacketTopics(text: string) {
-  const labels = packetQuestions(text)
-    .filter(
-      (q) =>
-        q.starred ||
-        q.numbered ||
-        /^(?:[-*•]+|#{1,6})\s+/.test(q.label) ||
-        q.label.includes("?"),
-    )
-    .sort((a, b) => Number(b.starred) - Number(a.starred))
-    .map((q) => questionTopic(q.label).slice(0, packetTitleLimit));
-  return packetTopics(labels.join("\n")).slice(0, packetTopicLimit);
+  const rows = selectablePacketQuestions(text);
+  const groups = new Map<string, { starred: boolean; count: number }>();
+  const add = (topic: string, starred: boolean) => {
+    const key = topic.trim();
+    if (!key) return;
+    const existing = groups.get(key);
+    if (existing) {
+      existing.starred = existing.starred || starred;
+      existing.count++;
+    } else {
+      groups.set(key, { starred, count: 1 });
+    }
+  };
+  for (const row of rows) {
+    const combined = (row.context ? row.context + " " : "") + row.label;
+    const matched = skillMatchers.filter(([, re]) => re.test(combined));
+    if (matched.length) {
+      for (const [skill] of matched) add(skill, row.starred);
+    } else {
+      const topic = cleanTopicPhrase(questionTopic(row.label));
+      // Avoid emitting bare arithmetic expressions as topic titles.
+      if (!/^[\d\s+\-−×*÷/=.()]+$/.test(topic)) add(topic, row.starred);
+    }
+  }
+  return [...groups.entries()]
+    .sort((a, b) => Number(b[1].starred) - Number(a[1].starred) || b[1].count - a[1].count)
+    .map(([topic]) => topic)
+    .slice(0, packetTopicLimit);
 }
 
 export function packetCoachContext(packet: ReviewPacket, subjectName: string) {

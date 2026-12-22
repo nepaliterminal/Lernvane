@@ -3,13 +3,104 @@ import remarkParse from "remark-parse";
 import remarkStringify from "remark-stringify";
 import remarkGfm from "remark-gfm";
 import { visit, SKIP } from "unist-util-visit";
+import { verifyTeacherPractice, type TeacherQuestion } from "./mathVerify.ts";
 
 const markdown = unified().use(remarkParse).use(remarkGfm).use(remarkStringify);
 
 export const teacherLimits = { pages: 40, characters: 60000 };
 
-export function worksheetRequest(count: number) {
-  return `Briefly describe the style you observed, then write ${count} original, numbered practice questions in that style. Include all material needed to answer them. Use Markdown. Put column arithmetic and other spacing-sensitive work in fenced code blocks. Keep footnotes in the same section as their citations. Do not give solutions beside the questions. After the last question, write ANSWER KEY on a line by itself, followed by numbered worked answers or a marking guide.`;
+export function worksheetRequest(count: number, feedback?: string[]) {
+  const base =
+    `Write EXACTLY ${count} original practice questions matching the style of the sample (never copy the sample's question count). ` +
+    `Return ONLY valid JSON: {"style":"brief style summary","questions":[{"id":1,"difficulty":"foundational|standard|challenging","question":"...","answer":"...","explanation":"..."}]}. ` +
+    `IDs must run 1 to ${count} with exactly one answer and explanation per question. ` +
+    `Use clean LaTeX ($...$ or $$...$$) for fractions/equations, never raw <br> tags. ` +
+    `Put column arithmetic and spacing-sensitive work in fenced code blocks. ` +
+    `Verify every fraction operation, mixed number, benchmark rounding (0, 1/2, 1), and unit/noun consistency.`;
+  return feedback?.length
+    ? `${base}\n\nPREVIOUS ATTEMPT FAILED VALIDATION — fix all of these issues:\n- ${feedback.slice(0, 6).join("\n- ")}`
+    : base;
+}
+
+export type TeacherWorksheet = {
+  style: string;
+  questions: TeacherQuestion[];
+  markdown: string;
+  paper: string;
+  key: string;
+};
+
+function extractJsonObject(raw: string): unknown {
+  const trimmed = raw.trim();
+  const stripped = trimmed.replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, "$1");
+  try {
+    return JSON.parse(stripped);
+  } catch {
+    const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+    if (fenced) {
+      try {
+        return JSON.parse(fenced[1]);
+      } catch {
+        /* continue */
+      }
+    }
+    const start = trimmed.indexOf("{");
+    const end = trimmed.lastIndexOf("}");
+    if (start >= 0 && end > start) return JSON.parse(trimmed.slice(start, end + 1));
+    throw new Error("Teacher Mode did not return valid JSON.");
+  }
+}
+
+export function formatTeacherWorksheet(
+  style: string,
+  questions: TeacherQuestion[],
+): { markdown: string; paper: string; key: string } {
+  const intro = style.trim() ? `${style.trim()}\n\n` : "";
+  const paper =
+    intro +
+    questions
+      .map(
+        (q, i) =>
+          `${i + 1}. **(${q.difficulty || "standard"})** ${q.question.trim()}`,
+      )
+      .join("\n\n");
+  const key = questions
+    .map(
+      (q, i) =>
+        `${i + 1}. **Answer:** ${q.answer.trim()}\n\n   ${q.explanation.trim()}`,
+    )
+    .join("\n\n");
+  return { paper, key, markdown: `${paper}\n\nANSWER KEY\n\n${key}` };
+}
+
+export function parseTeacherWorksheet(
+  output: string,
+  expectedCount: number,
+): { worksheet: TeacherWorksheet } | { errors: string[] } {
+  let data: any;
+  try {
+    data = extractJsonObject(output);
+  } catch {
+    return { errors: ["Response was not valid structured JSON."] };
+  }
+  const rawQuestions = Array.isArray(data?.questions) ? data.questions : [];
+  if (!rawQuestions.length) {
+    return { errors: [`Expected ${expectedCount} questions, received none.`] };
+  }
+  const questions: TeacherQuestion[] = rawQuestions.map((item: any, idx: number) => ({
+    id: Number.isInteger(item?.id) ? item.id : idx + 1,
+    difficulty: typeof item?.difficulty === "string" && item.difficulty.trim()
+      ? item.difficulty.trim()
+      : "standard",
+    question: typeof item?.question === "string" ? item.question : "",
+    answer: typeof item?.answer === "string" ? item.answer : "",
+    explanation: typeof item?.explanation === "string" ? item.explanation : "",
+  }));
+  const errors = verifyTeacherPractice(questions, expectedCount);
+  if (errors.length) return { errors };
+  const style = typeof data?.style === "string" ? data.style : "";
+  const formatted = formatTeacherWorksheet(style, questions);
+  return { worksheet: { style, questions, ...formatted } };
 }
 
 // Share link destinations only. Footnote bodies may contain worked solutions.

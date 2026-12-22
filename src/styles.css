@@ -2165,6 +2165,42 @@ input:is([type="checkbox"], [type="radio"]) {
   font-size: 12px;
   animation: emil-toast-in 280ms var(--ease-out-expo) both;
 }
+.answer-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 12px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.answer-markdown table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin: 0;
+}
+.answer-markdown :is(th, td) {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+  min-width: 96px;
+}
+.answer-markdown th {
+  font-weight: 650;
+  background: var(--bg);
+  white-space: nowrap;
+}
+.answer-markdown tr:last-child td {
+  border-bottom: 0;
+}
+.answer-markdown .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 6px 0;
+}
 .toast button {
   background: transparent;
   color: inherit;
@@ -3467,7 +3503,43 @@ input:is([type="checkbox"], [type="radio"]) {
     width: 160px;
   }
   .app-shell :is(button, .button, summary),
-  .toast button {
+  .answer-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 12px 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.answer-markdown table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin: 0;
+}
+.answer-markdown :is(th, td) {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+  min-width: 96px;
+}
+.answer-markdown th {
+  font-weight: 650;
+  background: var(--bg);
+  white-space: nowrap;
+}
+.answer-markdown tr:last-child td {
+  border-bottom: 0;
+}
+.answer-markdown .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 6px 0;
+}
+.toast button {
     min-height: 44px;
     min-width: 44px;
   }
@@ -3647,12 +3719,25 @@ button.cancel-subscription:hover:not(:disabled) {
   .calendar-day > span { display: none; }
 }
 @media (min-width: 801px) {
-  .app-shell .workspace-label { margin-block: 14px 6px; }
-  .app-shell .sidebar nav { min-height: 94px; overflow-y: auto; gap: 2px; padding: 3px; }
-  .app-shell .sidebar nav .nav-item { min-height: 34px; padding-block: 6px; }
-  .app-shell .nav-group-label { margin-block: 10px 3px; }
-  .app-shell .sidebar-bottom { flex: none; }
-  .app-shell .sidebar-bottom .upgrade-card { margin-bottom: 5px; padding: 0; border: 0; background: none; }
+  .app-shell .sidebar .brand {
+    font-size: 22px;
+    gap: 7px;
+    letter-spacing: -0.9px;
+    white-space: nowrap;
+    min-width: 0;
+  }
+  .app-shell .sidebar .pro-brand-seal {
+    font-size: 9px;
+    padding: 2px 6px;
+    letter-spacing: 0.4px;
+    flex-shrink: 0;
+  }
+  .app-shell .workspace-label { margin-block: 10px 4px; }
+  .app-shell .sidebar nav { min-height: 94px; overflow-y: auto; gap: 1px; padding: 2px; }
+  .app-shell .sidebar nav .nav-item { min-height: 30px; padding-block: 4px; }
+  .app-shell .nav-group-label { margin-block: 7px 2px; }
+  .app-shell .sidebar-bottom { flex: none; padding-top: 8px; }
+  .app-shell .sidebar-bottom .upgrade-card { margin-bottom: 4px; padding: 0; border: 0; background: none; }
   .sidebar-bottom .upgrade-card :is(h3, p, .tiny-caps) { display: none; }
   .sidebar-bottom .upgrade-card button { margin-top: 0; }
 }

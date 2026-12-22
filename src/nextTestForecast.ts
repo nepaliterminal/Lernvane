@@ -171,10 +171,50 @@ export function nextTestForecast({
     return empty("Choose a test date of today or later.");
 
   const leadDays = (test - start) / DAY;
+  const packetObjective = (title: string, starred: boolean) => {
+    const clean = title.replace(/\s+/g, " ").trim();
+    if (/benchmark|estimate/i.test(clean))
+      return {
+        objective: "Estimate sums and differences accurately using 0, 1/2, and 1 benchmarks.",
+        task: starred ? "Re-work your starred estimation problems step by step." : "Estimate 4 problems before solving exactly.",
+      };
+    if (/add|subtract/i.test(clean))
+      return {
+        objective: `Find common denominators and simplify answers for ${clean.toLowerCase()}.`,
+        task: starred ? "Retry your starred fraction problems and check each denominator." : "Solve 3–5 problems and simplify every answer.",
+      };
+    if (/mixed[- ]number/i.test(clean))
+      return {
+        objective: "Convert mixed numbers accurately, compute, and rewrite answers in lowest terms.",
+        task: starred ? "Work through your starred mixed-number questions." : "Complete 3 mixed-number problems and verify with estimation.",
+      };
+    if (/multipl|divid/i.test(clean))
+      return {
+        objective: `Apply the exact rule for ${clean.toLowerCase()} and simplify final results.`,
+        task: starred ? "Review your starred problems and explain each step aloud." : "Solve 3–4 problems showing every intermediate step.",
+      };
+    if (/simplif/i.test(clean))
+      return {
+        objective: "Reduce fractions to lowest terms using the greatest common factor (GCF).",
+        task: "Simplify 5 fractions and double-check that numerator and denominator share no factor > 1.",
+      };
+    if (/word problem/i.test(clean))
+      return {
+        objective: "Translate multi-step word problems into matching equations with clear units.",
+        task: "Underline the quantity and unit asked for, solve, and check that your answer matches the question.",
+      };
+    return {
+      objective: `Master key concepts and problem types for ${clean}.`,
+      task: starred ? "Start with your starred question(s), then complete 2 similar practice problems." : "Do a short active-recall check and 2–3 practice problems.",
+    };
+  };
   if (packet && packet.testDate === testDate && packet.subject === subject && packet.topics.length) {
     const priorities = starredQuestions(packet.text ?? "").map(q => questionTopic(q).slice(0,120));
     const labels = new Map<string, string>();
-    for (const title of [...priorities, ...packet.topics]) labels.set(title.toLowerCase(), title);
+    for (const title of [...packet.topics, ...priorities]) {
+      const normalized = title.toLowerCase();
+      if (!labels.has(normalized)) labels.set(normalized, title);
+    }
     const stars = new Set(priorities.map(t => t.toLowerCase()));
     const coverage = Array.from(labels.values()).map((title, index) => ({
       id: `${packet.id}/${index}`,
@@ -184,13 +224,17 @@ export function nextTestForecast({
     const weakness = mistakeWeights(mistakes, subject, coverage);
     const topics = coverage.map(({ id, title }) => {
       const bank = weakness.get(id);
+      const isStarred = stars.has(title.toLowerCase());
+      const guide = packetObjective(title, isStarred);
       return {
         id,
         title,
-        starred: stars.has(title.toLowerCase()),
-        pacing: stars.has(title.toLowerCase()) ? "★ You asked for help" : "In your review packet",
+        starred: isStarred,
+        pacing: isStarred ? "★ You asked for help" : "In your review packet",
         mistakeCount: bank?.count ?? 0,
         weight: 4 * (bank?.count ?? 0) + (bank?.recency ?? 0),
+        objective: guide.objective,
+        task: guide.task,
       };
     }).sort((a, b) => Number(b.starred) - Number(a.starred) || b.weight - a.weight);
     return forecastPlan(start, leadDays, topics);

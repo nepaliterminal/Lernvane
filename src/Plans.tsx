@@ -292,19 +292,21 @@ export function Plans({
           >
             {managed
               ? "Manage subscription"
-              : pro
-                ? preview && !codeStatus
-                  ? "Trying Pro tools"
-                  : "Pro active"
-                : !billingEnabled
-                  ? "Subscriptions coming soon"
-                  : billingLoading
-                    ? "Checking subscription…"
-                    : billingError
-                      ? "Subscription status unavailable"
-                      : signedIn
-                        ? "Subscribe with Stripe"
-                        : "Sign in to subscribe"}
+              : max
+                ? "Included with Max"
+                : pro
+                  ? preview && !codeStatus
+                    ? "Trying Pro tools"
+                    : "Pro active"
+                  : !billingEnabled
+                    ? "Subscriptions coming soon"
+                    : billingLoading
+                      ? "Checking subscription…"
+                      : billingError
+                        ? "Subscription status unavailable"
+                        : signedIn
+                          ? "Subscribe with Stripe"
+                          : "Sign in to subscribe"}
           </button>
           {codeStatus ? (
             <>
@@ -375,14 +377,17 @@ export function Plans({
                         : "Sign in for Max"}
           </button>
           <p className="small">
-            {isTrialLink()
-              ? "First subscription: 7 days free, then $11.99/month. Card required. Cancel in Plans before the trial ends to avoid a charge."
-              : "$11.99 billed monthly starting at checkout. Cancel in Plans."}
+            {!managed && maxCodeExpiresAt !== null
+              ? `Access code expires ${new Date(maxCodeExpiresAt).toLocaleDateString()} — no recurring billing.`
+              : isTrialLink()
+                ? "First subscription: 7 days free, then $11.99/month. Card required. Cancel in Plans before the trial ends to avoid a charge."
+                : "$11.99 billed monthly starting at checkout. Cancel in Plans."}
           </p>
           <strong>Everything in Pro, plus:</strong>
           <ul>
             {[
-              "No fixed daily AI cap",
+              "No daily cap on text AI (shared capacity applies)",
+              "Up to 4 hosted audio & video analyses per day",
               "Double crams on study rewards",
               "Black and gold Max desk and badge",
               "Early access to new Max tools",
